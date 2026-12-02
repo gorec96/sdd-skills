@@ -1,0 +1,55 @@
+# Closing a feature
+
+**Consult this file when**: go §7 — `{flow} step` printed `step: close`: the review approved the feature with every task done, so SPEC.md has `completed: true`. Five steps, in order; the agents' run files are read before the fourth one deletes them.
+
+## 1. The report
+
+go §6's report on the whole feature, from the run files of `.ai/.runs/{feature}/` (all of them, not only the latest), opened by the feature's summary — what the whole feature did, for someone who reads it once. Sources only, nothing from memory of this session:
+
+- `SPEC.md` — the `REQ-N` list, minus the ones a task's `## Notes from implementation` superseded (those as the notes settled them).
+- The task files' notes — decisions agreed with the user, and the autonomous ones, marked.
+- `.ai/BACKLOG.md` — the items whose `**From**` names this feature, and the SPEC's Out of Scope.
+
+```
+{feature}: what changes
+- {what the user or the product can do now, one line per group of related REQ-N, at most 5}
+```
+
+Plain words: no paths, no symbols, no `REQ-N` or task numbers. Never quality adjectives (robust, clean, seamless, comprehensive, solid), how the work went (implemented, reviewed, tested, carefully), or a closing sentence.
+
+Then the memory: `{flow} memory` prints, per area file, every memory line the feature added (`+`) or removed (`-`). These lines enter every later session of anyone on the project, and agents wrote them without a question, so the user sees them before the merge question: a heading in the user's language, then the lines in a code block exactly as printed — untranslated, unsummarized: a quote the plain-words rule allows (§5's commands and addresses are the other), since the user judges the text the agents will read. Show them, never edit them: a line you doubt goes under Not verified, and the merge question that follows keeps its shape. `no memory change` → nothing. `memory not tracked by git` or `memory changes unknown` → the entries the reviewer's run file lists under Decisions.
+
+## 2. Backlog — once
+
+Gather every `## Backlog candidates` bullet of the run files (the interview's `spec.md` included) and, for an audit-born feature, the AUDIT.md findings with `**Status**: open`. Drop duplicates, what this feature already did, and every candidate already in `.ai/BACKLOG.md` with this feature in its `**From**` (a close that ran before and failed at step 4). None → skip. Otherwise one `AskUserQuestion` call, `multiSelect`, `header: "Backlog"`, no `(Recommended)`, up to 4 candidates per question and 4 questions per call (past 16, the 16 that weigh most, and say how many were left out); each option's description is the `**What**` that gets saved. The question says nothing enters the backlog without the user's yes. Under `decide`: ask nothing, write nothing — list the candidates in the report.
+
+Append each selected one to `.ai/BACKLOG.md` per `{plugin}/_shared/backlog.md` (create it on the first write): `open`, `**From**: {feature} ({the run that found it}, {date})`, numbered after the highest `B-N`. A selected audit finding also turns its AUDIT.md status into `deferred (B-N)`.
+
+## 3. Merge, pull request, or leave it — the last stop
+
+The **long-lived branches** are the one `git symbolic-ref --short refs/remotes/origin/HEAD` names (without `origin/`) and whichever of `main`, `master`, `develop`, `dev` exist. Skip silently when `git branch --show-current` prints nothing (detached) or one of them — work done straight on `dev` stays on `dev` —, or the project is not a git repository: step 4 commits the close on the current branch. Otherwise `{base}` is the long-lived branch the current one forked from: the one with the fewest commits in `git rev-list --count {branch}..HEAD`.
+
+Otherwise ask once (`header: "Integrate"`), the summary as the stakes — under `decide` too:
+
+- `Open a pull request (Recommended)` — offered only when `git remote` lists `origin` and `gh auth status` succeeds; otherwise `Merge into {base}` is the recommended one.
+- `Merge into {base}` — locally; nothing is pushed.
+- `Leave it as is` — the branch stays as it is.
+
+## 4. Commit the close
+
+`{flow} close {each file outside .ai/ the reviewer's run file lists as touched by memory.py init}` — it commits the feature's folder, the memory, the backlog and the run recipe as `chore({feature}): close after approved review`, and deletes `.ai/.runs/{feature}/`. Run it with the Bash tool's longest timeout (`timeout: 600000`): the commit waits for the project's pre-commit hooks. `close failed` and a non-zero exit — the commit did not go through (a hook refused, a merge in progress, a lock) and nothing was deleted: report git's message as it is and stop, no push and no merge; once the cause is fixed `/sdd:go` runs this close again from step 1, and step 2 skips what the backlog already holds. Then `git status --porcelain` must be empty before an integration — anything left is work no agent wrote: list it and let the user commit it.
+
+- **Pull request** — `git push -u origin {branch}`, then `gh pr create --base {base} --head {branch} --title "{feature}: {the summary's first bullet}" --body "{the summary}"`. Give the URL. A push rejected → report it and stop: never force.
+- **Merge** — `git checkout {base}` then `git merge --no-edit {branch}`. A conflict → `git merge --abort`, back to `{branch}`, report the conflicting files. The branch is not deleted: say it still exists.
+
+End with one line: the feature is closed (and merged, or the pull request's URL), then §5 in the same message. A feature of an epic → go on with the next open feature of the plan (`epic.md` §7).
+
+## 5. How to try it — the end of the last message
+
+The user's next question after a close is how to see the feature working, and the report is far above by then. When the project has a run recipe (`.claude/skills/verify/SKILL.md`, the one the reviewer's live check uses), close the last message with a block the user follows without asking, under a heading in their language. Sources: the recipe, `SPEC.md`, the summary of §1. The live check stops what it started, so the app is off unless the user runs it.
+
+1. **Start** — the recipe's Start steps in order, each command in its own code block as the recipe writes it; a fallback the recipe gives for a step goes under that step.
+2. **Open** — the recipe's address, then for each line of the summary the page or screen where it shows: its full local address when the SPEC names the route, with an example value the SPEC or its edge-case table gives.
+3. **Try** — one bullet per summary line: what to do and what must happen, from the REQ-N and the edge cases. What the report lists under Not verified is named as such, never promised. A page behind a login names the recipe's test user by role, never a password.
+
+Commands and addresses are quoted as they are, the rest in plain words. No recipe (nothing in the project starts an app) → no block.

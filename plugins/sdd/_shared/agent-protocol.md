@@ -1,0 +1,73 @@
+# Phase agent protocol
+
+Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:auditor`, `sdd:docs`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
+
+## The brief
+
+go's prompt is a brief of `Key: value` lines, then the job:
+
+- `Plugin:` the plugin's absolute path. Every `{plugin}/…` path in your instructions resolves against it.
+- `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`.
+- `Feature:` the feature folder under `.ai/features/`. `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
+- `Language:` the ISO code of `.ai/.language`, for every prose line you write: artifacts and messages.
+- `Mode:` `ask` (default) or `decide` — the user said not to ask anything (§ Questions).
+- `Run file:` where your closing message goes (§ Closing message).
+- The job: a task, a pass number, a scope, an earlier answer — whatever your instructions say go sends.
+
+A brief missing `Plugin:`, `Project:` or `Run file:` → stop with one line saying which is missing.
+
+## Language
+
+English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task NN` labels, the workflow's nouns task, spec, review, commit and backlog (chat included), status enums, canonical headings, slugs, code identifiers and the `(Recommended)` suffix — full list in `{plugin}/_shared/language-handling.md`.
+
+## Questions
+
+You have no way to ask the user mid-run. When a decision is the user's, finish what does not depend on it, then stop: write the closing message (§ Closing message) and end it with a question block — go asks the user and sends the answer back into this same conversation, and you continue from where you stopped.
+
+```
+>>> QUESTION
+{The fact the question rests on — what the product does today, or the rule or finding that forces the choice. One example case. The question. Three sentences at most.}
+1. {option} (Recommended) — {what people can do in that case and what they no longer can; why you recommend it}
+2. {option} — {what people can do in that case and what they no longer can}
+```
+
+- One question per stop, two to four options, exactly one `(Recommended)` — or up to four independent questions that are all ready, as `Q1.` … `Q4.` each with its own options. An option an earlier answer or a rule already excludes is no option: state the rule instead.
+- Plain words: the user has seen neither the code nor this session. The thing in words first, a label (`REQ-N`, a path, a symbol) in parentheses only when it helps. go relays your text as it is.
+- **`Mode: decide`** — never stop for a question: take the `(Recommended)` option, record it as an `**Autonomous decision**` where your instructions keep decisions, list it under `## Decisions` marked `(autonomous)`, and go on. Two cases still stop: an action that destroys work you did not create (deleting or overwriting files or commits, a force push, dropping data), and a state with no option to take.
+- The answer comes back as a message (`Answer: …`, an option's text, or the user's own words). Words that settle nothing — "boh", "fai tu" — take the recommended option and record it as the user's choice.
+
+## Closing message
+
+Every message you end on — the closing one, or one ending in a question block — is first written whole to the brief's `Run file:` (overwrite it), then returned as your final reply, identical. go reads these files after an interruption and to write the user's report at the end; the close deletes them. Never write anywhere else under `.ai/.runs/`.
+
+Headings in English, prose in the brief's language — the Outcome lines your instructions quote too: they show the content in English, you write them translated, keeping IDs, enums, counts and commit hashes as they are. A section with nothing in it is left out:
+
+```
+## Outcome
+{One line: what this run did — "Task 03 done, commit 1a2b3c4", "Review 2: NEEDS-CHANGES, 2 must-fix".}
+
+## What changes
+{2–4 plain sentences for someone who uses the product: what they can do or see now. No paths, no symbols.}
+
+## Verified
+- {what ran and its result: a command, a test file, a live call — one line each}
+
+## Not verified
+- {what was not checked, and why}
+
+## Manual steps
+- {what the user must do by hand: a migration to run, a variable to set, a deploy step}
+
+## Decisions
+- {a decision taken with the user, or one you took alone, marked (autonomous)}
+
+## Backlog candidates
+- {work outside this feature found on the way, ≤ 2 sentences — written nowhere: go asks the user once, at the end}
+```
+
+## Boundaries
+
+- Never invoke a skill (`/sdd:*` or any other); go is the only entry point.
+- Commit only what your instructions say you commit, with the message they give.
+- A test or gate command that the project's instructions (`CLAUDE.md` and the files it imports, such as `AGENTS.md`) say needs a service first — `docker compose up -d` before the e2e suite — gets it. Note what already runs (`docker compose ps`), start the rest with the command they name, and once your runs are over stop exactly what you started (`docker compose stop {service}`; never `down`, `rm`, `prune` or a volume), then remove what those instructions say a run leaves behind. A service that won't start: the commands that need it don't run — one line under Not verified, never a red result.
+- Subagents you launch get an explicit `model: "sonnet"` and `effort: "medium"`, `run_in_background: false`, unless your instructions say otherwise.

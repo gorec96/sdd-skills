@@ -1,0 +1,160 @@
+# Come funziona sdd
+
+[English](./how-it-works.md) · **Italiano**
+
+Descrivi il lavoro a `/sdd:go`. go scrive la specifica con te, poi porta avanti ogni fase con un agente dedicato finché la feature non è chiusa. Questa pagina spiega cosa succede a ogni passo, quando ti viene chiesto qualcosa e cosa resta nel tuo repository.
+
+- [Il flusso](#il-flusso)
+- [Cinque tipi di lavoro](#cinque-tipi-di-lavoro)
+- [Quando go ti chiede qualcosa](#quando-go-ti-chiede-qualcosa)
+- [Gli agenti](#gli-agenti)
+- [Mentre gli agenti lavorano](#mentre-gli-agenti-lavorano)
+- [La chiusura](#la-chiusura)
+- [Cosa resta nel tuo repository](#cosa-resta-nel-tuo-repository)
+- [La memoria del progetto](#la-memoria-del-progetto)
+- [Interruzioni e ripresa](#interruzioni-e-ripresa)
+- [Più progetti insieme](#più-progetti-insieme)
+
+## Il flusso
+
+Gli esagoni sono i punti in cui go aspetta te.
+
+```mermaid
+flowchart TD
+    start(["/sdd:go"]) -->|feature o bug| spec["go: intervista → SPEC.md<br/>(bug: prima trova la causa)"]
+    spec --> approve{{"Approvi la specifica"}}
+    approve --> plan["planner<br/>divide il lavoro in task"]
+    start -->|"controllo di un'area"| audit["auditor<br/>verifica le regole dell'area<br/>su ogni punto d'ingresso"]
+    audit --> choose{{"Scegli quali<br/>problemi correggere"}}
+    choose -->|SPEC.md dalla selezione| plan
+    plan --> dev["developer, uno per task<br/>prima il test → codice → commit"]
+    dev -->|task successivo| dev
+    dev -->|tutti i task fatti| review["reviewer<br/>codice vs specifica, test, prova dell'app accesa"]
+    review -->|problemi trovati| fix["developer<br/>correzioni → commit"]
+    fix --> review
+    review -->|approvata| close["go: resoconto + proposte per il backlog"]
+    close --> merge{{"Scegli<br/>pull request / merge / lascia"}}
+```
+
+## Cinque tipi di lavoro
+
+go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo chiede una volta.
+
+| Chiedi | Esempio | Cosa succede |
+|---|---|---|
+| **Una feature** | "i clienti possono salvare i prodotti in una lista dei desideri" | Intervista, specifica, poi piano, task e review. |
+| **Un bug** | "il totale dell'ordine ignora lo sconto" | go cerca prima la causa nel codice, poi scrive con te la specifica della correzione. |
+| **Un controllo approfondito** | "verifica i permessi delle pagine di amministrazione" | L'auditor fissa le regole di quell'area e controlla ogni punto d'ingresso. Tu scegli quali problemi correggere; diventano la specifica. |
+| **Un lavoro grande** | "un'area clienti: ordini, resi e fatture" | go lo pianifica come tre o più feature, ognuna utile da sola, in ordine. Approvi il piano; poi ogni feature fa la sua specifica e il suo ciclo. |
+| **Manutenzione** | "sistema il backlog", "scrivi la documentazione", "prepara la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
+
+## Quando go ti chiede qualcosa
+
+go si ferma solo per:
+
+- **la specifica**: leggi e approvi la bozza prima che venga scritto codice;
+- **la scelta dopo un controllo approfondito**: quali problemi correggere e quali compromessi accettare;
+- **il piano di un lavoro grande**: le feature e il loro ordine;
+- **il piano di una feature su più progetti**, da un hub: il contratto tra loro e la parte di ogni progetto;
+- **il merge**: pull request, merge in locale o ramo lasciato com'è.
+
+Oltre a questi, una domanda ti arriva solo quando un agente incontra una decisione che spetta a te (go verifica sul codice quello che l'agente afferma prima di chiedertelo), dopo tre review di fila senza approvazione (si continua o ci si ferma?) e alla chiusura, per scegliere quali idee rimaste mettere nel backlog.
+
+Ogni domanda dice il fatto su cui si basa, fa un esempio concreto e consiglia un'opzione, con il motivo. Se qualcosa non è chiaro, dillo: go lo rispiega con parole semplici.
+
+**`--auto`.** `/sdd:go --auto …` prende l'opzione consigliata a ogni domanda ed elenca ogni scelta nel resoconto, segnata come presa da solo, perché tu la controlli. Un'azione distruttiva e il merge vengono chiesti comunque.
+
+## Gli agenti
+
+Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna compattazione della chat principale può tagliarle) e il modello che serve a quel lavoro.
+
+| Agente | Compito | Modello |
+|---|---|---|
+| **planner** | Divide la specifica approvata in task piccoli e ordinati, ognuno con cosa deve fare e come verificarlo; scrive una mappa tecnica e studia l'impatto dei task rischiosi. | Opus |
+| **developer** | Un task: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli del progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet; Opus per i task rischiosi e le correzioni obbligatorie |
+| **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. | Opus |
+| **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
+| **backlog**, **docs**, **memory** | Manutenzione: pulizia del backlog, documentazione tecnica per feature con un sito HTML in un solo file, preparazione della memoria del progetto. | Sonnet |
+
+Se nella conversazione indichi un altro modello, vale il tuo.
+
+Ogni problema trovato, anche minore, si corregge prima del task successivo e prima della review successiva. La feature si chiude solo quando la review approva e tutti i task sono fatti.
+
+## Mentre gli agenti lavorano
+
+L'agente lavora in background. go scrive una riga per ogni tappa e, ogni 10 minuti, una riga su chi sta lavorando e cosa sta aspettando, così un comando bloccato si vede:
+
+```text
+▶ Task 03 — esportazione in csv · sonnet, medium
+⏱ Task 03 · 20 min · in attesa da 4 min di: npm test
+✓ Task 03 — commit 1a2b3c4
+```
+
+Puoi scrivere a go in qualunque momento: ti risponde con il punto in cui siamo. L'intervallo è il numero di minuti in `.ai/.pulse` (al massimo 30, `0` lo spegne).
+
+A ogni fermata go riporta:
+
+```text
+Esito                a che punto è la feature
+Cosa cambia          per chi usa il prodotto
+Verificato           cosa è passato: test, controlli, app accesa
+Non verificato       cosa non è stato controllato, e perché
+Da fare a mano       migrazioni, variabili, passi di rilascio
+Decisioni            prese con te, e quelle prese da solo
+```
+
+## La chiusura
+
+Quando la review approva, go:
+
+1. riassume cosa cambia con la feature, in parole semplici;
+2. mostra, parola per parola, le righe che gli agenti hanno aggiunto o tolto dalla memoria del progetto;
+3. chiede quali idee rimaste mettere nel backlog: non entra niente senza il tuo sì;
+4. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così;
+5. fa il commit di chiusura ed esegue la tua scelta;
+6. chiude con come provare la feature: i comandi che avviano l'app, le pagine da aprire e cosa controllare in ognuna.
+
+## Cosa resta nel tuo repository
+
+Tutto sta in `.ai/` dentro il progetto, in testo semplice che puoi leggere e modificare:
+
+```text
+.ai/
+├── .language               la lingua di domande e documenti
+├── .current-feature        la feature in corso
+├── BACKLOG.md              le idee messe da parte, solo con il tuo sì
+├── memory/                 memoria del progetto, nel repository
+├── memory.local/           la tua memoria personale, fuori da git
+└── features/{feature}/
+    ├── SPEC.md             cosa costruire: requisiti, casi limite, cosa resta fuori
+    ├── ARCHITECTURE.md     la mappa tecnica di ogni task
+    ├── tasks/NN-name.md    un file per task
+    ├── progress.txt        lo stato di ogni task
+    └── REVIEW.md           i problemi trovati e il verdetto
+```
+
+Finché una feature è aperta, `.ai/.runs/` tiene il messaggio finale di ogni agente, fuori da git; alla chiusura viene cancellata.
+
+## La memoria del progetto
+
+Quello che gli agenti imparano su un progetto (termini, decisioni con il loro motivo, trappole) sta nel repository in Markdown, un file per area del prodotto, con un indice. `.ai/memory/` va nel repository ed è condivisa con il team; `.ai/memory.local/` è personale e fuori da git.
+
+Le regole per leggerla e scriverla finiscono nell'`AGENTS.md` del progetto, così ogni agente di programmazione usa la stessa memoria, non solo Claude Code. Chiedi a `/sdd:go` di prepararla una volta: porta dentro anche un `.ai/CONTEXT.md` esistente, la memoria di Claude Code ed engram, e spegne la memoria di Claude Code per il progetto (un valore già impostato dal progetto resta com'è):
+
+```json
+{ "autoMemoryEnabled": false }
+```
+
+Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e toglie le voci che il nuovo codice ha reso sbagliate.
+
+## Interruzioni e ripresa
+
+Lo stato è su disco, mai solo nella chat. Se la sessione finisce, viene compattata o la chiudi apposta, `/sdd:go` senza argomenti legge `.ai/` e riparte dal passo successivo, compresa una domanda rimasta in sospeso. `/sdd:status` mostra il punto in cui siamo senza cambiare niente.
+
+C'è una feature attiva per progetto. Per lavorarne due in parallelo, usa due rami o due worktree.
+
+## Più progetti insieme
+
+Quando una feature attraversa più progetti (per esempio un backend e un'app), tienili in un **hub**: una cartella che li elenca in `.ai/projects.yml`. Lanciato lì, lo stesso `/sdd:go` ti intervista sulla feature intera e sul contratto tra i progetti (cosa manda, riceve e possiede ciascuno, e cosa succede quando uno scambio fallisce). Approvi il piano; go lascia un punto di partenza in ogni progetto e lo rende la sua feature attiva. Lanciando `/sdd:go` dentro ogni progetto si costruisce la sua parte, prima chi produce i dati.
+
+Se quello che chiedi dall'hub riguarda un solo progetto, go ti dice quale aprire.

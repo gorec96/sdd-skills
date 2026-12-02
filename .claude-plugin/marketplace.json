@@ -1,0 +1,18 @@
+{
+  "$schema": "https://code.claude.com/schemas/marketplace.json",
+  "name": "sdd-skills",
+  "description": "Claude Code marketplace for sdd, a spec-driven development workflow.",
+  "owner": {
+    "name": "Salvatore Greco"
+  },
+  "plugins": [
+    {
+      "name": "sdd",
+      "source": "./plugins/sdd",
+      "description": "Spec-driven development with one entry point, /sdd:go: spec with you, then planner, developer and reviewer agents until the feature is closed; from a hub it plans features across projects; plus /sdd:status."
+    }
+  ],
+  "renames": {
+    "sdd-new": "sdd"
+  }
+}

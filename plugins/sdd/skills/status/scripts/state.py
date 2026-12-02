@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""Workflow state of the sdd feature cycle, read from `.ai/` — the deterministic half of /sdd:status.
+
+    state.py [project] [feature] [--all]        run from the project (single-project) or from a hub
+
+Single-project mode (no `.ai/projects.yml` in cwd): report on `[feature]` or on `.ai/.current-feature`;
+`--all` lists every feature. Hub mode: no argument → cross-project overview with the umbrella rollup;
+`[project]` → that project's report (the `[feature]` / `--all` slot then applies inside it).
+Every project-level output lists the open epics (`EPIC.md` plans) of that project, before its `Next:` line when
+it has one; `[feature]` naming an epic prints its line instead of a phase.
+Read-only: prints and exits. Phase table and report shapes are those of skills/status/SKILL.md.
+Self-check: `state.py --selftest` runs the eval fixtures under ../evals/files.
+"""
+import os
+import re
+import sys
+import tempfile
+
+DONE_PHASES = {"done", "closing", "approved", "review-nits-clear"}
+
+NEXT = {
+    "stub": "/sdd:go  (writes the spec from the stub)",
+    "spec-draft": "/sdd:go  (resumes the interview)",
+    "spec-approved": "/sdd:go  (plans the tasks, then builds and reviews them)",
+    "tasks-ready": "/sdd:go  (builds the next task)",
+    "arch-approved": "/sdd:go  (builds the next task)",
+    "dev-in-flight": "/sdd:go  (builds the next task)",
+    "dev-complete": "/sdd:go  (reviews the feature)",
+    "review-needed": "/sdd:go  (fixes {open} first)",
+    "review-nits": "/sdd:go  (fixes the open nits)",
+    "review-nits-clear": "/sdd:go  (re-reviews the fixes)",
+    "review-draft": "/sdd:go  (re-reviews what changed since the review)",
+    "approved": "/sdd:go  (a review of the finished tasks closes the feature)",
+    "closing": "/sdd:go  (closes the feature: report, backlog, close commit)",
+    "done": "/sdd:go  (describe the next feature — this cycle is closed)",
+}
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def frontmatter(text):
+    """`key: value` pairs between the leading `---` fences, lowercased values kept verbatim."""
+    fm = {}
+    if not text or not text.startswith("---"):
+        return fm
+    end = text.find("\n---", 3)
+    for line in text[3:end if end > 0 else 400].splitlines():
+        m = re.match(r"^([\w-]+):\s*(.*?)\s*(?:#.*)?$", line)
+        if m:
+            fm[m.group(1)] = m.group(2)
+    return fm
+
+
+def progress_counts(text):
+    counts = {"TODO": 0, "IN_PROGRESS": 0, "DONE": 0}
+    slugs = []
+    for line in (text or "").splitlines():
+        m = re.match(r"^([\w./-]+):\s*(TODO|IN_PROGRESS|DONE)\b", line)
+        if m:
+            counts[m.group(2)] += 1
+            slugs.append(m.group(1))
+    return counts, slugs
+
+
+def open_findings(text):
+    """Open `### F-N · severity · …` headings (no `[ADDRESSED]` or `[WITHDRAWN]`; `[DISPUTED]` stays open), by severity, plus their ids."""
+    by = {"must-fix": 0, "should-fix": 0, "nit": 0}
+    ids = []
+    for line in (text or "").splitlines():
+        if not line.startswith("### F-") or "[ADDRESSED]" in line or "[WITHDRAWN]" in line:
+            continue
+        parts = [p.strip() for p in line[4:].split("·")]
+        if len(parts) > 1 and parts[1] in by:
+            by[parts[1]] += 1
+        ids.append(parts[0])
+    return by, ids
+
+
+ANY_FINDING = re.compile(r"(?m)^#+[ \t]*F-?\d.*$")
+FINDING = re.compile(r"### F-\d+ · (?:must-fix|should-fix|nit)(?:\s.*)?")
+
+
+def unreadable_findings(text):
+    """Finding headings `open_findings` would skip or misread (`### F-1 · Must-fix`, `### F1`, `#### F-1`): counted as
+    nothing open, they would approve and close the feature."""
+    return [l for l in ANY_FINDING.findall(text or "") if not FINDING.fullmatch(l)]
+
+
+def disputed(review):
+    """Severity of each [DISPUTED] finding: open for the verdict, but waiting on the reviewer, not on the developer."""
+    return [l.split("·")[1].strip() for l in (review or "").splitlines() if FINDING.fullmatch(l) and "[DISPUTED]" in l]
+
+
+def backlog_open(root):
+    text = read(os.path.join(root, ".ai/BACKLOG.md"))
+    if text is None:
+        return None
+    return len(re.findall(r"^### B-\d+ · open", text, re.M))
+
+
+def facts(root, feature):
+    """Everything §2 of the skill extracts, for one feature directory."""
+    d = os.path.join(root, ".ai/features", feature)
+    if not os.path.isdir(d):
+        return None
+    f = {"feature": feature, "dir": d}
+    spec = read(os.path.join(d, "SPEC.md"))
+    f["stub"] = os.path.exists(os.path.join(d, "STUB.md"))
+    stub_fm = frontmatter(read(os.path.join(d, "STUB.md"))) if f["stub"] else {}
+    f["spec"] = frontmatter(spec) if spec is not None else None
+    f["head"] = f["spec"] if spec is not None else stub_fm  # where the origin keys (`umbrella:`, `epic:`) live
+    f["umbrella"] = (f["spec"] or {}).get("umbrella") or stub_fm.get("umbrella")
+    f["req"] = len(set(re.findall(r"REQ-\d+", spec or "")))
+    tasks_dir = os.path.join(d, "tasks")
+    task_files = sorted(x[:-3] for x in os.listdir(tasks_dir) if x.endswith(".md")) if os.path.isdir(tasks_dir) else []
+    f["tasks"] = len(task_files)
+    prog = read(os.path.join(d, "progress.txt"))
+    f["progress"], slugs = progress_counts(prog)
+    f["has_progress"] = prog is not None
+    f["mismatch"] = (sorted(set(task_files) - set(slugs)), sorted(set(slugs) - set(task_files))) if (task_files or slugs) else ([], [])
+    arch = read(os.path.join(d, "ARCHITECTURE.md"))
+    f["arch"] = frontmatter(arch) if arch is not None else None
+    review = read(os.path.join(d, "REVIEW.md"))
+    f["review"] = frontmatter(review) if review is not None else None
+    f["open"], f["open_ids"] = open_findings(review)
+    f["to_fix"] = sum(f["open"].values()) - len(disputed(review))
+    f["closing"] = os.path.isdir(os.path.join(root, ".ai/.runs", feature))  # go's close deletes it: there → the close is still owed
+    f["phase"] = phase(f)
+    return f
+
+
+def phase(f):
+    spec, review, p = f["spec"], f["review"], f["progress"]
+    total = sum(p.values())
+    if spec and spec.get("completed") == "true":
+        return "closing" if f.get("closing") else "done"  # the same test as flow.py step: approved, not yet closed by go
+    if review is not None:
+        s = review.get("status", "")
+        if s == "NEEDS-CHANGES":
+            return "review-needed"
+        if s == "APPROVED-WITH-NITS" and f["to_fix"] > 0:
+            return "review-nits"  # open nits are fixed before the next task
+        if p["TODO"] or p["IN_PROGRESS"]:
+            return "dev-in-flight"  # any other verdict predates the open tasks: it covers what exists, not the feature
+        if s == "APPROVED-WITH-NITS":
+            return "review-nits" if sum(f["open"].values()) else "review-nits-clear"
+        if s == "APPROVED":
+            return "approved"
+        return "review-draft"
+    if total and p["DONE"] == total:
+        return "dev-complete"
+    if p["DONE"] or p["IN_PROGRESS"]:
+        return "dev-in-flight"
+    if f["arch"] and f["arch"].get("status") == "approved":
+        return "arch-approved"
+    if f["tasks"]:
+        return "tasks-ready"
+    if spec is not None:
+        return "spec-approved" if spec.get("status") == "approved" else "spec-draft"
+    if f["stub"]:
+        return "stub"
+    return "unknown"
+
+
+def dev_complete(f):
+    """All tasks DONE (or a later phase) — the `waiting:` threshold for cross-project dependencies."""
+    total = sum(f["progress"].values())
+    nits_first = f["phase"] == "review-nits" and (f["progress"]["TODO"] or f["progress"]["IN_PROGRESS"])  # tasks still to build
+    return (f["phase"] in DONE_PHASES or (f["phase"].startswith("review") and not nits_first)
+            or (total > 0 and f["progress"]["DONE"] == total))
+
+
+def feature_names(root, epics=False):
+    """Feature directories under `.ai/features` — with `epics`, the epic ones (holding `EPIC.md`) instead;
+    category dirs (`backend/`, `frontend/`) hold them one level down."""
+    fdir = os.path.join(root, ".ai/features")
+    names = []
+    for name in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
+        d = os.path.join(fdir, name)
+        if not os.path.isdir(d):
+            continue
+        if any(a in os.listdir(d) for a in ("SPEC.md", "STUB.md", "UMBRELLA.md", "EPIC.md", "progress.txt")):
+            subs = [name]
+        else:
+            subs = [f"{name}/{c}" for c in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, c))]
+        names += [n for n in subs if os.path.exists(os.path.join(fdir, n, "EPIC.md")) == epics]
+    return names
+
+
+def epic(root, slug):
+    """(line, open, next feature) of the epic `slug`: open until every feature is `completed: true`,
+    or `status: done` is written by hand; next = first row not closed, None for a draft or an unknown table."""
+    text = read(os.path.join(root, ".ai/features", slug, "EPIC.md")) or ""
+    fm = frontmatter(text)
+    if fm.get("status") == "done":
+        return f"  {slug} → closed (status: done)", False, None
+    if fm.get("status") == "draft":
+        return f"  {slug} → draft — resume with /sdd:go {slug}", True, None
+    rows = table(text, "Features", 3)
+    if not rows:
+        return f"  {slug} → features: unknown (no Features table)", True, None
+    state, notes = {}, []
+    for feat, _ in rows:
+        f = facts(root, feat)
+        if f is None:
+            state[feat] = None
+            notes.append(f"{feat}: missing")
+        elif f["head"].get("epic") != slug:
+            state[feat] = None
+            notes.append(f"{feat}: name-collision")
+        else:
+            state[feat] = f
+            # A feature built on an older plan: its spec has to absorb the revision. A closed one is history.
+            ev, pv = version(f["head"].get("epic-version")), version(fm.get("version"))
+            if f["phase"] not in DONE_PHASES and ev and pv and ev < pv:
+                notes.append(f"{feat}: plan v{f['head']['epic-version']}, epic v{fm['version']} — /sdd:go {feat}")
+    line, nxt = rollup(slug, rows, state, notes, "features")
+    return (line or f"  {slug} → closed (every feature completed)"), line is not None, nxt
+
+
+def epic_block(root):
+    """The `Epics (N open):` lines of every project-level output (before its `Next:` line when it has one); none without an open epic."""
+    lines = [line for line, is_open, _ in (epic(root, e) for e in feature_names(root, epics=True)) if is_open]
+    return ["", f"Epics ({len(lines)} open):"] + lines if lines else []
+
+
+def report(root, feature, project=None):
+    if os.path.exists(os.path.join(root, ".ai/features", feature, "EPIC.md")):
+        return f"Epic:    {epic(root, feature)[0].strip()}\n\nNext:    /sdd:status <feature> for a feature of the plan · /sdd:go {feature} to revise the plan"
+    f = facts(root, feature)
+    if f is None:
+        return "\n".join([f"Feature '{feature}' not found under .ai/features/.", f"Available: {', '.join(feature_names(root)) or '(none)'}"] + epic_block(root))
+    out = [f"Feature: {feature}" + (f"  (from umbrella: {f['umbrella']})" if f["umbrella"] else ""), f"Phase:   {f['phase']}", ""]
+    hub = hub_of(root) if f["umbrella"] else None
+    if hub:  # working inside the project: the contract it builds on may have moved on in the hub
+        uv = frontmatter(read(os.path.join(hub, ".ai/features", f["umbrella"], "UMBRELLA.md"))).get("version")
+        sv = (f["spec"] or {}).get("umbrella-version")
+        if version(sv) and version(uv) and version(sv) < version(uv):
+            out.append(f"Umbrella: contract v{sv}, umbrella v{uv} in {hub} — /sdd:go absorbs the changes")
+    if f["spec"] is not None:
+        out.append(f"Spec:    {f['req']} REQ-N · status: {f['spec'].get('status', '?')} · completed: {f['spec'].get('completed', 'false')}")
+    p = f["progress"]
+    if f["tasks"] or sum(p.values()):
+        out.append(f"Tasks:   {p['DONE']}/{sum(p.values())} done · {p['IN_PROGRESS']} in_progress · {p['TODO']} TODO")
+    if f["arch"] is not None:
+        drift = f["spec"] and f["arch"].get("spec-version") and f["arch"].get("spec-version") != f["spec"].get("version")
+        out.append(f"Arch:    status: {f['arch'].get('status', '?')}" + (f"  (stale: spec v{f['spec'].get('version')} vs arc v{f['arch'].get('spec-version')})" if drift else ""))
+    if f["review"] is not None:
+        o = f["open"]
+        out.append(f"Review:  status: {f['review'].get('status', '?')} · {o['must-fix']} must-fix · {o['should-fix']} should-fix · {o['nit']} nit open")
+    b = backlog_open(root)
+    if b:
+        out.append(f"Backlog: {b} open deferred item(s) (project-wide)")
+    missing, extra = f["mismatch"]
+    if missing or extra:
+        out.append(f"Warning: tasks/ and progress.txt diverge — task files without a progress line: {', '.join(missing) or 'none'}; progress lines without a task file: {', '.join(extra) or 'none'}")
+    nxt = NEXT.get(f["phase"], "/sdd:go")
+    if f["phase"] in ("stub", "spec-draft"):  # a bare /sdd:go starts a new feature: name this one
+        nxt = nxt.replace("/sdd:go", f"/sdd:go {feature}", 1)
+    if f["phase"] == "done" and f["head"].get("epic"):  # the epic the feature names, never a search: several may be open
+        after = epic(root, f["head"]["epic"])[2]
+        if after:
+            nxt = f"/sdd:go {after}  (next feature of epic {f['head']['epic']})"
+    if f["phase"] == "review-needed":
+        must = [i for i in f["open_ids"]]
+        nxt = nxt.format(open=", ".join(must) if must else "the open findings")
+    out += epic_block(root) + ["", f"Next:    {nxt}"]
+    return "\n".join(out)
+
+
+def list_all(root):
+    current = (read(os.path.join(root, ".ai/.current-feature")) or "").strip()
+    names = feature_names(root)
+    out = [f"Features ({len(names)}):"]
+    w = max((len(n) for n in names), default=0)
+    for n in names:
+        f = facts(root, n)
+        p = f["progress"]
+        detail = f"{p['DONE']}/{sum(p.values())} tasks" if sum(p.values()) else "no tasks yet"
+        rev = f"REVIEW: {f['review'].get('status')}" if f["review"] is not None else "REVIEW: none"
+        out.append(f"  {'*' if n == current else ' '}{n.ljust(w)}  → {f['phase']} ({detail}, {rev})")
+    b = backlog_open(root)
+    if b:
+        out.append(f"Backlog: {b} open deferred item(s)")
+    return "\n".join(out + epic_block(root))
+
+
+def registry(hub):
+    """`.ai/projects.yml` → ordered [(name, abs_path, description)]. Flat two-level YAML, no dependency."""
+    text = read(os.path.join(hub, ".ai/projects.yml")) or ""
+    projects, level = [], None
+    for line in text.splitlines():
+        m = re.match(r"^(\s+)([^\s:#][^:]*?):\s*(.*?)\s*$", line)
+        if not m or line.lstrip().startswith("#"):
+            continue
+        indent, key, value = len(m.group(1)), m.group(2), m.group(3)
+        quoted = re.match(r"""^(['"])(.*)\1\s*(?:#.*)?$""", value)
+        value = quoted.group(2) if quoted else re.sub(r"(?:^|\s+)#.*$", "", value)  # `path: ../web   # the storefront`
+        level = indent if level is None else level
+        if indent == level and not value:  # a name is told by its indent: `web.app:` is one, an empty `description:` below is not
+            projects.append([key, "", ""])
+        elif indent > level and key in ("path", "description") and projects:
+            projects[-1][1 if key == "path" else 2] = value
+    out = []
+    for n, p, d in projects:
+        out.append((n, os.path.normpath(p if os.path.isabs(p) else os.path.join(hub, p)), d))
+    return out
+
+
+def hub_of(root):
+    """The nearest parent folder whose `.ai/projects.yml` registers `root`, or None."""
+    root = os.path.realpath(root)
+    d = os.path.dirname(root)
+    while d != os.path.dirname(d):
+        if os.path.exists(os.path.join(d, ".ai/projects.yml")):
+            return d if any(os.path.realpath(p) == root for _, p, _ in registry(d)) else None
+        d = os.path.dirname(d)
+    return None
+
+
+def version(v):
+    """`1.10` → (1, 10), so versions compare as numbers; anything else → None (unknown, never drift)."""
+    return tuple(int(x) for x in str(v).split(".")) if v and re.fullmatch(r"\d+(\.\d+)*", str(v)) else None
+
+
+def table(text, title, deps_col, names=None):
+    """Rows of the `## {title}` table → [(name in column 2, [dependencies in column `deps_col + 1`])], in table order.
+    A dependency is a whole name among `names` (default: the table's own) — `app` never matches inside `app-b`."""
+    m = re.search(rf"^## {title}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return None
+    rows = [r for r in m.group(1).splitlines() if r.startswith("|") and not re.match(r"^\|\s*(#|-)", r)]
+    rows = [cells for cells in ([c.strip().strip("`") for c in r.strip("|").split("|")] for r in rows) if len(cells) > deps_col]
+    names = names or [cells[1] for cells in rows]
+    out = []
+    for cells in rows:
+        deps = [n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", cells[deps_col])] if cells[deps_col].lower() != "none" else []
+        out.append((cells[1], deps))
+    return out or None
+
+
+def rollup(slug, rows, state, notes, unit):
+    """(`  {slug} → done/total {unit} · next or waiting · notes`, next row) for a plan whose rows map to `state`
+    (facts, None when anomalous); (None, None) once every row is `done` and nothing is anomalous: nobody has to say so."""
+    if not notes and all(f["phase"] in ("done", "closing") for f in state.values()):  # closing: completed, go's close commit still owed
+        return None, None
+    done = sum(1 for f in state.values() if f and f["phase"] in DONE_PHASES)
+    line, nxt = f"  {slug} → {done}/{len(rows)} {unit}", None
+    for name, deps in rows:
+        f = state.get(name)
+        if f and f["phase"] in DONE_PHASES:
+            continue
+        if f is None:
+            break  # anomalous row: the note below says why, there is no phase to print
+        blocked = [d for d in deps if not (state.get(d) and dev_complete(state[d]))]
+        if blocked:
+            line += f" · waiting: {blocked[0]}"
+        else:
+            line, nxt = line + f" · next: {name} ({f['phase']})", name
+        break
+    if notes:
+        line += " · " + ", ".join(notes)
+    return line, nxt
+
+
+def overview(hub):
+    reg = registry(hub)
+    names = [n for n, _, _ in reg]
+    roots = {n: p for n, p, _ in reg}
+    current = (read(os.path.join(hub, ".ai/.current-project")) or "").strip() or "none"
+    out = [f"Hub: {len(reg)} project(s) · current: {current}", ""]
+    w = max((len(n) for n in names), default=0)
+    project_facts = {}
+    for n, p, _ in reg:
+        cf = (read(os.path.join(p, ".ai/.current-feature")) or "").strip()
+        f = facts(p, cf) if cf else None
+        if f is None:
+            out.append(f"  {n.ljust(w)}  → (no active feature)")
+            continue
+        project_facts[n] = f
+        pr = f["progress"]
+        tasks = f"{pr['DONE']}/{sum(pr.values())} tasks" if sum(pr.values()) else "no tasks"
+        rev = f"{f['open']['must-fix']} must-fix open" if f["review"] is not None and f["open"]["must-fix"] else ("REVIEW: " + (f["review"].get("status", "?") if f["review"] is not None else "none"))
+        line = f"  {n.ljust(w)}  → {f['phase'].ljust(16)} {cf} ({tasks} · {rev})"
+        dep = (f["spec"] or {}).get("umbrella-depends-on")
+        if dep and "/" in dep:
+            dp, df = dep.split("/", 1)
+            other = facts(roots[dp], df) if dp in roots else None
+            if other is None or not dev_complete(other):
+                line += f" · waiting: {dp}"
+        b = backlog_open(p)
+        if b:
+            line += f" · backlog: {b}"
+        out.append(line)
+    # Umbrella rollup — every hub `.ai/features/{slug}/UMBRELLA.md` still open: not every slice closed
+    # on the umbrella's current version (a `status: done` written by hand closes it too).
+    fdir = os.path.join(hub, ".ai/features")
+    umb = []
+    for slug in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
+        text = read(os.path.join(fdir, slug, "UMBRELLA.md"))
+        if text is None:
+            continue
+        head_fm = frontmatter(text)
+        status = head_fm.get("status", "")
+        if status == "done":
+            continue
+        if status == "draft":
+            umb.append(f"  {slug} → draft — resume with /sdd:go")
+            continue
+        rows = table(text, "Slices", 4, names)
+        if not rows:
+            umb.append(f"  {slug} → slices: unknown (no Slices table)")
+            continue
+        state, notes = {}, []
+        for proj, _ in rows:
+            if proj not in roots:
+                state[proj] = None
+                notes.append(f"{proj}: unregistered")
+                continue
+            sd = os.path.join(roots[proj], ".ai/features", slug)
+            if not os.path.isdir(sd):
+                state[proj] = None
+                notes.append(f"{proj}: missing")
+                continue
+            f = facts(roots[proj], slug)
+            head = f["head"]
+            if head.get("umbrella") != slug:
+                state[proj] = None
+                notes.append(f"{proj}: name-collision")
+                continue
+            state[proj] = f
+            # A slice built on an older contract: its spec has to absorb the umbrella's changes.
+            sv, uv = version(head.get("umbrella-version")), version(head_fm.get("version"))
+            if sv and uv and sv < uv:
+                notes.append(f"{proj}: contract v{head['umbrella-version']}, umbrella v{head_fm['version']} — /sdd:go in {proj}")
+        line = rollup(slug, rows, state, notes, "slices")[0]
+        if line:
+            umb.append(line)
+    if umb:
+        out += ["", f"Umbrellas ({len(umb)} open):"] + umb
+    out += ["", "Next: /sdd:status <project> for detail · /sdd:go inside a project to start or extend a feature · /sdd:go here for a cross-project feature"]
+    return "\n".join(out)
+
+
+def no_feature(root):
+    return "\n".join(["No active feature. Workflow not started."] + epic_block(root) + ["Next: /sdd:go (describe the work)."])
+
+
+def main(argv):
+    cwd = os.getcwd()
+    args = [a for a in argv if not a.startswith("-")]
+    flags = [a for a in argv if a.startswith("-")]
+    if "--selftest" in flags:
+        return selftest()
+    if os.path.exists(os.path.join(cwd, ".ai/projects.yml")):
+        reg = registry(cwd)
+        if not args:
+            print(overview(cwd))
+            return 0
+        match = [p for n, p, _ in reg if n == args[0]]
+        if not match:
+            print(f"'{args[0]}' is not a registered project. Registry: {', '.join(n for n, _, _ in reg) or '(empty)'}")
+            return 1
+        root, project, args = match[0], args[0], args[1:]
+    else:
+        root, project = cwd, None
+    if any(f.startswith("--all") or f == "-a" for f in flags):
+        print(list_all(root))
+        return 0
+    feature = args[0] if args else (read(os.path.join(root, ".ai/.current-feature")) or "").strip()
+    if not feature:
+        print(no_feature(root))
+        return 0
+    print(report(root, feature, project))
+    return 0
+
+
+def selftest():
+    """Runs the /status eval fixtures (plus a selftest-only one) and asserts the load-bearing lines of each expected_output."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../evals/files")
+    r = report(os.path.join(here, "req-count-format-independent/project"), "mixed-spec")
+    assert "Spec:    3 REQ-N · status: approved" in r and "Phase:   spec-approved" in r and "Next:    /sdd:go  (plans" in r and "Tasks:" not in r, r
+    r = report(os.path.join(here, "review-needed-with-orphan-in-progress/project"), "checkout-flow")
+    assert "Phase:   review-needed" in r and "Tasks:   1/3 done · 1 in_progress · 1 TODO" in r, r
+    assert "NEEDS-CHANGES · 1 must-fix · 0 should-fix · 1 nit open" in r and "F-1, F-3" in r, r
+    r = report(os.path.join(here, "review-approved-with-open-tasks/project"), "search")
+    assert "Phase:   dev-in-flight" in r and "Tasks:   1/2 done" in r and "status: APPROVED" in r and "Next:    /sdd:go  (builds" in r, r
+    r = report(os.path.join(here, "completed-feature-is-done/project"), "password-reset")
+    assert "Phase:   done" in r and "completed: true" in r and "Next:    /sdd:go  (describe" in r, r
+    o = overview(os.path.join(here, "hub-cross-project-overview/hub"))
+    a = next(l for l in o.splitlines() if l.strip().startswith("app-a"))
+    assert "Hub: 2 project(s) · current: app-a" in o and "spec-approved" in a and "billing" in a and "app-b  → (no active feature)" in o and "Umbrellas" not in o, o
+    with tempfile.TemporaryDirectory() as tmp:  # umbrella closes by itself; an older contract keeps it open
+        def put(path, text):
+            os.makedirs(os.path.dirname(os.path.join(tmp, path)), exist_ok=True)
+            with open(os.path.join(tmp, path), "w") as f:
+                f.write(text)
+        put("hand/.ai/projects.yml", "projects:\n  # the two apps\n  web.app:   # storefront\n    path: ../web   # the storefront\n    description:\n"
+                                     "  api:\n    path: 'apps/api'  # quoted\n    description: \"Orders: the API\"\n")
+        hand = os.path.join(tmp, "hand")
+        assert registry(hand) == [("web.app", os.path.normpath(os.path.join(hand, "../web")), ""), ("api", os.path.join(hand, "apps/api"), "Orders: the API")], registry(hand)
+        put("hub/.ai/projects.yml", "projects:\n  a:\n    path: a\n  b:\n    path: ../b\n")  # one inside the hub, one beside it
+        slices_md = "## Slices\n| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | a | x | x | none |\n| 2 | b | x | x | a |\n"
+        for slug, va, vb in (("closed", "1.1", "1.1"), ("drift", "1.0", "1.1"), ("legacy", None, None)):
+            put(f"hub/.ai/features/{slug}/UMBRELLA.md", f"---\numbrella: {slug}\nversion: 1.1\nstatus: approved\n---\n{slices_md}")
+            for p, v in (("a", va), ("b", vb)):
+                put(f"{'hub/' if p == 'a' else ''}{p}/.ai/features/{slug}/SPEC.md", f"---\nfeature: {slug}\nstatus: approved\ncompleted: true\numbrella: {slug}\n"
+                    + (f"umbrella-version: {v}\n" if v else "") + "---\n- REQ-1: x\n")
+        o = overview(os.path.join(tmp, "hub"))
+        assert "Umbrellas (1 open):" in o and "closed →" not in o and "legacy →" not in o, o
+        assert "drift → 2/2 slices · a: contract v1.0, umbrella v1.1 — /sdd:go in a" in o, o
+        assert f"Umbrella: contract v1.0, umbrella v1.1 in {os.path.realpath(os.path.join(tmp, 'hub'))}" in report(os.path.join(tmp, "hub/a"), "drift")
+        assert "Umbrella:" not in report(os.path.join(tmp, "hub/a"), "closed") and hub_of(os.path.join(tmp, "b")) is None
+        # Epics: one open plan with every kind of row, plus plans that must stay out of the block.
+        plan = "| # | Feature | Mission | Depends on |\n|---|---|---|---|\n"
+        put("p/.ai/features/shop/EPIC.md", "---\nepic: shop\nversion: 1.1\nstatus: approved\n---\n## Features\n" + plan
+            + "| 1 | billing | x | none |\n| 2 | billing-export | x | billing |\n| 3 | cart | x | `billing-export` |\n| 4 | ghost | x | cart |\n| 5 | other | x | none |\n")
+        spec = "---\nfeature: {0}\nstatus: approved\ncompleted: {1}\nepic: {2}\nepic-version: 1.0\n---\n- REQ-1: x\n"
+        put("p/.ai/features/billing/SPEC.md", spec.format("billing", "true", "shop"))
+        put("p/.ai/features/billing-export/SPEC.md", spec.format("billing-export", "false", "shop"))  # approved, not yet closed
+        put("p/.ai/features/billing-export/REVIEW.md", "---\nstatus: APPROVED\n---\n")
+        put("p/.ai/features/cart/STUB.md", "---\nepic: shop\nepic-version: 1.0\nfeature: cart\nstatus: stub\n---\n")
+        put("p/.ai/features/other/SPEC.md", spec.format("other", "false", "elsewhere"))
+        put("p/.ai/features/old/EPIC.md", "---\nepic: old\nversion: 1.0\nstatus: done\n---\n## Features\n" + plan + "| 1 | gone | x | none |\n")
+        put("p/.ai/features/fin/EPIC.md", "---\nepic: fin\nversion: 1.1\nstatus: approved\n---\n## Features\n" + plan + "| 1 | fin-a | x | none |\n")
+        put("p/.ai/features/fin-a/SPEC.md", spec.format("fin-a", "true", "fin"))  # closed on an older plan: history
+        put("p/.ai/features/crm/EPIC.md", "---\nepic: crm\nversion: 1.0\nstatus: approved\n---\n## Features\n" + plan + "| 1 | crm-a | x | none |\n")
+        put("p/.ai/features/crm-a/STUB.md", "---\nepic: crm\nepic-version: 1.0\nfeature: crm-a\nstatus: stub\n---\n")
+        put("p/.ai/features/wip/EPIC.md", "---\nepic: wip\nversion: 1.0\nstatus: draft\n---\n")
+        put("p/.ai/features/bare/EPIC.md", "---\nepic: bare\nversion: 1.0\nstatus: approved\n---\n")
+        put("p/.ai/features/team/big/EPIC.md", "---\nepic: team/big\nversion: 1.0\nstatus: draft\n---\n")
+        p = os.path.join(tmp, "p")
+        shop = "  shop → 2/5 features · next: cart (stub) · cart: plan v1.0, epic v1.1 — /sdd:go cart, ghost: missing, other: name-collision"
+        block = ["Epics (5 open):", "  bare → features: unknown (no Features table)", "  crm → 0/1 features · next: crm-a (stub)", shop, "  team/big → draft — resume with /sdd:go team/big", "  wip → draft — resume with /sdd:go wip"]
+        assert feature_names(p) == ["billing", "billing-export", "cart", "crm-a", "fin-a", "other"], feature_names(p)
+        r = report(p, "billing")
+        assert "\n".join(block + ["", "Next:    /sdd:go cart  (next feature of epic shop)"]) in r, r  # its own epic, not crm
+        assert report(p, "billing", "app-b").endswith("Next:    /sdd:go cart  (next feature of epic shop)")
+        assert report(p, "fin-a").endswith("Next:    /sdd:go  (describe the next feature — this cycle is closed)")  # epic closed
+        os.makedirs(os.path.join(p, ".ai/.runs/fin-a"))  # the review approved it, go has not run the close yet
+        r2 = report(p, "fin-a")
+        assert "Phase:   closing" in r2 and r2.endswith("Next:    /sdd:go  (closes the feature: report, backlog, close commit)"), r2
+        assert report(p, "fin").startswith("Epic:    fin → closed"), "a rollup still counts it as done"
+        os.rmdir(os.path.join(p, ".ai/.runs/fin-a"))
+        assert report(p, "billing-export").endswith("Next:    /sdd:go  (a review of the finished tasks closes the feature)")
+        assert report(p, "cart").endswith("Next:    /sdd:go cart  (writes the spec from the stub)") and report(p, "cart", "app-b") == report(p, "cart")
+        info = {k.strip(): v.strip() for k, v in (l.split(":", 1) for l in r.splitlines() if ":" in l)}
+        assert info["Phase"] == "done" and info["Spec"].startswith("1 REQ-N"), info
+        for out in (report(p, "nope"), no_feature(p), list_all(p)):
+            assert "\n".join(block) in out and "fin →" not in out and "old →" not in out, out
+        assert no_feature(p).endswith("\n".join(block) + "\nNext: /sdd:go (describe the work).")
+        assert report(p, "shop").startswith(f"Epic:    {shop.strip()}\n") and "Phase" not in report(p, "shop")
+        assert report(p, "fin").startswith("Epic:    fin → closed") and report(p, "old").startswith("Epic:    old → closed")
+        assert epic(p, "shop")[2] == "cart" and epic(p, "wip")[2] is None
+    deps = dict(table("## Features\n| # | Feature | M | Depends on |\n| 1 | billing | x | none |\n| 2 | billing-export | x | none |\n"
+                      "| 3 | cart | x | `billing-export` |\n", "Features", 3))
+    assert deps == {"billing": [], "billing-export": [], "cart": ["billing-export"]}, deps
+    deps = dict(table("## Slices\n| # | Project | M | O | Depends on |\n| 1 | app | x | x | none |\n| 2 | app-b | x | x | none |\n"
+                      "| 3 | c | x | x | `app-b` slice |\n", "Slices", 4, ["app", "app-b", "c"]))
+    assert deps["c"] == ["app-b"], deps
+    assert version("1.10") > version("1.9") and version("x") is None and version(None) is None
+    bad = ["### F-1 · Must-fix · bug · a", "### F1 · must-fix · bug · b", "#### F-2 · nit · dead · c", "### F-3 · minor · x   [ADDRESSED]"]
+    good = ["### F-4 · must-fix · bug · d", "### F-5 · should-fix · dup · e   [ADDRESSED]", "### F-6 · nit · dead · f   [DISPUTED]", "## Findings"]
+    assert unreadable_findings("\n".join(good + bad)) == bad, unreadable_findings("\n".join(good + bad))
+    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../references/reviewer/review-template.md"))
+    assert "### F-1 · must-fix" in template and unreadable_findings(template) == [], "the reviewer's own template reads clean"
+    with tempfile.TemporaryDirectory() as tmp:  # an open nit is fixed before the next task, as flow.py step does
+        def nits(review, progress):
+            for name, text in (("SPEC.md", "---\nstatus: approved\n---\n"), ("REVIEW.md", review), ("progress.txt", progress)):
+                os.makedirs(os.path.join(tmp, ".ai/features/f"), exist_ok=True)
+                with open(os.path.join(tmp, ".ai/features/f", name), "w") as fh:
+                    fh.write(text)
+            return facts(tmp, "f")
+        todo = "01-a: DONE\n02-b: TODO\n"
+        f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", todo)
+        assert f["phase"] == "review-nits" and not dev_complete(f), f["phase"]
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n02-b: IN_PROGRESS\n")["phase"] == "review-nits"
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [DISPUTED]\n", todo)["phase"] == "dev-in-flight", "a dispute waits on the reviewer"
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [ADDRESSED]\n", todo)["phase"] == "dev-in-flight"
+        assert nits("---\nstatus: APPROVED\n---\n", todo)["phase"] == "dev-in-flight"
+        f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n")
+        assert f["phase"] == "review-nits" and dev_complete(f), "every task done: complete, as before"
+    assert disputed("### F-1 – must-fix – bug   [DISPUTED]\n### F-2 · nit · x [DISPUTED]") == ["nit"], "a heading without separators is skipped"
+    print("selftest ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,160 @@
+# How sdd works
+
+**English** · [Italiano](./how-it-works.it.md)
+
+You describe the work to `/sdd:go`. go writes the spec with you, then runs each phase through a dedicated agent until the feature is closed. This page explains what happens at each step, where you are asked something, and what stays in your repository.
+
+- [The flow](#the-flow)
+- [Five kinds of work](#five-kinds-of-work)
+- [When go asks you something](#when-go-asks-you-something)
+- [The agents](#the-agents)
+- [While the agents work](#while-the-agents-work)
+- [The close](#the-close)
+- [What stays in your repository](#what-stays-in-your-repository)
+- [Project memory](#project-memory)
+- [Interruptions and resuming](#interruptions-and-resuming)
+- [Several projects at once](#several-projects-at-once)
+
+## The flow
+
+Hexagons are where go waits for you.
+
+```mermaid
+flowchart TD
+    start(["/sdd:go"]) -->|feature or bug| spec["go: interview → SPEC.md<br/>(bug: finds the cause first)"]
+    spec --> approve{{"You approve the spec"}}
+    approve --> plan["planner<br/>splits the work into tasks"]
+    start -->|audit of an area| audit["auditor<br/>checks the area's rules<br/>on every entry point"]
+    audit --> choose{{"You choose<br/>which findings to fix"}}
+    choose -->|SPEC.md from the selection| plan
+    plan --> dev["developer, one per task<br/>test first → code → commit"]
+    dev -->|next task| dev
+    dev -->|all tasks done| review["reviewer<br/>code vs spec, tests, live app check"]
+    review -->|findings| fix["developer<br/>fixes → commit"]
+    fix --> review
+    review -->|approved| close["go: report + backlog proposals"]
+    close --> merge{{"You choose<br/>pull request / merge / leave"}}
+```
+
+## Five kinds of work
+
+go reads your request and picks the path. When it cannot tell, it asks you once.
+
+| You ask for | Example | What happens |
+|---|---|---|
+| **A feature** | "customers can save items to a wishlist" | Interview, spec, then plan, tasks and review. |
+| **A bug** | "the order total ignores the discount" | go looks for the cause in the code first, then writes a spec for the fix with you. |
+| **An audit** | "check permissions on the admin pages" | The auditor states the rules of that area and checks every entry point against them. You choose which findings to fix; those become the spec. |
+| **Large work** | "a customer area: orders, returns and invoices" | go plans it as three or more features, each usable on its own, in order. You approve the plan; then each feature goes through its own spec and cycle. |
+| **Maintenance** | "tidy up the backlog", "write the docs", "set up the project memory" | The matching agent does the job and reports. No spec, no review. |
+
+## When go asks you something
+
+go stops only for:
+
+- **the spec**: you read and approve the draft before any code is written;
+- **the choice after an audit**: which findings to fix and which trade-offs to accept;
+- **the plan of a large piece of work**: the features and their order;
+- **the plan of a feature across projects**, from a hub: the contract between them and each project's part;
+- **the merge**: pull request, local merge or leave the branch as it is.
+
+Beyond those, a question reaches you only when an agent hits a decision that is yours (go checks the claim against the code before asking), after three reviews in a row that did not approve (go or stop?), and at the close, to choose which leftover ideas go into the backlog.
+
+Every question states the fact it rests on, gives a concrete case and recommends an option, with the reason. If something is not clear, say so: go explains it again in plain words.
+
+**`--auto`.** `/sdd:go --auto …` takes the recommended option at every question and lists each choice in the report, marked as taken on its own, for you to check. A destructive action and the merge are still asked.
+
+## The agents
+
+Each phase runs in its own agent: a clean context, its own rules (no compaction in the main chat can cut them) and the model the job needs.
+
+| Agent | Job | Model |
+|---|---|---|
+| **planner** | Splits the approved spec into small ordered tasks, each with what it must do and how to check it; writes a technical map and studies the impact of risky tasks. | Opus |
+| **developer** | One task: a failing test for each criterion a test can observe, then the code, then a commit once the project's checks are green. After a review, it fixes the findings. | Sonnet; Opus for risky tasks and must-fix fixes |
+| **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. | Opus |
+| **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
+| **backlog**, **docs**, **memory** | Maintenance: backlog triage, per-feature technical docs with a single-file HTML site, project memory set-up. | Sonnet |
+
+Name another model in the conversation and it wins.
+
+Every finding, nits included, is fixed before the next task and before the next review. The feature closes only when the review approves and every task is done.
+
+## While the agents work
+
+The agent runs in the background. go writes one line per milestone and, every 10 minutes, one line on who is running and what it is waiting for, so a stalled command shows up:
+
+```text
+▶ Task 03 — export to csv · sonnet, medium
+⏱ Task 03 · 20 min · waiting 4 min on: npm test
+✓ Task 03 — commit 1a2b3c4
+```
+
+You can write to go at any time; it answers with where things stand. The interval is the number of minutes in `.ai/.pulse` (at most 30, `0` turns it off).
+
+At every stop go reports:
+
+```text
+Outcome         where the feature stands
+What changes    for whoever uses the product
+Verified        what ran green: tests, checks, the live app
+Not verified    what was not checked, and why
+To do by hand   migrations, variables, deploy steps
+Decisions       taken with you, and those taken alone
+```
+
+## The close
+
+When the review approves, go:
+
+1. sums up what the feature changes, in plain words;
+2. shows, word for word, the lines the agents added to or removed from the project memory;
+3. asks which leftover ideas go into the backlog: nothing enters without your yes;
+4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it;
+5. commits the close and carries out your choice;
+6. ends with how to try the feature: the commands that start the app, the pages to open and what to check on each.
+
+## What stays in your repository
+
+Everything lives under `.ai/` in your project, in plain text you can read and edit:
+
+```text
+.ai/
+├── .language               the language of questions and documents
+├── .current-feature        the feature in progress
+├── BACKLOG.md              ideas set aside, only with your yes
+├── memory/                 project memory, committed
+├── memory.local/           your personal memory, git-ignored
+└── features/{feature}/
+    ├── SPEC.md             what to build: requirements, edge cases, out of scope
+    ├── ARCHITECTURE.md     the technical map of each task
+    ├── tasks/NN-name.md    one file per task
+    ├── progress.txt        the status of each task
+    └── REVIEW.md           the findings and the verdict
+```
+
+While a feature is open, `.ai/.runs/` keeps each agent's closing message, out of git; it is deleted at the close.
+
+## Project memory
+
+What agents learn about a project (terms, decisions with their reason, gotchas) lives in the repository as Markdown, one file per area of the product, with an index. `.ai/memory/` is committed and shared with the team; `.ai/memory.local/` is personal and git-ignored.
+
+The rules for reading and writing it go into the project's `AGENTS.md`, so any coding agent uses the same memory, not only Claude Code. Ask `/sdd:go` to set it up once: it also brings over an existing `.ai/CONTEXT.md`, Claude Code's own memory and engram, and turns Claude Code's memory off for the project (a value the project already set is kept):
+
+```json
+{ "autoMemoryEnabled": false }
+```
+
+When a feature closes, the reviewer records its decisions and gotchas and removes the entries the new code made wrong.
+
+## Interruptions and resuming
+
+The state is on disk, never only in the chat. If the session ends, is compacted or you close it on purpose, a bare `/sdd:go` reads `.ai/` and resumes from the next step, a pending question included. `/sdd:status` shows where things stand without changing anything.
+
+One feature is active per project. To work on two in parallel, use two branches or two worktrees.
+
+## Several projects at once
+
+When a feature spans several projects (a backend and an app, say), keep them in a **hub**: a folder that lists them in `.ai/projects.yml`. Launched there, the same `/sdd:go` interviews you on the whole feature and the contract between the projects (what each one sends, receives and owns, and what happens when an exchange fails). You approve the plan; go then leaves a starting point in each project and makes it that project's active feature. Running `/sdd:go` inside each project builds its part, producers first.
+
+If what you ask from the hub fits a single project, go tells you which one to open.

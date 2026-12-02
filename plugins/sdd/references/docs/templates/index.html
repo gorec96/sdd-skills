@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>__PAGE_TITLE__</title>
+  <style id="hljs-light">__HLJS_LIGHT_CSS__</style>
+  <style id="hljs-dark">__HLJS_DARK_CSS__</style>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-elevated: #f7f8fa;
+      --bg-sidebar: #fafbfc;
+      --border: #e1e4e8;
+      --text: #24292f;
+      --text-muted: #57606a;
+      --text-strong: #0d1117;
+      --link: #0969da;
+      --link-hover: #054aa6;
+      --accent: #0969da;
+      --code-bg: #f6f8fa;
+      --table-stripe: #f6f8fa;
+      --badge-bg: #ddf4ff;
+      --badge-text: #0969da;
+      --shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    [data-theme="dark"] {
+      --bg: #0d1117;
+      --bg-elevated: #161b22;
+      --bg-sidebar: #010409;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-muted: #8b949e;
+      --text-strong: #f0f6fc;
+      --link: #58a6ff;
+      --link-hover: #79c0ff;
+      --accent: #58a6ff;
+      --code-bg: #161b22;
+      --table-stripe: #161b22;
+      --badge-bg: #1f3a5f;
+      --badge-text: #79c0ff;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+    }
+
+    /* === Sidebar === */
+    .sidebar {
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      padding: 24px 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 0 20px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .sidebar-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-strong);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 4px 0 0;
+    }
+
+    .sidebar-generated {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 6px 0 0;
+      opacity: 0.8;
+    }
+
+    .nav-group {
+      margin: 16px 0 8px;
+      padding: 0 20px;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0 0 6px;
+    }
+
+    .nav-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .nav-link {
+      display: block;
+      padding: 6px 20px 6px 24px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13.5px;
+      border-left: 2px solid transparent;
+      transition: background 0.1s, border-color 0.1s, color 0.1s;
+    }
+
+    .nav-link:hover {
+      background: var(--bg-elevated);
+      color: var(--link);
+    }
+
+    .nav-link.active {
+      background: var(--bg-elevated);
+      border-left-color: var(--accent);
+      color: var(--link);
+      font-weight: 600;
+    }
+
+    .nav-link .num {
+      display: inline-block;
+      width: 22px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+
+    /* === Main content === */
+    .main {
+      padding: 0 40px 80px;
+      max-width: 920px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 32px;
+      z-index: 5;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .breadcrumb strong {
+      color: var(--text-strong);
+    }
+
+    .theme-toggle {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--accent);
+    }
+
+    .content {
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* Markdown render styles */
+    .content h1 {
+      font-size: 32px;
+      font-weight: 700;
+      margin: 8px 0 16px;
+      color: var(--text-strong);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .content h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 36px 0 12px;
+      color: var(--text-strong);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .content h3 {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 28px 0 8px;
+      color: var(--text-strong);
+    }
+    .content h4 {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 22px 0 6px;
+      color: var(--text-strong);
+    }
+    .content p { margin: 0 0 14px; }
+    .content a {
+      color: var(--link);
+      text-decoration: none;
+    }
+    .content a:hover {
+      color: var(--link-hover);
+      text-decoration: underline;
+    }
+    .content ul, .content ol {
+      margin: 0 0 14px;
+      padding-left: 24px;
+    }
+    .content li { margin: 4px 0; }
+    .content code {
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 0.88em;
+      color: var(--text-strong);
+    }
+    .content pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .content pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 13px;
+    }
+    .content blockquote {
+      margin: 0 0 16px;
+      padding: 8px 16px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-elevated);
+      border-radius: 0 6px 6px 0;
+      color: var(--text);
+    }
+    .content blockquote p:last-child { margin-bottom: 0; }
+    .content table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0 0 18px;
+      font-size: 14px;
+      display: block;
+      overflow-x: auto;
+    }
+    .content thead { background: var(--bg-elevated); }
+    .content th, .content td {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .content th {
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+    .content tbody tr:nth-child(even) {
+      background: var(--table-stripe);
+    }
+    .content hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+    .content img { max-width: 100%; }
+
+    /* Cards on home page */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 20px 0 24px;
+    }
+    .feature-card {
+      display: block;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.1s, transform 0.1s;
+    }
+    .feature-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+      text-decoration: none !important;
+    }
+    .feature-card .num {
+      display: inline-block;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .feature-card .name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-strong);
+      margin: 0 0 4px;
+    }
+    .feature-card .descr {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Loader */
+    .loader {
+      text-align: center;
+      padding: 80px 0;
+      color: var(--text-muted);
+    }
+
+    /* Banner: error messages */
+    .banner {
+      background: #fff8c5;
+      color: #57420f;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 0 0 24px;
+      font-size: 13.5px;
+      border: 1px solid #d4a72c;
+    }
+    [data-theme="dark"] .banner {
+      background: #3a2e0a;
+      color: #f0d77a;
+      border-color: #5a4818;
+    }
+    .banner code {
+      background: rgba(0,0,0,0.08);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    [data-theme="dark"] .banner code {
+      background: rgba(255,255,255,0.08);
+    }
+
+    /* Responsive */
+    @media (max-width: 880px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        position: relative;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .main { padding: 0 20px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="sidebar-title">__PROJECT_TITLE__</h1>
+        <p class="sidebar-subtitle">__PROJECT_SUBTITLE__</p>
+        <p class="sidebar-generated">__GENERATED_DATE__</p>
+      </div>
+
+      __NAV_GROUPS_HTML__
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="breadcrumb"><strong>__PROJECT_TITLE__</strong> &nbsp;/&nbsp; <span id="crumb-current">__HOME_LABEL__</span></div>
+        <button class="theme-toggle" id="theme-toggle" aria-label="__THEME_TOGGLE_LABEL__">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-label">__THEME_DARK_LABEL__</span>
+        </button>
+      </div>
+
+      <div class="content" id="content">
+        <div class="loader">__LOADING_MESSAGE__</div>
+      </div>
+    </main>
+  </div>
+
+  <script>__MARKED_JS__</script>
+  <script>__HLJS_JS__</script>
+  <script>
+    // ----- Theme handling -----
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+    const hljsLight = document.getElementById('hljs-light');
+    const hljsDark = document.getElementById('hljs-dark');
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      hljsLight.disabled = theme === 'dark';
+      hljsDark.disabled = theme !== 'dark';
+      themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+      themeLabel.textContent = theme === 'dark' ? '__THEME_LIGHT_LABEL__' : '__THEME_DARK_LABEL__';
+    }
+    const savedTheme = localStorage.getItem('docs-theme') ||
+      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(savedTheme);
+    themeToggle.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('docs-theme', next);
+      applyTheme(next);
+    });
+
+    // ----- Markdown loader -----
+    marked.setOptions({
+      gfm: true,
+      breaks: false
+    });
+
+    // Every page is embedded here, so the site opens from file:// with no network.
+    const docs = __DOCS_JSON__;
+    const docTitles = __DOC_TITLES_JS__;
+    const HOME_LABEL = '__HOME_LABEL__';
+
+    async function loadDoc(name) {
+      const text = docs[name];
+      if (text === undefined) throw new Error(`${name}.md`);
+      return text;
+    }
+
+    function rewriteRelativeLinks(html) {
+      // Re-route i link interni .md su hash routing
+      return html.replace(/href="([^"]+)\.md(#[^"]*)?"/g, (m, p1, p2) => {
+        // Skip URLs assolute o link a file fuori docs
+        if (/^(https?:|\.\.\/)/.test(p1)) return m;
+        const name = p1.replace(/^\.\//, '');
+        return `href="#${name}${p2 || ''}" data-doc="${name}"`;
+      })
+      // Link relativi a sorgenti (../src/...) → mantenuti come link al filesystem
+      .replace(/href="\.\.\/src\/([^"]+)"/g, 'href="../src/$1" target="_blank"');
+    }
+
+    async function showDoc(name, push = true) {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="loader">__LOADING_SHORT__</div>';
+      try {
+        const md = await loadDoc(name);
+        let html = marked.parse(md);
+        html = rewriteRelativeLinks(html);
+        // Per la home aggiungo un grid di card sotto al testo
+        if (name === 'README') {
+          html += renderFeatureGrid();
+        }
+        content.innerHTML = html;
+        // Sintassi
+        content.querySelectorAll('pre code').forEach(b => { try { hljs.highlightElement(b); } catch(e){} });
+
+        // Aggiorna breadcrumb
+        document.getElementById('crumb-current').textContent = docTitles[name] || name;
+
+        // Aggiorna stato sidebar
+        document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+        const activeLink = document.querySelector(`.nav-link[data-doc="${name}"]`);
+        if (activeLink) activeLink.classList.add('active');
+
+        // Aggiorna hash senza scroll
+        if (push) {
+          const targetHash = name === 'README' ? '#home' : `#${name}`;
+          if (location.hash !== targetHash) {
+            history.pushState({ doc: name }, '', targetHash);
+          }
+        }
+
+        // Scroll in cima
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
+        // Intercetta tutti i link interni rimanenti
+        content.querySelectorAll('a[data-doc]').forEach(a => {
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            const target = a.getAttribute('data-doc');
+            showDoc(target);
+          });
+        });
+      } catch (err) {
+        content.innerHTML = `<div class="banner">__ERROR_LABEL__: ${err.message}</div>`;
+      }
+    }
+
+    function renderFeatureGrid() {
+      // Each item: [num, name, slug, descr]
+      const items = __FEATURE_GRID_ITEMS_JS__;
+      const cards = items.map(([num, name, slug, descr]) => `
+          <a class="feature-card" href="#${slug}" data-doc="${slug}">
+            <div class="num">${num}</div>
+            <div class="name">${name}</div>
+            <p class="descr">${descr}</p>
+          </a>
+        `).join('');
+      return `<h2>__FEATURE_GRID_HEADING__</h2><div class="feature-grid">${cards}</div>`;
+    }
+
+    // ----- Sidebar navigation -----
+    document.querySelectorAll('.nav-link').forEach(a => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const doc = a.getAttribute('data-doc');
+        showDoc(doc);
+      });
+    });
+
+    // ----- Hash routing on load + back/forward -----
+    function docFromHash() {
+      const h = location.hash.replace(/^#/, '');
+      if (!h || h === 'home') return 'README';
+      return h.split('#')[0]; // strip eventuali anchor dentro doc (non li gestiamo)
+    }
+    window.addEventListener('popstate', () => showDoc(docFromHash(), false));
+    showDoc(docFromHash(), false);
+  </script>
+</body>
+</html>

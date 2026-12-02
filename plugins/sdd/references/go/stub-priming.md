@@ -1,0 +1,37 @@
+# Feature origin — umbrella slices and epic features
+
+**Consult this file when**: `.ai/features/{feature_name}/` holds `STUB.md` or `EPIC.md`, or its `SPEC.md` carries `umbrella:` or `epic:` — read before the Spec strategy question, since its Restart deletes the SPEC.
+
+## An epic folder is not a feature
+
+`EPIC.md` in the folder → stop the spec at once, before any question and without writing a file, and follow `epic.md` (beside this file) instead: its existing-epic path revises the plan or builds its next open feature, each feature specified on its own folder. The planner and the developer need no rule: with no SPEC, go never launches them on it.
+
+## Which origin
+
+The frontmatter of the STUB (or of the SPEC, on Update and Restart) picks the branch: `umbrella:` → **Umbrella branch**, `epic:` → **Epic branch**. Both keys → stop and ask which origin holds, one `AskUserQuestion` (`header: "Origin"`): the feature follows that plan's settled context and keeps only that key; the other link is dropped from the SPEC.
+
+## Umbrella branch — a cross-project slice seeded by go from a hub
+
+Read the STUB — its Inherited Context and this project's slice of the Integration Contract — and, when reachable, the hub umbrella at the absolute path the STUB's Inherited Context carries. Treat the umbrella's vision, personas, boundaries, cross-cutting concerns and **Integration Contract** as settled; focus the interview on how *this* project fulfills its side of the contract.
+
+**Contract drift**: if during the interview a decision contradicts the source, record it in Open Questions tagged `[CONTRACT-DRIFT]` — it breaks the umbrella's Integration Contract and affects the *other* project too. At save (`spec.md` §5) suggest running `/sdd:go {name}` in the hub (it revises the umbrella); never silently rewrite the umbrella from the interview.
+
+## Epic branch — a feature of a plan written by go's large-work planning
+
+Read the STUB and the plan at `.ai/features/{epic}/EPIC.md`, in this same project. Treat the epic's vision, actors, boundaries, shared parts and its cut into features as settled; focus the interview on this feature's row of the plan. `EPIC.md` missing → go on with the STUB alone and say so in one line.
+
+**Epic drift**: a decision that contradicts the epic's boundaries — it brings in what the plan excludes, or takes over another feature's row — goes in Open Questions tagged `[EPIC-DRIFT]`. At save (`spec.md` §5) suggest `/sdd:go {epic}` to revise the plan (`epic.md`); never edit `EPIC.md` from the interview.
+
+## Both branches
+
+Announce once: `"Picking up {feature} from {origin} — I have the settled context. I'll focus on this feature's specifics."`
+
+## At save
+
+Carry the origin into the SPEC frontmatter:
+
+- **Umbrella**: `umbrella: {name}`, `umbrella-version` (the contract version this SPEC builds on — `/sdd:status` flags it once the umbrella moves past it), plus the STUB's cross-project dependency if present: `umbrella-depends-on: {project}/{feature}`. Updating a SPEC that has `umbrella:`: re-read the hub's `UMBRELLA.md` (the hub is the nearest parent folder whose `.ai/projects.yml` registers this project), absorb what changed and set `umbrella-version` to its `version`.
+- **Epic**: `epic: {name}` and `epic-version` = the `version` of `EPIC.md` as read now, even when the STUB names an older one. Updating a SPEC that has `epic:`: re-read `EPIC.md`, absorb what changed and set `epic-version` to its `version`; `EPIC.md` gone → keep `epic-version` as it is and say so in one line.
+- **Restart from scratch**: before deleting the SPEC, note its origin keys (`umbrella`, `umbrella-version`, `umbrella-depends-on`, `epic`, `epic-version`). The new interview runs its branch as from a STUB, and the new SPEC carries them, versions re-read as above.
+
+Delete `STUB.md` once `SPEC.md` exists — the SPEC supersedes it; the hub `UMBRELLA.md` or the project's `EPIC.md` stays as the durable record of the plan.
