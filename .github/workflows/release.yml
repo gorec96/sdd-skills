@@ -26,6 +26,8 @@ jobs:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || '' }}
         run: |
+          # a tag push and a manual run can both fire for one tag: the second finds the release and stops
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "release $TAG already exists"; exit 0; fi
           # the notes are the annotated tag's message (a tag-push checkout drops the annotation)
           sha=$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" --jq .object.sha)
           notes=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message)

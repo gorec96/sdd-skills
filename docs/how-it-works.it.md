@@ -52,9 +52,9 @@ go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo ch
 
 go si ferma solo per:
 
-- **la specifica**: leggi e approvi la bozza prima che venga scritto codice. Se sei sul ramo principale, la bozza indica anche il ramo nuovo su cui si costruirà la feature, con i nomi che usa il progetto (`feat/…` se non ne ha); puoi rinominarlo o restare dove sei. Ogni commit segue lo stile del progetto, i Conventional Commits se non ne ha uno;
-- **la scelta dopo un controllo approfondito**: quali problemi correggere e quali compromessi accettare;
-- **il piano di un lavoro grande**: le feature e il loro ordine;
+- **la specifica**: leggi e approvi la bozza prima che venga scritto codice. Se sei sul ramo principale, o su un ramo che contiene una feature già chiusa, la bozza indica anche il ramo nuovo su cui si costruirà il lavoro, con i nomi che usa il progetto (`feat/…` per una feature e `fix/…` per un bug, se non ne ha); puoi rinominarlo o restare dove sei. Ogni commit segue lo stile del progetto, i Conventional Commits se non ne ha uno;
+- **la scelta dopo un controllo approfondito**: quali problemi correggere e quali compromessi accettare; le correzioni vanno poi su un ramo nuovo (`fix/…` se il progetto non ha nomi suoi), indicato nel resoconto;
+- **il piano di un lavoro grande**: le feature, il loro ordine e il ramo nuovo su cui si costruiscono;
 - **il piano di una feature su più progetti**, da un hub: il contratto tra loro e la parte di ogni progetto;
 - **il merge**: pull request, merge in locale o ramo lasciato com'è.
 
