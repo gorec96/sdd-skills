@@ -1,5 +1,6 @@
 ---
 feature: password-reset
+kind: feature
 version: 1.0
 status: approved
 completed: false

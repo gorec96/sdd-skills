@@ -96,7 +96,7 @@ The selection is the approval: no draft goes back to the user, and it closes the
 - Functional Requirements: only the rules with at least one `to-fix` finding, as `- REQ-N: …`.
 - Edge Cases & Error Handling: at least one row per `to-fix` finding (one per distinct scenario) — its scenario, the expected behavior, `Relates to: REQ-N`.
 - Out of Scope: findings not selected, accepted trade-offs, `unverified` areas — one line of rationale each, naming the rule in words, not by `REQ-N` (`/status` counts every `REQ-N` the file mentions).
-- Frontmatter: `feature`, `version: 1.0`, `status: approved`, `base:` = `git -C {root} rev-parse HEAD`, `completed: false`.
+- Frontmatter: `feature`, `kind: audit`, `version: 1.0`, `status: approved`, `base:` = `git -C {root} rev-parse HEAD`, `completed: false`.
 
 **AUDIT.md** — per `{plugin}/references/auditor/audit-template.md`; frontmatter `head:` = the full `git -C {root} rev-parse HEAD`, the same commit as `base:`. Body: scope, rules, the full matrix, every finding with its status (`to-fix` / `accepted` / `open` — go turns an `open` one the user later sends to the backlog into `deferred (B-N)`), unverified cells, discarded claims.
 

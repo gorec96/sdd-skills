@@ -1,5 +1,6 @@
 ---
 feature: feature-name
+kind: feature
 version: 1.0
 status: draft
 completed: false

@@ -24,7 +24,7 @@ A satellite task carries one line in its `## Context`, right after `**Satisfies*
 
 - `{REPO}` missing → stop: `"Task NN lives in {path}, which isn't on this machine — clone it there or fix the **Repo** line."` (a safety gate under `Mode: decide` too).
 - Code, conventions (`{REPO}/CLAUDE.md`, nested ones included), tests and gate commands all run in `{REPO}` (`cd {REPO} && …`). `.ai/` stays in `{root}`: progress.txt, the task file, the backlog.
-- **Commit** (once every check is green): the code first, in `{REPO}` (`git -C {REPO}`, on the branch it is on — name it in the closing message), with the task's usual message. Then append to the task's `## Notes from implementation` the line the reviewer scopes from, and commit `{root}` as usual:
+- **Commit** (once every check is green): the code first, in `{REPO}` (`git -C {REPO}`, on the branch it is on — name it in the closing message), with the task's message in that repository's shape (`git-conventions.md` § Commit messages). Then append to the task's `## Notes from implementation` the line the reviewer scopes from, and commit `{root}` as usual:
 
   ```
   - **Repo commit**: `{short-sha}` in `{path}` — Developer, YYYY-MM-DD.

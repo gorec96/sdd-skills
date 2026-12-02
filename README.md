@@ -68,7 +68,7 @@ To have Claude Code offer it to everyone who opens a project, add this to that p
 ```
 
 1. **The interview.** go reads the project, then asks what it cannot find there, one question at a time, each with a recommended answer.
-2. **The spec.** You read the draft (requirements, edge cases, out of scope) and approve it. This is the first stop.
+2. **The spec.** You read the draft (requirements, edge cases, out of scope) and approve it. This is the first stop. On the main branch, the draft also names the branch the feature gets, in the project's naming; branches and commits follow the project's conventions, Conventional Commits when it has none.
 3. **The work.** go runs the agents in the background and posts one line per milestone:
 
    ```text

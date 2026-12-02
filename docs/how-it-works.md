@@ -52,7 +52,7 @@ go reads your request and picks the path. When it cannot tell, it asks you once.
 
 go stops only for:
 
-- **the spec**: you read and approve the draft before any code is written;
+- **the spec**: you read and approve the draft before any code is written. When you are on the main branch, the draft also names the new branch the feature will be built on, in the project's naming (`feat/…` when the project has none); you can rename it or stay where you are. Every commit follows the project's commit style, Conventional Commits when it has none;
 - **the choice after an audit**: which findings to fix and which trade-offs to accept;
 - **the plan of a large piece of work**: the features and their order;
 - **the plan of a feature across projects**, from a hub: the contract between them and each project's part;

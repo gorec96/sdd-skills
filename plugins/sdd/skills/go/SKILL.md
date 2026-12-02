@@ -55,7 +55,7 @@ Read `{plugin}/references/go/spec.md` and follow it: orient, backlog absorption,
 
 ### 3b. Audit
 
-Launch `sdd:auditor` (§5) with `Audit: {the user's words}`. Relay its questions. Its last stop ends with a `>>> CHOICE` block: verify the must-fix findings it lists against the code (read the cited lines), then ask — the second stop — one `multiSelect` question per four findings (up to four questions per call; more → further calls until every finding is offered), the must-fix ones named as the default in the question text, plus one question per trade-off: accept or fix. Send the selection back to the same agent. It writes SPEC.md and AUDIT.md (the selection is the approval); then §4. Nothing selected → its findings join the backlog question (§7) at once, and the run ends.
+Launch `sdd:auditor` (§5) with `Audit: {the user's words}`. Relay its questions. Its last stop ends with a `>>> CHOICE` block: verify the must-fix findings it lists against the code (read the cited lines), then ask — the second stop — one `multiSelect` question per four findings (up to four questions per call; more → further calls until every finding is offered), the must-fix ones named as the default in the question text, plus one question per trade-off: accept or fix. Send the selection back to the same agent. It writes SPEC.md and AUDIT.md (the selection is the approval); then the branch `{plugin}/_shared/git-conventions.md` § Feature branch calls for, then §4. Nothing selected → its findings join the backlog question (§7) at once, and the run ends.
 
 ### 3c. Maintenance
 

@@ -66,18 +66,19 @@ Features ({N}, in dependency order)
   1. {feature} — {mission} (depends on: {features | none})
 ```
 
-Ask whether it looks right, or what to add, remove, rename or reorder. Apply changes and present again until the user explicitly approves. On a resume or revision, add what the save does to each folder: stubs written or rewritten, stubs deleted because their feature left the plan, features with a SPEC left untouched. Under `decide`: present it and save.
+On a new plan, a `Branch:` line too (`{plugin}/_shared/git-conventions.md` § Feature branch). Ask whether it looks right, or what to add, remove, rename or reorder. Apply changes and present again until the user explicitly approves. On a resume or revision, add what the save does to each folder: stubs written or rewritten, stubs deleted because their feature left the plan, features with a SPEC left untouched. Under `decide`: present it and save.
 
 ## 6. Save
 
 `{plugin}/_shared/active-feature.md` first (a pointer on a feature step 4 removes counts as broken). Then, in order:
 
+0. The branch the approval confirmed: `git switch -c {name}`. The plan's features are built on it.
 1. `mkdir -p .ai/features/{epic}/` and write `EPIC.md` per `epic-template.md` (beside this file): `status: approved`, `version: 1.0` — a revision the saved `version` plus 0.1, a resume the draft's own. The `## Features` table stays parseable: the four fixed columns, exact feature names, `none` for no dependency, no `|` inside a mission.
 2. Each feature, in table order: a folder holding `SPEC.md` is left untouched (check right before writing). Otherwise `mkdir -p .ai/features/{feature}/` and write (or rewrite) its `STUB.md` with the sections of `stub-example.md` (beside this file), changed as follows: frontmatter `epic: {epic}`, `epic-version: {version}`, `feature: {feature}`, `status: stub` (no `project` key); no `Owns` section; `Depends on` lists the features of this plan the row needs, or none; Inherited Context points to `.ai/features/{epic}/EPIC.md` and sums up what the feature inherits (vision, actors, boundaries, the shared parts it uses); the notes say the plan is settled and a decision crossing the epic's boundaries or taking over another row is tagged `[EPIC-DRIFT]`.
 3. Each feature that left the plan: no `SPEC.md` (checked right before) → `rm` its `STUB.md`, then `rmdir` the folder (fails harmlessly when files remain). With a SPEC → untouched, named in the report.
 4. `.ai/.current-feature` = the first feature of the table whose SPEC is not `completed: true` (unless the active-feature answer was "Leave it").
 5. Terms per `{plugin}/_shared/memory.md`: `python3 {plugin}/scripts/memory.py init .`, one `### {Term}` per term in its area file, then `python3 {plugin}/scripts/memory.py index .ai/memory`.
-6. Commit when the project is a git repository and git does not ignore `.ai/features` (`git check-ignore -q .ai/features` fails): `git add` then `git commit -m "chore({epic}): plan the epic" -- {paths}` — `EPIC.md`, the stubs written, the deleted stubs git tracks. Otherwise one line saying why nothing is committed.
+6. Commit when the project is a git repository and git does not ignore `.ai/features` (`git check-ignore -q .ai/features` fails): `git add` then `git commit -m "chore({epic}): plan the epic" -- {paths}`, in the project's shape (`git-conventions.md` § Commit messages) — `EPIC.md`, the stubs written, the deleted stubs git tracks. Otherwise one line saying why nothing is committed.
 
 ## 7. Feature by feature
 

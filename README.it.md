@@ -68,7 +68,7 @@ Perché Claude Code lo proponga a chiunque apra un progetto, aggiungi questo al 
 ```
 
 1. **L'intervista.** go legge il progetto, poi chiede quello che lì non trova, una domanda alla volta, ognuna con una risposta consigliata.
-2. **La specifica.** Leggi la bozza (requisiti, casi limite, cosa resta fuori) e la approvi. È la prima fermata.
+2. **La specifica.** Leggi la bozza (requisiti, casi limite, cosa resta fuori) e la approvi. È la prima fermata. Sul ramo principale, la bozza indica anche il ramo su cui va la feature, con i nomi del progetto; rami e commit seguono le convenzioni del progetto, i Conventional Commits se non ne ha.
 3. **Il lavoro.** go fa girare gli agenti in background e scrive una riga per ogni tappa:
 
    ```text

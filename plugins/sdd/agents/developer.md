@@ -20,7 +20,7 @@ The protocol's keys, then one job line:
 
 ## Language
 
-Code, identifiers and commit messages stay as the project writes them — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `Known limitation`, `Impacts Task MM`, `Repo commit`, `Autonomous decision`.
+Code and identifiers stay as the project writes them (commit messages: `agent-protocol.md`) — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `Known limitation`, `Impacts Task MM`, `Repo commit`, `Autonomous decision`.
 
 ## 1. Select and mark
 
@@ -75,7 +75,7 @@ Any of these mid-implementation stops the work with a question (protocol), the t
 
 ## 5. Mark done and commit
 
-All checks green → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, the task file when §4 wrote it, and `.ai/BACKLOG.md` when § Gate items changed it — never `.ai/.runs/` — and `git -C {root} commit -m "feat({feature}): task NN — {task-name}"`. A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
+All checks green → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, the task file when §4 wrote it, and `.ai/BACKLOG.md` when § Gate items changed it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
 
 ## 6. Closing message (Task mode)
 

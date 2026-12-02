@@ -49,6 +49,8 @@ Cover: problem and users, primary flows, inputs and outputs, success criteria, i
 
 Supplied (argument, stub) → use it, validating the format only. Otherwise propose one: kebab-case, lowercase, ≤ 3 words (`user-auth`); an optional category prefix (`backend/user-auth`) doesn't count. It rides in the draft's header: the approval confirms it. A folder of that name with a SPEC → the spec-strategy question.
 
+**Branch** — on a save that starts a cycle (a first save, or the reopening of a closed feature), `{plugin}/_shared/git-conventions.md` § Feature branch says whether the work moves to a new branch and its name: then a `Branch:` line rides in the draft's header too, and the approval confirms it.
+
 ## 4. Draft, checklist, approval
 
 Build SPEC.md per `spec-template.md` (`spec-filled-example.md` only if a section's shape is still unclear). Then the checklist, every item binary:
@@ -63,15 +65,17 @@ Build SPEC.md per `spec-template.md` (`spec-filled-example.md` only if a section
 
 An item fails → fix it before showing anything (a `REQ-N` over 25 words splits in two, or its extra clause moves to the edge-case table); when the fix needs the user, name the failed item and go back to the interview.
 
-Present the full draft and ask: does it look right, any change before saving? Apply revisions, repeat until the user explicitly approves — **the spec stop**. Under `decide`: show the draft, save it, list the choices taken in the report.
+Present the full draft and ask: does it look right, any change before saving (the branch included)? Apply revisions, repeat until the user explicitly approves — **the spec stop**. Under `decide`: show the draft, save it, list the choices taken in the report.
 
 ## 5. Save
 
+0. The branch the approval confirmed: `git switch -c {name}`.
 1. `mkdir -p .ai/features/{feature}/tasks`
 2. Write `SPEC.md`:
    - **`status: approved`** — `draft` only for an interrupted interview.
    - **`version`** — `1.0` on a first save; replacing an approved SPEC with content changes (Update or Restart) adds 0.1: the drift checks compare it with the map's `spec-version`.
    - **`completed: false`** — on every save; on Update this reopens a closed feature: say so.
+   - **`kind`** — per `{plugin}/_shared/git-conventions.md` § Kind of work.
    - **`base`** — on a first save `git rev-parse HEAD` (omitted outside git); Update and Restart keep the existing value.
    - **origin** — `umbrella` or `epic` keys per `stub-priming.md` § At save.
 3. `progress.txt` with the single line `# Task Progress - {feature}` — only when missing. It already lists tasks (an update after planning): leave it, and launch the planner before any other step (go §4 `plan`, job `Plan the feature. The SPEC changed: version {old} → {new}.`) — `{flow} step` would otherwise build the old plan; the planner carries statuses and notes over.

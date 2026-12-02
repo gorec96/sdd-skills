@@ -22,8 +22,8 @@ Before reading any other file or writing anything, go runs this protocol; agents
 
 These items keep regex tooling, cross-skill parsing, and downstream graders stable. Translate the body around them, never them:
 
-- YAML frontmatter keys (`feature`, `version`, `status`, `umbrella`, `spec-version`, `reviewed`).
-- Fixed structural labels: `REQ-N`, `F-N`, `B-N`, `Task NN`, `N/A` rows, status enums (`stub`, `draft`, `approved`, `TODO`, `IN_PROGRESS`, `DONE`, `APPROVED`, `NEEDS-CHANGES`, `APPROVED-WITH-NITS`, `DRAFT`, `open`, `picked-up`, `dropped`), and the `**Risk**: high` / `**Risk**: low` line of an ARCHITECTURE.md task section (`flow.py` picks the task's model from it).
+- YAML frontmatter keys (`feature`, `kind`, `version`, `status`, `umbrella`, `spec-version`, `reviewed`).
+- Fixed structural labels: `REQ-N`, `F-N`, `B-N`, `Task NN`, `N/A` rows, the SPEC's `kind` values (`feature`, `bug`, `audit`), status enums (`stub`, `draft`, `approved`, `TODO`, `IN_PROGRESS`, `DONE`, `APPROVED`, `NEEDS-CHANGES`, `APPROVED-WITH-NITS`, `DRAFT`, `open`, `picked-up`, `dropped`), and the `**Risk**: high` / `**Risk**: low` line of an ARCHITECTURE.md task section (`flow.py` picks the task's model from it).
 - The workflow's own nouns — **task, spec, review, commit, backlog** — wherever they appear, chat messages and milestone lines included: `✓ Task 03`, `3 task su 6`, `la review approva`, never a translation of them (`compito`, `revisione`). Inflect them as the target language does with loanwords. Why: the user knows the workflow by these words, and a translated one reads as a different thing.
 - Canonical section headings of skill artifacts, exactly as the templates emit them (`## Vision`, `## Actors`, `## Boundaries`, `## Functional Requirements`, `## Edge Cases & Error Handling`, `## Acceptance Criteria`, `## Out of Scope`, `## Open Questions`, …) — translate the prose underneath, not the heading.
 - Slugs and identifiers: feature names, file names, kebab-case slugs.

@@ -49,8 +49,8 @@ dispute  appends [DISPUTED] and a **Dispute** line (REASON, once: the same reaso
          rule: a disputed finding waits for the reviewer, it does not block the hand-back. Refused on a
          finding the reviewer already confirmed (a **Reply** line): the developer applies it or asks the user.
 close    commits the closing REVIEW.md, SPEC.md's `completed: true`, the memory the review wrote, the backlog
-         items the user picked and each PATH given (the set-up files `memory.py init` reported), as
-         `chore({feature}): close after approved review`; prints the short sha, or nothing to commit. Then it
+         items the user picked and each PATH given (the set-up files `memory.py init` reported), with `-m MSG` as
+         its message (default `chore({feature}): close after approved review`); prints the short sha, or nothing to commit. Then it
          deletes the agents' closing messages (.ai/.runs/{feature}/): the feature is closed. A `git add` or
          `git commit` that fails (a pre-commit hook, a merge in progress, a lock) exits 1 with git's message and
          deletes nothing: `step` keeps saying close; so does a `git status` that fails in a repository (a corrupt
@@ -541,7 +541,7 @@ def mark(root, feature, ids, label, reason=None):
     return reopen(d) + [f"{label.lower()}: {', '.join(ids)} · open: {by['must-fix']} must-fix · {by['should-fix']} should-fix · {by['nit']} nit · status: {st}"]
 
 
-def close(root, feature, extra=()):
+def close(root, feature, extra=(), message=None):
     """Commit the closing REVIEW.md, SPEC.md's `completed: true`, the memory and the run recipe the review wrote and
     the `extra` paths (the memory set-up files), plus `.ai/.current-feature` when the spec save moved it; short sha, or "" when nothing was committed."""
     def run(*args, **kw):  # a failure raises before any delete: the run files stay until the feature's files are committed
@@ -562,7 +562,7 @@ def close(root, feature, extra=()):
     if paths:  # else clean, ignored, or not a git repo
         # No timeout here: a pre-commit hook may run the project's whole suite, and killing git mid-commit leaves index.lock.
         run("add", "--", *paths)
-        run("commit", "-m", f"chore({feature}): close after approved review", "--", *paths)
+        run("commit", "-m", message or f"chore({feature}): close after approved review", "--", *paths)
         sha = (git(root, "rev-parse", "--short", "HEAD") or "").strip()
     shutil.rmtree(runs_dir(root, feature), ignore_errors=True)
     return sha
@@ -716,13 +716,16 @@ def main(argv):
            "findings": lambda: findings(root, feature),
            "address": lambda: mark(root, feature, rest, "ADDRESSED"),
            "dispute": lambda: mark(root, feature, rest[:1], "DISPUTED", " ".join(rest[1:])),
-           "close": lambda: [close(root, feature, rest) or "nothing to commit"],
+           "close": lambda: [(close(root, feature, rest[2:], rest[1]) if rest[:1] == ["-m"] and len(rest) > 1
+                             else close(root, feature, rest)) or "nothing to commit"],
            "memory": lambda: memory_changes(root, feature)}[cmd]()
     print("\n".join(out))
     return 0
 
 
 def selftest():
+    import contextlib
+    import io
     import tempfile
 
     env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
@@ -924,6 +927,10 @@ def selftest():
         assert sha and git(root, "log", "-1", "--format=%s").strip() == "chore(f): close after approved review"
         assert git(root, "status", "--porcelain").strip() == "?? src/", git(root, "status", "--porcelain")
         assert close(root, "f") == "", "nothing left to commit"
+        write(root, {f + "REVIEW.md": "z\n"})  # the project's own shape, from the command line
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main(["--root", root, "--feature", "f", "close", "-m", "[GRT-15] Close greeting", "AGENTS.md"]) == 0
+        assert git(root, "log", "-1", "--format=%s").strip() == "[GRT-15] Close greeting"
         write(root, {".gitignore": ".claude/\n", ".claude/skills/verify/SKILL.md": "r\n", f + "REVIEW.md": "y\n"})
         close(root, "f")
         assert git(root, "show", "--name-only", "--format=").split() == [".ai/features/f/REVIEW.md"], "an ignored recipe stays local"
@@ -1076,8 +1083,6 @@ def selftest():
         shutil.rmtree(runs_dir(root, "c"))
 
     with tempfile.TemporaryDirectory() as root:  # the command line: options by position, every other word kept
-        import contextlib
-        import io
         f = ".ai/features/export/"
         write(root, {".ai/.current-feature": "other\n", ".ai/features/other/SPEC.md": "---\nfeature: other\n---\n",
                      f + "SPEC.md": "---\nfeature: export\nstatus: approved\ncompleted: false\n---\n",

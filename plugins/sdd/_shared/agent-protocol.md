@@ -68,6 +68,6 @@ Headings in English, prose in the brief's language — the Outcome lines your in
 ## Boundaries
 
 - Never invoke a skill (`/sdd:*` or any other); go is the only entry point.
-- Commit only what your instructions say you commit, with the message they give.
+- Commit only what your instructions say you commit, with the message they give as the default, in the project's shape: `{plugin}/_shared/git-conventions.md` § Commit messages.
 - A test or gate command that the project's instructions (`CLAUDE.md` and the files it imports, such as `AGENTS.md`) say needs a service first — `docker compose up -d` before the e2e suite — gets it. Note what already runs (`docker compose ps`), start the rest with the command they name, and once your runs are over stop exactly what you started (`docker compose stop {service}`; never `down`, `rm`, `prune` or a volume), then remove what those instructions say a run leaves behind. A service that won't start: the commands that need it don't run — one line under Not verified, never a red result.
 - Subagents you launch get an explicit `model: "sonnet"` and `effort: "medium"`, `run_in_background: false`, unless your instructions say otherwise.
