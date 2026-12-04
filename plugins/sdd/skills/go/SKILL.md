@@ -14,7 +14,8 @@ Mission: the user describes the work once, answers only the decisions that are t
 
 ## Principles
 
-- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work or of a hub's umbrella, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, and the backlog question at the end. Everything else runs on.
+- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work or of a hub's umbrella, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, the reopening of a closed feature whose shared contract moved, and the backlog question at the end. Everything else runs on.
+- **Every question of yours** goes through `AskUserQuestion`; without it (a headless session) it goes out as a `>>> QUESTION` block in the agents' shape (`{plugin}/_shared/agent-protocol.md`), `(Recommended)` untranslated, and the turn ends — never numbered options in prose.
 - **The disk is the state.** `{flow} step` decides the next move from `.ai/`; a session interrupted or compacted picks up from there, never from memory.
 - **Agents' messages are the record.** Each agent writes its closing message to `.ai/.runs/{feature}/`; the report at every stop is built from those files, until the close deletes them.
 - **Verify before relaying.** An agent's claim that changes what the user decides (a finding, a gap) is checked against the code before it becomes a question.
@@ -35,7 +36,7 @@ English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task
 
 ## 2. What the user asks
 
-No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A feature name as the argument → that feature: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question). A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). Otherwise classify the description:
+No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A feature name as the argument → that feature: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question). A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). A description that names no feature is new work, even when it extends the active feature or a closed one: only a feature named in the arguments is changed or reopened. Otherwise classify the description:
 
 | Kind | Signal | What runs |
 |---|---|---|
@@ -51,7 +52,7 @@ Before writing a new feature's first file (spec save, audit launch, epic save), 
 
 ## 3. Spec — in this session
 
-Read `{plugin}/references/go/spec.md` and follow it: orient, backlog absorption, the interview one question at a time, the edge-case table, the checklist, the draft and **the user's approval** (the first stop), the save. Under `decide`, the interview takes each recommendation, the draft is shown and saved without waiting, and every choice is listed in the report.
+Read `{plugin}/references/go/spec.md` and follow it: orient, backlog absorption, the interview one question at a time, the edge-case table, the checklist, the draft and **the user's approval** (the first stop), the save.
 
 ### 3b. Audit
 
@@ -73,7 +74,8 @@ Repeat until a stop:
    - `fix` → a **new** `sdd:developer`, job `Fix the open review findings.`, run file `fix-{P}.md` (`{P}` = the review pass it answers; `fix-{P}b.md`, `c`… when that pass already has one). Two `fix` steps back to back, no review between them, with the same `open:` line → the first fixed nothing: report (§6) and stop.
    - `review` → a **new** `sdd:reviewer`, job `Review pass {P}.`, run file `review-{P}.md` — `{P}` counts the `review-*.md` files already there, plus one.
    - `ask-continue` → the report (§6), then ask: continue for another round of fixes and reviews (`{flow} step --continue`, then go on), or stop here (the feature stays open; `/sdd:go` resumes it).
-   - `close` → §7. `done` → say the feature is closed, and stop.
+   - `close` → §7.
+   - `done` → say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature. With a `contract:` line, the contract shared with other projects changed after the feature was built: read the `UMBRELLA.md` the line names, say what changed for this feature, and ask (§5, `header: "Contract"`) whether to reopen it (Recommended) or leave it closed. Reopen → when the line ends `through epic {name}`, `epic.md` on that epic, never §3 first: its revision absorbs the contract and sends the feature back to its spec; otherwise §3 on it (`spec.md`'s Update).
 3. One line in chat per milestone and per timer (§5), nothing more: `▶ Task 03 — export to csv · sonnet, medium` when it starts, `✓ Task 03 — commit 1a2b3c4` when it ends; `▶ Review 2 · opus, high`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit`; `▶ Fixes after review 2 · opus, high`, `✓ Fixes — commit 5d6e7f8`.
 4. An agent that ends without a commit or a status change it should have made (a task not `DONE`, no REVIEW.md) and without a question, or stopped at its turn limit (never resume it): read its run file, report (§6) and stop — never launch the same step twice in a row on the same state.
 5. The user writes while an agent runs: answer from `{flow} pulse` — who is running, since when, the call it waits on; a call waiting over ten minutes is said as a likely stall. Then end your turn: no `step`, no launch, no second timer.
@@ -107,8 +109,7 @@ Run file: .ai/.runs/{feature}/{run file}
 - **`>>> QUESTION`** — write `.ai/.runs/{feature}/pending` (`agent: {the id the Agent call returned}` and `run file: …`). Check its premise against the code when it rests on a claim about the code. When the message before the block carries what the question rests on (a table of backlog items, a list of pages), show that part in chat first. Then ask it with `AskUserQuestion`, keeping its options and its `(Recommended)` and the agent's opening fact as the question text; `Q1.`…`Q4.` become one call. Send the answer to that same agent — `Answer: {option text}`, or the user's own words — and wait for its next message (it arrives as a notification). Delete `pending`.
 - **`>>> CHOICE`** — the audit's choice: §3b.
 
-**No `AskUserQuestion`** (a headless session): print the question block as it is, prefixed by one line saying which phase stopped and why, and end your turn; the user's next message is the answer, relayed as above. Your own questions go out the same way: a `>>> QUESTION` block in the agents' shape, `(Recommended)` untranslated.
-
+**No `AskUserQuestion`** (a headless session): print the question block as it is, prefixed by one line saying which phase stopped and why, and end your turn; the user's next message is the answer, relayed as above.
 Never answer an agent's question yourself — except under `decide`, where agents never ask.
 
 ## 6. Report — at every stop

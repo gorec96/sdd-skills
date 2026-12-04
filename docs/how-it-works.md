@@ -58,7 +58,7 @@ go stops only for:
 - **the plan of a feature across projects**, from a hub: the contract between them and each project's part;
 - **the merge**: pull request, local merge or leave the branch as it is.
 
-Beyond those, a question reaches you only when an agent hits a decision that is yours (go checks the claim against the code before asking), after three reviews in a row that did not approve (go or stop?), and at the close, to choose which leftover ideas go into the backlog.
+Beyond those, a question reaches you only when an agent hits a decision that is yours (go checks the claim against the code before asking), after three reviews in a row that did not approve (go or stop?), when you name a closed feature whose contract with other projects has changed since (reopen it or leave it?), and at the close, to choose which leftover ideas go into the backlog.
 
 Every question states the fact it rests on, gives a concrete case and recommends an option, with the reason. If something is not clear, say so: go explains it again in plain words.
 
@@ -156,5 +156,7 @@ One feature is active per project. To work on two in parallel, use two branches 
 ## Several projects at once
 
 When a feature spans several projects (a backend and an app, say), keep them in a **hub**: a folder that lists them in `.ai/projects.yml`. Launched there, the same `/sdd:go` interviews you on the whole feature and the contract between the projects (what each one sends, receives and owns, and what happens when an exchange fails). You approve the plan; go then leaves a starting point in each project and makes it that project's active feature. Running `/sdd:go` inside each project builds its part, producers first.
+
+When the contract is revised in the hub after a project has built on it, `/sdd:status` says so in the hub and inside that project, on every feature built on the older version, closed ones included. `/sdd:go` on such a closed feature tells you what changed and asks whether to reopen it. When the project's part was planned as large work, go revises that plan first: it starts from the contract's changes, names the features they touch and, once you confirm, sends those back to their spec, so the next `/sdd:go` picks them up without you having to remember them.
 
 If what you ask from the hub fits a single project, go tells you which one to open.

@@ -21,6 +21,8 @@ step     /sdd:go's next move, read from disk: spec, plan, dev TASK, fix, review,
          `open:` line, the findings left to fix: the same line on two fix steps in a row means the pass between them
          fixed nothing, and go stops there. Its `timer:` line is how often go writes where things stand while an
          agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the foreground).
+         On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built on — its own
+         `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it. state.py's test, not a copy.
          A REVIEW.md finding heading the parser cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with
          `step: stop` and the headings, before any write: go reports it instead of reviewing or closing.
 scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:` (plus the
@@ -84,7 +86,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../skills/status/scripts"))
-from state import disputed, frontmatter, open_findings, progress_counts, read, unreadable_findings  # noqa: E402
+from state import contract, disputed, facts, frontmatter, open_findings, owes_spec, progress_counts, read, unreadable_findings  # noqa: E402
 
 MAX_FILES = 150
 SHA = re.compile(r"[0-9a-f]{7,40}")  # base: and head: reach git only in this shape: never an option, never a revision expression
@@ -432,7 +434,7 @@ def step(root, feature, cont=False):
     d = os.path.join(root, ".ai/features", feature)
     spec = read(os.path.join(d, "SPEC.md"))
     fm = frontmatter(spec or "")
-    if spec is None or fm.get("status") != "approved":
+    if spec is None or owes_spec(fm):  # state.py's test: a closed SPEC stays closed whatever its status
         return ["step: spec", "why: no approved SPEC.md"]
     review = read(os.path.join(d, "REVIEW.md"))
     refuse_unreadable(review, "step: stop\nwhy: ")  # before any write, any review or close
@@ -442,7 +444,8 @@ def step(root, feature, cont=False):
     if fm.get("completed") == "true":
         if os.path.isdir(runs_dir(root, feature)):
             return ["step: close", "why: the review closed the feature (completed: true)"]
-        return ["step: done", "why: closed"]
+        moved = contract(root, facts(root, feature))  # state.py's test: closed on a contract the hub has revised since
+        return ["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
     runs_dir(root, feature, create=True)  # every move from here on launches an agent that writes its message there
     record_session(root, feature)
     n = streak(root, feature)
@@ -1229,6 +1232,30 @@ def selftest():
         assert findings(root, "h") == ["status: APPROVED-WITH-NITS · 1 open", "  F-1 · nit · dead · b"]
         write(root, {f + "REVIEW.md": "---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · Nit · dead · b\n"})
         assert findings(root, "h") == ["status: APPROVED-WITH-NITS · 1 open", "  F-1 · Nit · dead · b"], "findings still lists, never refuses"
+
+    with tempfile.TemporaryDirectory() as hub:  # a closed feature whose contract moved in the hub, on its own or under its epic
+        root, fe = os.path.join(hub, "app"), "app/.ai/features/"
+        hub = os.path.realpath(hub)
+        spec = "---\nfeature: {0}\nstatus: {1}\ncompleted: {2}\n{3}---\n"
+        write(hub, {".ai/projects.yml": "projects:\n  app:\n    path: app\n",
+                    ".ai/features/relay/UMBRELLA.md": "---\numbrella: relay\nversion: 1.1\nstatus: approved\n---\n",
+                    fe + "relay/EPIC.md": "---\nepic: relay\nversion: 1.0\nstatus: approved\numbrella: relay\numbrella-version: 1.0\n---\n",
+                    fe + "relay/STUB.md": "---\numbrella: relay\numbrella-version: 1.0\nstatus: stub\n---\n",
+                    fe + "relay-in/SPEC.md": spec.format("relay-in", "approved", "true", "epic: relay\nepic-version: 1.0\n"),
+                    fe + "solo/SPEC.md": spec.format("solo", "approved", "true", "umbrella: relay\numbrella-version: 1.0\n"),
+                    fe + "plain/SPEC.md": spec.format("plain", "approved", "true", "")})
+        moved = f"contract: contract v1.0, umbrella v1.1 in {hub}/.ai/features/relay/UMBRELLA.md"
+        assert step(root, "relay-in") == ["step: done", "why: closed", moved + " — through epic relay"], step(root, "relay-in")
+        assert step(root, "solo") == ["step: done", "why: closed", moved], step(root, "solo")
+        assert step(root, "plain") == ["step: done", "why: closed"], "no contract, no line"
+        write(hub, {fe + "relay/EPIC.md": "---\nepic: relay\nversion: 1.1\nstatus: approved\numbrella: relay\numbrella-version: 1.1\n---\n"})
+        assert step(root, "relay-in") == ["step: done", "why: closed"], "the epic absorbed the contract: nothing owed by version"
+        write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", "draft", "false", "epic: relay\nepic-version: 1.0\n"),
+                    fe + "relay-in/progress.txt": "01-a: DONE\n", fe + "relay-in/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
+        assert step(root, "relay-in")[0] == "step: spec", "the feature the revision sent back starts from its spec, whatever was built"
+        for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
+            write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", status, "true", "epic: relay\nepic-version: 1.1\n")})
+            assert step(root, "relay-in") == ["step: done", "why: closed"], step(root, "relay-in")
 
     print("selftest ok")
     return 0

@@ -7,7 +7,8 @@ Single-project mode (no `.ai/projects.yml` in cwd): report on `[feature]` or on 
 `--all` lists every feature. Hub mode: no argument → cross-project overview with the umbrella rollup;
 `[project]` → that project's report (the `[feature]` / `--all` slot then applies inside it).
 Every project-level output lists the open epics (`EPIC.md` plans) of that project, before its `Next:` line when
-it has one; `[feature]` naming an epic prints its line instead of a phase.
+it has one; `[feature]` naming an epic prints its line instead of a phase. A contract that moved in the hub is told on
+the feature that builds on it, also through its epic (`contract()`): a closed one included.
 Read-only: prints and exits. Phase table and report shapes are those of skills/status/SKILL.md.
 Self-check: `state.py --selftest` runs the eval fixtures under ../evals/files.
 """
@@ -114,7 +115,8 @@ def facts(root, feature):
     f["stub"] = os.path.exists(os.path.join(d, "STUB.md"))
     stub_fm = frontmatter(read(os.path.join(d, "STUB.md"))) if f["stub"] else {}
     f["spec"] = frontmatter(spec) if spec is not None else None
-    f["head"] = f["spec"] if spec is not None else stub_fm  # where the origin keys (`umbrella:`, `epic:`) live
+    # Where the origin keys (`umbrella:`, `epic:`) live. A slice planned as an epic keeps them in EPIC.md, the STUB beside it is its seed.
+    f["head"] = f["spec"] if spec is not None else {**stub_fm, **frontmatter(read(os.path.join(d, "EPIC.md")))}
     f["umbrella"] = (f["spec"] or {}).get("umbrella") or stub_fm.get("umbrella")
     f["req"] = len(set(re.findall(r"REQ-\d+", spec or "")))
     tasks_dir = os.path.join(d, "tasks")
@@ -138,8 +140,10 @@ def facts(root, feature):
 def phase(f):
     spec, review, p = f["spec"], f["review"], f["progress"]
     total = sum(p.values())
+    if spec is not None and owes_spec(spec):
+        return "spec-draft"  # flow.py step's first test: whatever was built, the spec comes first
     if spec and spec.get("completed") == "true":
-        return "closing" if f.get("closing") else "done"  # the same test as flow.py step: approved, not yet closed by go
+        return "closing" if f.get("closing") else "done"  # the same test as flow.py step: closed, go's close not run yet
     if review is not None:
         s = review.get("status", "")
         if s == "NEEDS-CHANGES":
@@ -162,7 +166,7 @@ def phase(f):
     if f["tasks"]:
         return "tasks-ready"
     if spec is not None:
-        return "spec-approved" if spec.get("status") == "approved" else "spec-draft"
+        return "spec-approved"
     if f["stub"]:
         return "stub"
     return "unknown"
@@ -194,8 +198,8 @@ def feature_names(root, epics=False):
 
 
 def epic(root, slug):
-    """(line, open, next feature) of the epic `slug`: open until every feature is `completed: true`,
-    or `status: done` is written by hand; next = first row not closed, None for a draft or an unknown table."""
+    """(line, open, next feature) of the epic `slug`: open until every feature is `completed: true` (and, for the slice
+    of an umbrella, the plan is on the hub's current contract), or `status: done` is written by hand; next = first row not closed, None for a draft or an unknown table."""
     text = read(os.path.join(root, ".ai/features", slug, "EPIC.md")) or ""
     fm = frontmatter(text)
     if fm.get("status") == "done":
@@ -217,9 +221,11 @@ def epic(root, slug):
         else:
             state[feat] = f
             # A feature built on an older plan: its spec has to absorb the revision. A closed one is history.
-            ev, pv = version(f["head"].get("epic-version")), version(fm.get("version"))
-            if f["phase"] not in DONE_PHASES and ev and pv and ev < pv:
+            if f["phase"] not in DONE_PHASES and older(f["head"].get("epic-version"), fm.get("version")):
                 notes.append(f"{feat}: plan v{f['head']['epic-version']}, epic v{fm['version']} — /sdd:go {feat}")
+    moved = contract(root, facts(root, slug))  # the slice of an umbrella: the plan itself owes the contract's changes
+    if moved:
+        notes.append(f"{moved[0]} — /sdd:go {slug}")
     line, nxt = rollup(slug, rows, state, notes, "features")
     return (line or f"  {slug} → closed (every feature completed)"), line is not None, nxt
 
@@ -237,12 +243,9 @@ def report(root, feature, project=None):
     if f is None:
         return "\n".join([f"Feature '{feature}' not found under .ai/features/.", f"Available: {', '.join(feature_names(root)) or '(none)'}"] + epic_block(root))
     out = [f"Feature: {feature}" + (f"  (from umbrella: {f['umbrella']})" if f["umbrella"] else ""), f"Phase:   {f['phase']}", ""]
-    hub = hub_of(root) if f["umbrella"] else None
-    if hub:  # working inside the project: the contract it builds on may have moved on in the hub
-        uv = frontmatter(read(os.path.join(hub, ".ai/features", f["umbrella"], "UMBRELLA.md"))).get("version")
-        sv = (f["spec"] or {}).get("umbrella-version")
-        if version(sv) and version(uv) and version(sv) < version(uv):
-            out.append(f"Umbrella: contract v{sv}, umbrella v{uv} in {hub} — /sdd:go absorbs the changes")
+    moved = contract(root, f)
+    if moved:
+        out.append(f"Umbrella: {moved[0]} — /sdd:go {moved[1] or feature} absorbs the changes")
     if f["spec"] is not None:
         out.append(f"Spec:    {f['req']} REQ-N · status: {f['spec'].get('status', '?')} · completed: {f['spec'].get('completed', 'false')}")
     p = f["progress"]
@@ -267,6 +270,8 @@ def report(root, feature, project=None):
         after = epic(root, f["head"]["epic"])[2]
         if after:
             nxt = f"/sdd:go {after}  (next feature of epic {f['head']['epic']})"
+    if moved and f["phase"] == "done":  # closed is not settled: never "describe the next feature" over a contract that moved
+        nxt = f"/sdd:go {moved[1] or feature}  (absorbs the contract that changed after this feature closed)"
     if f["phase"] == "review-needed":
         must = [i for i in f["open_ids"]]
         nxt = nxt.format(open=", ".join(must) if must else "the open findings")
@@ -327,6 +332,33 @@ def hub_of(root):
 def version(v):
     """`1.10` → (1, 10), so versions compare as numbers; anything else → None (unknown, never drift)."""
     return tuple(int(x) for x in str(v).split(".")) if v and re.fullmatch(r"\d+(\.\d+)*", str(v)) else None
+
+
+def owes_spec(spec):
+    """A SPEC (frontmatter) that sends go and /sdd:status back to the spec, whatever was built: not `approved` and not closed.
+    A closed one (`completed: true`) stays closed whatever its status (`superseded`, a draft); a reopening writes `completed: false`."""
+    return spec.get("status") != "approved" and spec.get("completed") != "true"
+
+
+def older(built_on, current):
+    """A version behind another; an unknown one is never behind."""
+    return bool(version(built_on) and version(current) and version(built_on) < version(current))
+
+
+def contract(root, f):
+    """(`contract vX, umbrella vY in {UMBRELLA.md}`, the epic it goes through or None) once the hub's contract moved past the
+    version `f` builds on: its own `umbrella-version`, or the one of the EPIC.md its `epic:` names. None otherwise.
+    The only copy of this test inside a project: /sdd:status prints it, flow.py step reads it for a closed feature."""
+    head, via = f["head"], None
+    if not head.get("umbrella") and head.get("epic"):
+        via = head["epic"]
+        head = frontmatter(read(os.path.join(root, ".ai/features", via, "EPIC.md")))
+    hub = hub_of(root) if head.get("umbrella") else None
+    if not hub:
+        return None
+    path = os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md")
+    sv, uv = head.get("umbrella-version"), frontmatter(read(path)).get("version")
+    return (f"contract v{sv}, umbrella v{uv} in {path}", via) if older(sv, uv) else None
 
 
 def table(text, title, deps_col, names=None):
@@ -435,10 +467,12 @@ def overview(hub):
                 notes.append(f"{proj}: name-collision")
                 continue
             state[proj] = f
-            # A slice built on an older contract: its spec has to absorb the umbrella's changes.
-            sv, uv = version(head.get("umbrella-version")), version(head_fm.get("version"))
-            if sv and uv and sv < uv:
-                notes.append(f"{proj}: contract v{head['umbrella-version']}, umbrella v{head_fm['version']} — /sdd:go in {proj}")
+            planned = os.path.exists(os.path.join(sd, "EPIC.md"))  # the slice is an epic: open as long as its plan is
+            if planned:
+                f["phase"] = "epic" if epic(roots[proj], slug)[1] else "done"
+            # A slice built on an older contract: its spec, or its plan, has to absorb the umbrella's changes.
+            if older(head.get("umbrella-version"), head_fm.get("version")):
+                notes.append(f"{proj}: contract v{head['umbrella-version']}, umbrella v{head_fm['version']} — /sdd:go {slug + ' ' if planned else ''}in {proj}")
         line = rollup(slug, rows, state, notes, "slices")[0]
         if line:
             umb.append(line)
@@ -517,6 +551,40 @@ def selftest():
         assert "drift → 2/2 slices · a: contract v1.0, umbrella v1.1 — /sdd:go in a" in o, o
         assert f"Umbrella: contract v1.0, umbrella v1.1 in {os.path.realpath(os.path.join(tmp, 'hub'))}" in report(os.path.join(tmp, "hub/a"), "drift")
         assert "Umbrella:" not in report(os.path.join(tmp, "hub/a"), "closed") and hub_of(os.path.join(tmp, "b")) is None
+        # A slice planned as an epic: the contract version lives in its EPIC.md (the hub's STUB beside it is only the seed).
+        put("hub2/.ai/projects.yml", "projects:\n  a:\n    path: a\n  b:\n    path: b\n")
+        put("hub2/.ai/features/relay/UMBRELLA.md", f"---\numbrella: relay\nversion: 1.1\nstatus: approved\n---\n{slices_md}")
+        put("hub2/b/.ai/features/relay/SPEC.md", "---\nfeature: relay\nstatus: approved\ncompleted: true\numbrella: relay\numbrella-version: 1.1\n---\n")
+        h2, a2 = os.path.realpath(os.path.join(tmp, "hub2")), os.path.join(tmp, "hub2/a")
+        feats = "## Features\n| # | Feature | Mission | Depends on |\n|---|---|---|---|\n| 1 | relay-in | x | none |\n| 2 | relay-out | x | none |\n"
+        relay = "---\nepic: relay\nversion: {0}\nstatus: approved\numbrella: relay\numbrella-version: {0}\n---\n" + feats
+        closed = "---\nfeature: {0}\nstatus: {1}\ncompleted: {2}\nepic: relay\nepic-version: {3}\n---\n- REQ-1: x\n"
+        put("hub2/a/.ai/features/relay/EPIC.md", relay.format("1.0"))
+        put("hub2/a/.ai/features/relay/STUB.md", "---\numbrella: relay\numbrella-version: 1.0\nfeature: relay\nstatus: stub\nproject: a\n---\n")
+        for n in ("relay-in", "relay-out"):
+            put(f"hub2/a/.ai/features/{n}/SPEC.md", closed.format(n, "approved", "true", "1.0"))
+            put(f"hub2/a/.ai/features/{n}/REVIEW.md", "---\nstatus: APPROVED\n---\n")
+            put(f"hub2/a/.ai/features/{n}/progress.txt", "01-a: DONE\n")
+        moved = f"contract v1.0, umbrella v1.1 in {h2}/.ai/features/relay/UMBRELLA.md — /sdd:go relay"
+        r = report(a2, "relay-in")  # closed, and the contract moved under its epic
+        assert "Phase:   done" in r and f"Umbrella: {moved} absorbs the changes" in r, r
+        assert r.endswith("Next:    /sdd:go relay  (absorbs the contract that changed after this feature closed)"), r
+        assert f"Epics (1 open):\n  relay → 2/2 features · {moved}" in r, r  # every feature closed, the epic still owes the contract
+        assert report(a2, "relay").startswith(f"Epic:    relay → 2/2 features · {moved}\n"), report(a2, "relay")
+        assert "relay → 1/2 slices · next: a (epic) · a: contract v1.0, umbrella v1.1 — /sdd:go relay in a" in overview(h2), overview(h2)
+        # The epic absorbed it (the STUB still says 1.0): the flag clears; the closed feature the user confirmed goes back to its spec.
+        put("hub2/a/.ai/features/relay/EPIC.md", relay.format("1.1"))
+        put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "draft", "false", "1.0"))
+        r = report(a2, "relay-in")
+        assert "Phase:   spec-draft" in r and "Umbrella:" not in r and r.endswith("Next:    /sdd:go relay-in  (resumes the interview)"), r
+        assert "  relay → 1/2 features · next: relay-in (spec-draft) · relay-in: plan v1.0, epic v1.1 — /sdd:go relay-in" in r, r
+        assert "Umbrella:" not in report(a2, "relay-out") and "Phase:   done" in report(a2, "relay-out"), "untouched: history"
+        assert "relay → 1/2 slices · next: a (epic)" in overview(h2) and "contract" not in overview(h2), overview(h2)
+        put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "true", "1.1"))
+        assert "Umbrellas" not in overview(h2) and "Epics" not in report(a2, "relay-in"), overview(h2)  # the epic closed: so did its slice
+        for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
+            put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", status, "true", "1.1"))
+            assert "Phase:   done" in report(a2, "relay-in"), report(a2, "relay-in")
         # Epics: one open plan with every kind of row, plus plans that must stay out of the block.
         plan = "| # | Feature | Mission | Depends on |\n|---|---|---|---|\n"
         put("p/.ai/features/shop/EPIC.md", "---\nepic: shop\nversion: 1.1\nstatus: approved\n---\n## Features\n" + plan

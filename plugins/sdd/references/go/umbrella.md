@@ -86,7 +86,7 @@ The umbrella slug and the per-project slice (same slug) share the feature name p
   - `label: "Rename here"`, `description: "Pick a new kebab-case slug and re-run the conflict check. The existing umbrella stays untouched."`
   - `label: "Abort and inspect"`, `description: "Stop so you can open the existing folder and decide if it's stale or live."`
 
-  The user named the umbrella to revise it → Update, without asking. On **Update**: re-seeding never overwrites a slice that already has a `SPEC.md` — announce those projects and suggest running `/sdd:go {name}` inside each of them (its spec update absorbs the revised contract).
+  The user named the umbrella to revise it → Update, without asking. On **Update**: re-seeding never overwrites a slice that already has a `SPEC.md` — announce those projects, and the ones whose slice was planned as an epic (`EPIC.md` beside the stub), and suggest running `/sdd:go {name}` inside each of them (its spec update, or its plan's revision, absorbs the revised contract).
 
 **b. Hub folder exists without UMBRELLA.md** (empty or foreign) — collision. Same question minus the Update option.
 

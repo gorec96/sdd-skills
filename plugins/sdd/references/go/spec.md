@@ -43,7 +43,7 @@ Cover: problem and users, primary flows, inputs and outputs, success criteria, i
 
 **Terms** — capture a term when the user's word conflicts with a memory term (ask right there which wins), when one word does two jobs (split and name both), or when the user and the code name a thing differently and the interview settles it. A word nobody was confused about is no term.
 
-**Interrupted interview** — the user parks the run: offer to save the settled part as SPEC.md with `status: draft`, touching nothing else. On resume, re-read it, sum up what is settled, ask where to continue.
+**Interrupted interview** — the user parks the run: offer to save the settled part as SPEC.md with `status: draft` and `completed: false`, touching nothing else. On resume, re-read it, sum up what is settled, ask where to continue.
 
 ## 3. Feature name
 

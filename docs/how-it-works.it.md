@@ -58,7 +58,7 @@ go si ferma solo per:
 - **il piano di una feature su più progetti**, da un hub: il contratto tra loro e la parte di ogni progetto;
 - **il merge**: pull request, merge in locale o ramo lasciato com'è.
 
-Oltre a questi, una domanda ti arriva solo quando un agente incontra una decisione che spetta a te (go verifica sul codice quello che l'agente afferma prima di chiedertelo), dopo tre review di fila senza approvazione (si continua o ci si ferma?) e alla chiusura, per scegliere quali idee rimaste mettere nel backlog.
+Oltre a questi, una domanda ti arriva solo quando un agente incontra una decisione che spetta a te (go verifica sul codice quello che l'agente afferma prima di chiedertelo), dopo tre review di fila senza approvazione (si continua o ci si ferma?), quando indichi una feature chiusa il cui contratto con altri progetti nel frattempo è cambiato (riaprirla o lasciarla?) e alla chiusura, per scegliere quali idee rimaste mettere nel backlog.
 
 Ogni domanda dice il fatto su cui si basa, fa un esempio concreto e consiglia un'opzione, con il motivo. Se qualcosa non è chiaro, dillo: go lo rispiega con parole semplici.
 
@@ -156,5 +156,7 @@ C'è una feature attiva per progetto. Per lavorarne due in parallelo, usa due ra
 ## Più progetti insieme
 
 Quando una feature attraversa più progetti (per esempio un backend e un'app), tienili in un **hub**: una cartella che li elenca in `.ai/projects.yml`. Lanciato lì, lo stesso `/sdd:go` ti intervista sulla feature intera e sul contratto tra i progetti (cosa manda, riceve e possiede ciascuno, e cosa succede quando uno scambio fallisce). Approvi il piano; go lascia un punto di partenza in ogni progetto e lo rende la sua feature attiva. Lanciando `/sdd:go` dentro ogni progetto si costruisce la sua parte, prima chi produce i dati.
+
+Quando il contratto viene rivisto nell'hub dopo che un progetto ci ha costruito sopra, `/sdd:status` lo dice nell'hub e dentro quel progetto, su ogni feature costruita sulla versione precedente, comprese quelle chiuse. `/sdd:go` su una di queste feature chiuse ti dice cosa è cambiato e ti chiede se riaprirla. Se la parte del progetto era stata pianificata come lavoro grande, go rivede prima quel piano: parte dalle modifiche al contratto, indica le feature che toccano e, dopo la tua conferma, le rimanda alla loro specifica, così il prossimo `/sdd:go` le riprende senza che tu debba ricordartele.
 
 Se quello che chiedi dall'hub riguarda un solo progetto, go ti dice quale aprire.
