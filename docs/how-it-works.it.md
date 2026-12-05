@@ -80,6 +80,8 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 
 Se nella conversazione indichi un altro modello, vale il tuo.
 
+Se in Claude Code hai acceso l'advisor, gli agenti lo consultano solo dove c'è una decisione da prendere: il planner una volta, prima di scrivere il piano; il developer quando un test resta rosso dopo due correzioni; il reviewer su un problema che non riesce a decidere dal codice. L'advisor rilegge tutta la conversazione, quindi una chiamata alla fine di un lavoro lungo costa di più e ripete quello che la review controlla comunque.
+
 Ogni problema trovato, anche minore, si corregge prima del task successivo e prima della review successiva. La feature si chiude solo quando la review approva e tutti i task sono fatti.
 
 ## Mentre gli agenti lavorano

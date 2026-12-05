@@ -80,6 +80,8 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 
 Name another model in the conversation and it wins.
 
+With Claude Code's advisor turned on, the agents consult it only where a decision is at stake: the planner once, before it writes the plan; the developer when a test is still red after two fixes; the reviewer on a finding it cannot settle from the code. The advisor rereads the whole conversation, so a call at the end of a long run costs the most and repeats what the review checks anyway.
+
 Every finding, nits included, is fixed before the next task and before the next review. The feature closes only when the review approves and every task is done.
 
 ## While the agents work

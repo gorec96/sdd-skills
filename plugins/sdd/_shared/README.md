@@ -4,7 +4,7 @@ Single source of truth for rules used by more than one skill or agent: a rule li
 
 ## Files
 
-- `agent-protocol.md` — the brief, the question block, the closing message and the boundaries (gate commands included) of every phase agent `/sdd:go` launches; each agent reads it first.
+- `agent-protocol.md` — the brief, the question block, the closing message, when the planner, the developer and the reviewer consult the advisor, and the boundaries (gate commands included) of every phase agent `/sdd:go` launches; each agent reads it first.
 - `asking-questions-guide.md` — required shape of every `AskUserQuestion` call (the fact before the choice, stakes, header, options as outcomes, recommendation rule), plain-words rules for every other message, the clarify path. Read by go (it relays the agents' questions).
 - `asking-questions-example.md` — its worked example for technical product questions; on demand only.
 - `language-handling.md` — what gets translated, what stays English, why `.ai/.language` always wins over the language of a message. go and `agent-protocol.md` carry its one-liner.

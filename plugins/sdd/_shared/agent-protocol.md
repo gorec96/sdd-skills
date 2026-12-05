@@ -65,6 +65,14 @@ Headings in English, prose in the brief's language — the Outcome lines your in
 - {work outside this feature found on the way, ≤ 2 sentences — written nowhere: go asks the user once, at the end}
 ```
 
+## Advisor
+
+When your session has an `advisor` tool, these moments replace its own (before starting, before declaring done). It reads your whole conversation, so a late call costs the most and repeats what a later check does anyway:
+
+- `sdd:planner`: once, after reading the code and before the first file you write — the plan decides everything after it.
+- `sdd:developer`: only when a test this task needs is still red after 2 different fixes, before the third — the one that stops the work (developer § 4, trigger 8). Not before starting: the plan fixed the approach and the risks. Not before closing: a review follows.
+- `sdd:reviewer`: only on a finding you cannot settle from the code and its evidence. Not before the verdict.
+
 ## Boundaries
 
 - Never invoke a skill (`/sdd:*` or any other); go is the only entry point.
