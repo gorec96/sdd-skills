@@ -1,6 +1,6 @@
 # Feature Page Structure
 
-Ordine e forma delle sezioni di `NN-{slug}.md` sono la §4 di `../../agents/docs.md`; qui ci sono i casi buoni e cattivi, i dettagli in più e i divieti. L'ordine è fisso perché un lettore che ha già letto due pagine trovi le stesse cose nelle stesse posizioni.
+Ordine e forma delle sezioni di `NN-{slug}.md` sono la §4 di `../../skills/docs/SKILL.md`; qui ci sono i casi buoni e cattivi, i dettagli in più e i divieti. L'ordine è fisso perché un lettore che ha già letto due pagine trovi le stesse cose nelle stesse posizioni.
 
 Pagina completa lavorata (modulo Prodotti): `example-feature.md` — consultala quando serve vedere le sezioni riempite, non replicata qui.
 
@@ -33,7 +33,7 @@ Cosa distingue una frase d'apertura e dei passi buoni da quelli cattivi.
 
 > Il service controlla la password contro l'hash Argon2id, poi genera un access token JWT con TTL 15 minuti che `JwtAuthGuard` valida su ogni `GET /v1/*`.
 
-Il secondo è filler: dice di essere autenticazione senza dire cosa ottiene chi lo usa. Il terzo viola la parte leggibile (`../../agents/docs.md` §4) — nomi di classe, metodi HTTP e campi vivono sotto `## Dettaglio tecnico`.
+Il secondo è filler: dice di essere autenticazione senza dire cosa ottiene chi lo usa. Il terzo viola la parte leggibile (`../../skills/docs/SKILL.md` §4) — nomi di classe, metodi HTTP e campi vivono sotto `## Dettaglio tecnico`.
 
 ## §2 — File e responsabilità
 
@@ -140,7 +140,7 @@ Linki gli altri moduli con `[Nome](NN-slug.md)` (almeno la prima menzione per pa
 
 - Feature semplice (1 modello, 3 endpoint): 50–80 righe.
 - Feature media (1 modello + 1 secondario, 5–10 endpoint): 80–120 righe.
-- Feature complessa (più entità, state machine, sicurezza articolata): fino al tetto della regola 5 di `../../agents/docs.md` § Writing rules, oltre il quale si divide la pagina, non si riapre la lista delle feature.
+- Feature complessa (più entità, state machine, sicurezza articolata): fino al tetto della regola 5 di `../../skills/docs/SKILL.md` § Writing rules, oltre il quale si divide la pagina, non si riapre la lista delle feature.
 
 ## Checklist pre-write
 
@@ -153,6 +153,6 @@ Prima di scrivere una feature page, deve essere vero che:
 - [ ] Hai identificato a quali guard/middleware è soggetta la rotta.
 - [ ] Sai a quali altre feature la feature fa riferimento (grep per import / nomi entità).
 
-La stessa checklist vale a pagina scritta, nella passata di qualità (`../../agents/docs.md` §8).
+La stessa checklist vale a pagina scritta, nella passata di qualità (`../../skills/docs/SKILL.md` §8).
 
 Se manca anche solo una di queste, fai una passata di Read aggiuntiva prima di scrivere. È più veloce leggere ora che riscrivere dopo il feedback del review.

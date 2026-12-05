@@ -1,6 +1,6 @@
 ---
 name: go
-description: The single entry point of sdd. Describe the work once — a feature, a bug, an audit, a large piece of work, or maintenance (backlog, documentation, memory) — and go writes the spec with you, then runs planning, development and review through phase agents until the feature is closed, asking you only the decisions that are yours.
+description: The single entry point of sdd. Describe the work once — a feature, a bug, an audit, a large piece of work, or maintenance (backlog, memory) — and go writes the spec with you, then runs planning, development and review through phase agents until the feature is closed, asking you only the decisions that are yours.
 argument-hint: "[--auto] [what you want, in your words | feature-name]"
 disable-model-invocation: true
 allowed-tools: Agent SendMessage TaskStop Monitor ToolSearch AskUserQuestion Read Write Edit Bash Grep Glob
@@ -31,8 +31,8 @@ English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task
 ## 1. Where we are
 
 - **Hub** — `.ai/projects.yml` exists here: go plans here, it never builds. A feature spanning several registered projects, the name of an umbrella under `.ai/features/`, or no argument while an umbrella is `status: draft` → `{plugin}/references/go/umbrella.md`, nothing else of this file but §0, §5's questions and §6; `--auto` holds for this run only, nothing written under `.ai/.runs/`. Work that fits one project → say which registered project fits (or list them) and that go is launched from that project's directory, then stop. No argument and nothing open → ask what the user wants to do.
-- **Mode** — the arguments hold `--auto` (anywhere; drop it from the description): `decide` mode for this run — write `decide` to `.ai/.runs/{feature}/mode` once the feature is known, and read it back on resume. Every question takes its `(Recommended)` option, recorded; agents get `Mode: decide`. A destructive action is still asked, and so is the merge.
-- **Pending question** — `.ai/.runs/{feature}/pending` exists (an agent stopped on a question and the session ended): it holds the agent's id and run file. Ask that question again (§5), then send the answer to that agent; if it no longer answers, launch a new agent of the same kind with the brief plus `Earlier answer: {question} → {answer}`.
+- **Mode** — the arguments hold `--auto` (anywhere; drop it from the description): `decide` mode for this run — the first `{flow} step` once the feature has its folder carries `--auto`, which records it; from then on every step's `mode:` line says which mode holds, on resume too. Every question takes its `(Recommended)` option, recorded; agents get `Mode: decide`. A destructive action is still asked, and so is the merge.
+- **Pending question** — `{flow} step` says `question` (an agent stopped on a question and the session ended): its `agent:` and `run file:` lines name it. Ask that question again (§5), then send the answer to that agent and run `{flow} answered`; if it no longer answers, launch a new agent of the same kind with the brief plus `Earlier answer: {question} → {answer}`.
 
 ## 2. What the user asks
 
@@ -44,7 +44,8 @@ No argument and an active feature not closed (`.ai/.current-feature`, its `step`
 | **Bug** | behavior that exists and is wrong: an error, a wrong result, a regression | §3 after `{plugin}/references/go/bug-intake.md`, then §4 |
 | **Audit** | a deep check of an existing area ("verifica i permessi", "audit auth") — not a diff | §3b, then §4 on the selected findings |
 | **Large** | 3 or more parts each usable on its own (`{plugin}/references/go/epic.md` § The cut) | `epic.md`: plan, approval, then each feature in order through §3 and §4 |
-| **Maintenance** | the backlog, the documentation, the project memory | §3c |
+| **Maintenance** | the backlog, the project memory | §3c |
+| **Docs** | documentation of the code for people | none: say `/sdd:docs` writes it, then stop |
 
 In doubt between two kinds → one question, the kinds as options. A feature request that turns out to hold 3+ such parts while you interview → one question (`header: "Size"`): plan it as a large piece of work (Recommended: each part ships on its own), or one spec for all.
 
@@ -56,35 +57,32 @@ Read `{plugin}/references/go/spec.md` and follow it: orient, backlog absorption,
 
 ### 3b. Audit
 
-Launch `sdd:auditor` (§5) with `Audit: {the user's words}`. Relay its questions. Its last stop ends with a `>>> CHOICE` block: verify the must-fix findings it lists against the code (read the cited lines), then ask — the second stop — one `multiSelect` question per four findings (up to four questions per call; more → further calls until every finding is offered), the must-fix ones named as the default in the question text, plus one question per trade-off: accept or fix. Send the selection back to the same agent. It writes SPEC.md and AUDIT.md (the selection is the approval); then the branch `{plugin}/_shared/git-conventions.md` § Feature branch calls for, then §4. Nothing selected → its findings join the backlog question (§7) at once, and the run ends.
+Launch `sdd:auditor` (§5, `Feature:` omitted, `Run file: .ai/.runs/audit/auditor.md`) with `Audit: {the user's words}`. Relay its questions. Its last stop ends with a `>>> CHOICE` block: verify the must-fix findings it lists against the code (read the cited lines), then ask — the second stop — one `multiSelect` question per four findings (up to four questions per call; more → further calls until every finding is offered), the must-fix ones named as the default in the question text, plus one question per trade-off: accept or fix. Send the selection back to the same agent. It writes SPEC.md and AUDIT.md (the selection is the approval); move its run file into `.ai/.runs/{feature}/`, then the branch `{plugin}/_shared/git-conventions.md` § Feature branch calls for, then §4. Nothing selected → its findings join the backlog question (§7) at once, and the run ends.
 
 ### 3c. Maintenance
 
-Launch `sdd:backlog`, `sdd:docs` or `sdd:memory` (§5, `Feature:` omitted, `Run file: .ai/.runs/maintenance/{agent}.md` — `mkdir -p` it, and write `*` to `.ai/.runs/.gitignore` when missing) with the user's request as the job. Relay its questions, then report (§6) and delete `.ai/.runs/maintenance/`. Nothing else runs.
+Launch `sdd:backlog` or `sdd:memory` (§5, `Feature:` omitted, `Run file: .ai/.runs/maintenance/{agent}.md` — `mkdir -p` it, and write `*` to `.ai/.runs/.gitignore` when missing) with the user's request as the job. Relay its questions, then report (§6) and delete `.ai/.runs/maintenance/`. Nothing else runs.
 
 ## 4. The loop
 
 Repeat until a stop:
 
-1. `{flow} step` prints the next move, the model and effort, why, and the reviews in a row that did not approve.
+1. `{flow} step` prints the next move, the model and effort, why, for a launch the `agent:`, `run file:` and `job:` of its brief, and the reviews in a row that did not approve.
 2. Act on it:
-   - `spec` → §3. `stop` → report the reason (§6) and stop.
-   - `plan` → `sdd:planner`, job `Plan the feature.` (plus the `why:` line on a re-plan), run file `plan.md`.
-   - `dev NN-slug` → a **new** `sdd:developer`, job `Task: NN-slug`, run file `dev-NN.md`.
-   - `fix` → a **new** `sdd:developer`, job `Fix the open review findings.`, run file `fix-{P}.md` (`{P}` = the review pass it answers; `fix-{P}b.md`, `c`… when that pass already has one). Two `fix` steps back to back, no review between them, with the same `open:` line → the first fixed nothing: report (§6) and stop.
-   - `review` → a **new** `sdd:reviewer`, job `Review pass {P}.`, run file `review-{P}.md` — `{P}` counts the `review-*.md` files already there, plus one.
+   - `spec` → §3. `stop` → report the reason (§6) and stop. `question` → §1's pending question.
+   - `plan`, `dev NN-slug`, `fix`, `review` → a **new** agent of the step's `agent:` (§5), the step's `run file:` and `job:` in its brief as they are.
    - `ask-continue` → the report (§6), then ask: continue for another round of fixes and reviews (`{flow} step --continue`, then go on), or stop here (the feature stays open; `/sdd:go` resumes it).
    - `close` → §7.
    - `done` → say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature. With a `contract:` line, the contract shared with other projects changed after the feature was built: read the `UMBRELLA.md` the line names, say what changed for this feature, and ask (§5, `header: "Contract"`) whether to reopen it (Recommended) or leave it closed. Reopen → when the line ends `through epic {name}`, `epic.md` on that epic, never §3 first: its revision absorbs the contract and sends the feature back to its spec; otherwise §3 on it (`spec.md`'s Update).
 3. One line in chat per milestone and per timer (§5), nothing more: `▶ Task 03 — export to csv · sonnet, medium` when it starts, `✓ Task 03 — commit 1a2b3c4` when it ends; `▶ Review 2 · opus, high`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit`; `▶ Fixes after review 2 · opus, high`, `✓ Fixes — commit 5d6e7f8`.
-4. An agent that ends without a commit or a status change it should have made (a task not `DONE`, no REVIEW.md) and without a question, or stopped at its turn limit (never resume it): read its run file, report (§6) and stop — never launch the same step twice in a row on the same state.
+4. An agent that stopped at its turn limit (never resume it): read its run file, report (§6) and stop. One that changed nothing makes the next `step` say `stop`.
 5. The user writes while an agent runs: answer from `{flow} pulse` — who is running, since when, the call it waits on; a call waiting over ten minutes is said as a likely stall. Then end your turn: no `step`, no launch, no second timer.
 
 A planner that finishes means the plan is settled: no approval, straight to the first task — except for a re-plan the user asked for.
 
 ## 5. Launching an agent and relaying its questions
 
-**Model and effort** — `{flow} step`'s `model:` and `effort:` lines: Opus at `high` for the plan, every review, a task its technical map marks `**Risk**: high`, and fixes with a must-fix open; Sonnet at `medium` for the rest. The auditor runs on Opus at `high`; backlog, docs and memory on Sonnet at `medium`. A model or effort the user asked for in this conversation wins over the table, for the agents it names (or all of them); a model named alone takes that model's effort.
+**Model and effort** — `{flow} step`'s `model:` and `effort:` lines: Opus at `high` for the plan, every review, a task its technical map marks `**Risk**: high`, and fixes with a must-fix open; Sonnet at `medium` for the rest. The auditor runs on Opus at `high`; backlog and memory on Sonnet at `medium`. A model or effort the user asked for in this conversation wins over the table, for the agents it names (or all of them); a model named alone takes that model's effort.
 
 Call the native `Agent` tool — never a host's delegation tool, which loses the `sdd:*` type and the plugin's hooks — with `subagent_type` (`sdd:planner` …), `model`, `effort`, `run_in_background`, and this brief. `run_in_background` is `true` only when `AskUserQuestion` is among your tools **and** the `timer:` line of `{flow} step` (of `{flow} pulse` in §3b–§3c) is not `off`; otherwise `false`, and no timer — a headless session (`claude -p`) cuts a background agent off after ten minutes.
 
@@ -93,10 +91,10 @@ Plugin: {plugin}
 Project: {root}
 Feature: {feature}
 Language: {code}
-Mode: {ask | decide}
-Run file: .ai/.runs/{feature}/{run file}
+Mode: {the step's `mode:` line; §3b–§3c: decide under --auto, else ask}
+Run file: {the step's run file; §3b and §3c name their own}
 
-{the job line}
+{the step's job}
 ```
 
 `{flow} step` has created `.ai/.runs/{feature}/` and keeps it out of git.
@@ -106,7 +104,7 @@ Run file: .ai/.runs/{feature}/{run file}
 **Its answer** ends one of three ways:
 
 - **Done** — no question block: next turn of the loop.
-- **`>>> QUESTION`** — write `.ai/.runs/{feature}/pending` (`agent: {the id the Agent call returned}` and `run file: …`). Check its premise against the code when it rests on a claim about the code. When the message before the block carries what the question rests on (a table of backlog items, a list of pages), show that part in chat first. Then ask it with `AskUserQuestion`, keeping its options and its `(Recommended)` and the agent's opening fact as the question text; `Q1.`…`Q4.` become one call. Send the answer to that same agent — `Answer: {option text}`, or the user's own words — and wait for its next message (it arrives as a notification). Delete `pending`.
+- **`>>> QUESTION`** — `{flow} pending {the id the Agent call returned} {its run file}` (no feature yet in §3b–§3c: skip it). Check its premise against the code when it rests on a claim about the code. When the message before the block carries what the question rests on (a table of backlog items, a list of pages), show that part in chat first. Then ask it with `AskUserQuestion`, keeping its options and its `(Recommended)` and the agent's opening fact as the question text; `Q1.`…`Q4.` become one call. Send the answer to that same agent — `Answer: {option text}`, or the user's own words — and wait for its next message (it arrives as a notification). `{flow} answered`.
 - **`>>> CHOICE`** — the audit's choice: §3b.
 
 **No `AskUserQuestion`** (a headless session): print the question block as it is, prefixed by one line saying which phase stopped and why, and end your turn; the user's next message is the answer, relayed as above.
@@ -135,5 +133,4 @@ Never a section about how the work went. Then the stop's question, if any.
 - Hub: !`test -f .ai/projects.yml && echo "yes — see §1" || echo "no"`
 - Language: !`cat .ai/.language 2>/dev/null || echo "(none)"`
 - Active feature: !`cat .ai/.current-feature 2>/dev/null || echo "(none)"`
-- Next step: !`f=$(cat .ai/.current-feature 2>/dev/null) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/flow.py" step --feature "$f" 2>/dev/null | tr '\n' ' ' || echo "(no active feature)"`
-- Pending question: !`cat ".ai/.runs/$(cat .ai/.current-feature 2>/dev/null)/pending" 2>/dev/null || echo "(none)"`
+- Next step: !`f=$(cat .ai/.current-feature 2>/dev/null) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/flow.py" step --peek --feature "$f" 2>/dev/null | tr '\n' ' ' || echo "(no active feature)"`

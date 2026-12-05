@@ -9,32 +9,17 @@ Single-project mode (no `.ai/projects.yml` in cwd): report on `[feature]` or on 
 Every project-level output lists the open epics (`EPIC.md` plans) of that project, before its `Next:` line when
 it has one; `[feature]` naming an epic prints its line instead of a phase. A contract that moved in the hub is told on
 the feature that builds on it, also through its epic (`contract()`): a closed one included.
-Read-only: prints and exits. Phase table and report shapes are those of skills/status/SKILL.md.
-Self-check: `state.py --selftest` runs the eval fixtures under ../evals/files.
+Read-only: prints and exits. Also the library of flow.py: `move()` is the only copy of /sdd:go's next move, so
+/sdd:status shows the step go would take. Self-check: `state.py --selftest` runs the fixtures under
+../skills/status/evals/files.
 """
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
-DONE_PHASES = {"done", "closing", "approved", "review-nits-clear"}
-
-NEXT = {
-    "stub": "/sdd:go  (writes the spec from the stub)",
-    "spec-draft": "/sdd:go  (resumes the interview)",
-    "spec-approved": "/sdd:go  (plans the tasks, then builds and reviews them)",
-    "tasks-ready": "/sdd:go  (builds the next task)",
-    "arch-approved": "/sdd:go  (builds the next task)",
-    "dev-in-flight": "/sdd:go  (builds the next task)",
-    "dev-complete": "/sdd:go  (reviews the feature)",
-    "review-needed": "/sdd:go  (fixes {open} first)",
-    "review-nits": "/sdd:go  (fixes the open nits)",
-    "review-nits-clear": "/sdd:go  (re-reviews the fixes)",
-    "review-draft": "/sdd:go  (re-reviews what changed since the review)",
-    "approved": "/sdd:go  (a review of the finished tasks closes the feature)",
-    "closing": "/sdd:go  (closes the feature: report, backlog, close commit)",
-    "done": "/sdd:go  (describe the next feature — this cycle is closed)",
-}
+DONE_PHASES = {"done", "close"}  # the move once the review approved every task: close is a commit away
 
 
 def read(path):
@@ -105,8 +90,90 @@ def backlog_open(root):
     return len(re.findall(r"^### B-\d+ · open", text, re.M))
 
 
+def git(root, *args):
+    try:  # no stdin and a timeout: a credential or signing prompt fails instead of hanging the loop
+        # quotePath off and UTF-8: git otherwise prints `città.js` as "citt\303\240.js", a path no file has
+        r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8",
+                           errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.SubprocessError):  # no git binary, or a timeout: as if git failed
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def git_head(root):
+    """`git rev-parse HEAD` in root, None outside a repository or when git fails: then nothing tells a review is stale."""
+    return (git(root, "rev-parse", "HEAD") or "").strip() or None
+
+
+def close_cut_short(root, spec_path):
+    """SPEC.md says `completed: true` and the last commit does not: a close killed mid-commit, or a 1.0.3 verdict that flipped
+    it before its close. Clean, git-ignored, no repository or git failing: False, the SPEC on disk is the truth."""
+    status = git(root, "status", "--porcelain", "--", spec_path)
+    if not status:
+        return False
+    if status.startswith("??"):
+        return True
+    rel = os.path.relpath(spec_path, root).replace(os.sep, "/")
+    return frontmatter(git(root, "show", f"HEAD:./{rel}")).get("completed") != "true"
+
+
+def progress_lines(d):
+    return re.findall(r"^([\w./-]+):\s*(TODO|IN_PROGRESS|DONE)\b", read(os.path.join(d, "progress.txt")) or "", re.M)
+
+
+def match(slugs, want):
+    """Task by 2-digit number, slug, or full name."""
+    want = want.zfill(2) if want.isdigit() else want
+    return [s for s in slugs if s == want or s.split("-", 1)[0] == want or s.split("-", 1)[-1] == want]
+
+
+def depends_on(d, slug, slugs):
+    m = re.search(r"^## Depends on\s*\n(.*?)(?=^## |\Z)", read(os.path.join(d, "tasks", slug + ".md")) or "", re.M | re.S)
+    # Only what a line opens with, before its reason: `- Task 01 (Task 05 reuses this parser)` depends on 01 alone,
+    # `Task 02 (drafts), Task 03 (fields) — they add the strings` on both, a line of prose on nothing.
+    text = re.sub(r"\([^)]*\)", "", m.group(1) if m else "")
+    refs = " ".join(re.split(r" — | – | - |: |\. ", l, 1)[0] for l in (x.lstrip(" -*`[") for x in text.splitlines())
+                    if re.match(r"Task \d|\d{2}-", l))
+    nums = re.findall(r"\bTask (\d+)|(?<![\d-])\b(\d{2})-[\w-]+", refs)
+    return [s for n in nums for s in match(slugs, (n[0] or n[1]).zfill(2)) if s != slug]
+
+
+def next_task(root, feature, want=None):
+    """The developer's task selection: tasks/ and progress.txt must agree, then TASK (number or slug), else the
+    IN_PROGRESS task(s) to resume, else the first TODO; a `Depends on` task not DONE blocks it. One line."""
+    d = os.path.join(root, ".ai/features", feature)
+    prog = progress_lines(d)
+    status = dict(prog)
+    slugs = [s for s, _ in prog]
+    tasks = os.path.join(d, "tasks")
+    files = sorted(x[:-3] for x in os.listdir(tasks) if x.endswith(".md")) if os.path.isdir(tasks) else []
+    only_files, only_prog = sorted(set(files) - set(slugs)), sorted(set(slugs) - set(files))
+    if only_files or only_prog:
+        return (f"incoherent: task files without a progress line: {', '.join(only_files) or 'none'}; "
+                f"progress lines without a task file: {', '.join(only_prog) or 'none'}")
+    if not slugs:
+        return "none: no task in progress.txt"
+    if want:
+        found = match(slugs, want)
+        if len(found) != 1:
+            return f"no single task matches '{want}'" + (f": {', '.join(found)}" if found else "")
+        pick = found[0]
+    else:
+        busy = [s for s in slugs if status[s] == "IN_PROGRESS"]
+        if busy:
+            return f"in progress: {', '.join(busy)}"
+        todo = [s for s in slugs if status[s] == "TODO"]
+        if not todo:
+            return "none: no TODO task left"
+        pick = todo[0]
+    waiting = [f"{s} ({status[s]})" for s in depends_on(d, pick, slugs) if status[s] != "DONE"]
+    if waiting:
+        return f"blocked: {pick} depends on {', '.join(waiting)}"
+    return f"next: {pick} ({status[pick]}) · tasks/{pick}.md"
+
+
 def facts(root, feature):
-    """Everything §2 of the skill extracts, for one feature directory."""
+    """Everything the report and the next move need, for one feature directory."""
     d = os.path.join(root, ".ai/features", feature)
     if not os.path.isdir(d):
         return None
@@ -124,60 +191,65 @@ def facts(root, feature):
     f["tasks"] = len(task_files)
     prog = read(os.path.join(d, "progress.txt"))
     f["progress"], slugs = progress_counts(prog)
-    f["has_progress"] = prog is not None
     f["mismatch"] = (sorted(set(task_files) - set(slugs)), sorted(set(slugs) - set(task_files))) if (task_files or slugs) else ([], [])
     arch = read(os.path.join(d, "ARCHITECTURE.md"))
     f["arch"] = frontmatter(arch) if arch is not None else None
     review = read(os.path.join(d, "REVIEW.md"))
     f["review"] = frontmatter(review) if review is not None else None
     f["open"], f["open_ids"] = open_findings(review)
-    f["to_fix"] = sum(f["open"].values()) - len(disputed(review))
-    f["closing"] = os.path.isdir(os.path.join(root, ".ai/.runs", feature))  # go's close deletes it: there → the close is still owed
-    f["phase"] = phase(f)
+    held = disputed(review)
+    # what the developer has to fix: the open findings minus the disputed ones, which wait on the reviewer
+    f["fix_ids"] = [i for i in f["open_ids"] if not re.search(rf"(?m)^### {re.escape(i)} ·.*\[DISPUTED\]", review or "")]
+    f["fix_must"] = f["open"]["must-fix"] - held.count("must-fix")
+    f["next"] = next_task(root, feature)
+    # An APPROVED review closes only the code it saw: a commit after it (a task re-done, a re-plan) needs another review.
+    if (f["review"] or {}).get("status") == "APPROVED":
+        head = git_head(root)
+        f["fresh"] = head is None or f["review"].get("head") == head
+    else:
+        f["fresh"] = False
+    f["unclosed"] = (f["spec"] or {}).get("completed") == "true" and close_cut_short(root, os.path.join(d, "SPEC.md"))
+    f["move"] = move(f)
+    f["phase"] = f["move"][0]
     return f
 
 
-def phase(f):
-    spec, review, p = f["spec"], f["review"], f["progress"]
-    total = sum(p.values())
-    if spec is not None and owes_spec(spec):
-        return "spec-draft"  # flow.py step's first test: whatever was built, the spec comes first
-    if spec and spec.get("completed") == "true":
-        return "closing" if f.get("closing") else "done"  # the same test as flow.py step: closed, go's close not run yet
-    if review is not None:
-        s = review.get("status", "")
-        if s == "NEEDS-CHANGES":
-            return "review-needed"
-        if s == "APPROVED-WITH-NITS" and f["to_fix"] > 0:
-            return "review-nits"  # open nits are fixed before the next task
-        if p["TODO"] or p["IN_PROGRESS"]:
-            return "dev-in-flight"  # any other verdict predates the open tasks: it covers what exists, not the feature
-        if s == "APPROVED-WITH-NITS":
-            return "review-nits" if sum(f["open"].values()) else "review-nits-clear"
-        if s == "APPROVED":
-            return "approved"
-        return "review-draft"
-    if total and p["DONE"] == total:
-        return "dev-complete"
-    if p["DONE"] or p["IN_PROGRESS"]:
-        return "dev-in-flight"
-    if f["arch"] and f["arch"].get("status") == "approved":
-        return "arch-approved"
-    if f["tasks"]:
-        return "tasks-ready"
-    if spec is not None:
-        return "spec-approved"
-    if f["stub"]:
-        return "stub"
-    return "unknown"
+def move(f):
+    """/sdd:go's next move on a feature, read from its files: (verb, argument, why). The only copy of the order:
+    flow.py step adds the model, the streak and the stall check, /sdd:status prints it.
+    spec · done (close when completed: true is on disk but not committed, with REVIEW.md APPROVED and every task DONE) · fix (open findings
+    first, before any task) · plan · dev TASK · stop · close · review."""
+    spec, review = f["spec"], f["review"] or {}
+    if spec is None or owes_spec(spec):
+        return "spec", "", ("SPEC.md not approved" if spec is not None else "a stub to write the spec from" if f["stub"] else "no SPEC.md")
+    if spec.get("completed") == "true":
+        # the flip passed the close's own test (or a 1.0.3 verdict's): APPROVED and every task DONE, not a fresh head —
+        # a project that never committed .ai/ has a stale review by construction
+        if f["unclosed"] and review.get("status") == "APPROVED" and f["next"].startswith("none: no TODO"):
+            return "close", "", "SPEC.md completed: true is not committed yet: a close cut short"
+        return "done", "", "closed"
+    status = review.get("status")
+    if status in ("NEEDS-CHANGES", "APPROVED-WITH-NITS") and f["fix_ids"]:
+        return "fix", ", ".join(f["fix_ids"]), ("a must-fix is open" if f["fix_must"] > 0 else "only should-fix and nits open")
+    nxt = f["next"]
+    if nxt.startswith(("none: no task", "incoherent")):
+        return "plan", "", nxt
+    m = re.match(r"(?:next|in progress): ([\w./-]+)", nxt)
+    if m:
+        return "dev", m.group(1), nxt
+    if not nxt.startswith("none: no TODO"):
+        return "stop", "", nxt  # blocked: a task waits on one that is not DONE
+    if status == "APPROVED" and f["fresh"]:
+        return "close", "", "the review approved every task"
+    if status == "APPROVED":
+        return "review", "", "REVIEW.md is APPROVED, but older than the last commit"
+    return "review", "", "first review" if f["review"] is None else f"REVIEW.md is {status}"
 
 
 def dev_complete(f):
-    """All tasks DONE (or a later phase) — the `waiting:` threshold for cross-project dependencies."""
+    """Every task DONE, or closed — the `waiting:` threshold for cross-project dependencies."""
     total = sum(f["progress"].values())
-    nits_first = f["phase"] == "review-nits" and (f["progress"]["TODO"] or f["progress"]["IN_PROGRESS"])  # tasks still to build
-    return (f["phase"] in DONE_PHASES or (f["phase"].startswith("review") and not nits_first)
-            or (total > 0 and f["progress"]["DONE"] == total))
+    return f["phase"] in DONE_PHASES or (total > 0 and f["progress"]["DONE"] == total)
 
 
 def feature_names(root, epics=False):
@@ -242,7 +314,9 @@ def report(root, feature, project=None):
     f = facts(root, feature)
     if f is None:
         return "\n".join([f"Feature '{feature}' not found under .ai/features/.", f"Available: {', '.join(feature_names(root)) or '(none)'}"] + epic_block(root))
-    out = [f"Feature: {feature}" + (f"  (from umbrella: {f['umbrella']})" if f["umbrella"] else ""), f"Phase:   {f['phase']}", ""]
+    verb, arg, why = f["move"]
+    out = [f"Feature: {feature}" + (f"  (from umbrella: {f['umbrella']})" if f["umbrella"] else ""),
+           f"Phase:   {verb}" + (f" {arg}" if verb == "dev" else "") + (f" — {why}" if verb != "done" else ""), ""]
     moved = contract(root, f)
     if moved:
         out.append(f"Umbrella: {moved[0]} — /sdd:go {moved[1] or feature} absorbs the changes")
@@ -263,18 +337,20 @@ def report(root, feature, project=None):
     missing, extra = f["mismatch"]
     if missing or extra:
         out.append(f"Warning: tasks/ and progress.txt diverge — task files without a progress line: {', '.join(missing) or 'none'}; progress lines without a task file: {', '.join(extra) or 'none'}")
-    nxt = NEXT.get(f["phase"], "/sdd:go")
-    if f["phase"] in ("stub", "spec-draft"):  # a bare /sdd:go starts a new feature: name this one
-        nxt = nxt.replace("/sdd:go", f"/sdd:go {feature}", 1)
-    if f["phase"] == "done" and f["head"].get("epic"):  # the epic the feature names, never a search: several may be open
+    nxt = {"spec": f"/sdd:go {feature}  (" + ("writes the spec from the stub)" if f["spec"] is None else "resumes the interview)"),
+           "plan": "/sdd:go  (plans the tasks, then builds and reviews them)",
+           "dev": f"/sdd:go  (builds task {arg})",
+           "fix": f"/sdd:go  (fixes {arg} first)",
+           "review": "/sdd:go  (reviews the feature)",
+           "close": "/sdd:go  (closes the feature: report, backlog, close commit)",
+           "stop": f"/sdd:go  (stops first: {why})",
+           "done": "/sdd:go  (describe the next feature — this cycle is closed)"}[verb]
+    if verb == "done" and f["head"].get("epic"):  # the epic the feature names, never a search: several may be open
         after = epic(root, f["head"]["epic"])[2]
         if after:
             nxt = f"/sdd:go {after}  (next feature of epic {f['head']['epic']})"
-    if moved and f["phase"] == "done":  # closed is not settled: never "describe the next feature" over a contract that moved
+    if moved and verb == "done":  # closed is not settled: never "describe the next feature" over a contract that moved
         nxt = f"/sdd:go {moved[1] or feature}  (absorbs the contract that changed after this feature closed)"
-    if f["phase"] == "review-needed":
-        must = [i for i in f["open_ids"]]
-        nxt = nxt.format(open=", ".join(must) if must else "the open findings")
     out += epic_block(root) + ["", f"Next:    {nxt}"]
     return "\n".join(out)
 
@@ -380,7 +456,7 @@ def table(text, title, deps_col, names=None):
 def rollup(slug, rows, state, notes, unit):
     """(`  {slug} → done/total {unit} · next or waiting · notes`, next row) for a plan whose rows map to `state`
     (facts, None when anomalous); (None, None) once every row is `done` and nothing is anomalous: nobody has to say so."""
-    if not notes and all(f["phase"] in ("done", "closing") for f in state.values()):  # closing: completed, go's close commit still owed
+    if not notes and all(f and f["phase"] in DONE_PHASES for f in state.values()):  # close: approved, go's close commit still owed
         return None, None
     done = sum(1 for f in state.values() if f and f["phase"] in DONE_PHASES)
     line, nxt = f"  {slug} → {done}/{len(rows)} {unit}", None
@@ -517,19 +593,19 @@ def main(argv):
 
 def selftest():
     """Runs the /status eval fixtures (plus a selftest-only one) and asserts the load-bearing lines of each expected_output."""
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../evals/files")
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../skills/status/evals/files")
     r = report(os.path.join(here, "req-count-format-independent/project"), "mixed-spec")
-    assert "Spec:    3 REQ-N · status: approved" in r and "Phase:   spec-approved" in r and "Next:    /sdd:go  (plans" in r and "Tasks:" not in r, r
+    assert "Spec:    3 REQ-N · status: approved" in r and "Phase:   plan" in r and "Next:    /sdd:go  (plans" in r and "Tasks:" not in r, r
     r = report(os.path.join(here, "review-needed-with-orphan-in-progress/project"), "checkout-flow")
-    assert "Phase:   review-needed" in r and "Tasks:   1/3 done · 1 in_progress · 1 TODO" in r, r
+    assert "Phase:   fix — a must-fix is open" in r and "Tasks:   1/3 done · 1 in_progress · 1 TODO" in r, r
     assert "NEEDS-CHANGES · 1 must-fix · 0 should-fix · 1 nit open" in r and "F-1, F-3" in r, r
     r = report(os.path.join(here, "review-approved-with-open-tasks/project"), "search")
-    assert "Phase:   dev-in-flight" in r and "Tasks:   1/2 done" in r and "status: APPROVED" in r and "Next:    /sdd:go  (builds" in r, r
+    assert "Phase:   dev 02-empty-state" in r and "Tasks:   1/2 done" in r and "status: APPROVED" in r and "Next:    /sdd:go  (builds" in r, r
     r = report(os.path.join(here, "completed-feature-is-done/project"), "password-reset")
     assert "Phase:   done" in r and "completed: true" in r and "Next:    /sdd:go  (describe" in r, r
     o = overview(os.path.join(here, "hub-cross-project-overview/hub"))
     a = next(l for l in o.splitlines() if l.strip().startswith("app-a"))
-    assert "Hub: 2 project(s) · current: app-a" in o and "spec-approved" in a and "billing" in a and "app-b  → (no active feature)" in o and "Umbrellas" not in o, o
+    assert "Hub: 2 project(s) · current: app-a" in o and "plan" in a and "billing" in a and "app-b  → (no active feature)" in o and "Umbrellas" not in o, o
     with tempfile.TemporaryDirectory() as tmp:  # umbrella closes by itself; an older contract keeps it open
         def put(path, text):
             os.makedirs(os.path.dirname(os.path.join(tmp, path)), exist_ok=True)
@@ -576,8 +652,8 @@ def selftest():
         put("hub2/a/.ai/features/relay/EPIC.md", relay.format("1.1"))
         put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "draft", "false", "1.0"))
         r = report(a2, "relay-in")
-        assert "Phase:   spec-draft" in r and "Umbrella:" not in r and r.endswith("Next:    /sdd:go relay-in  (resumes the interview)"), r
-        assert "  relay → 1/2 features · next: relay-in (spec-draft) · relay-in: plan v1.0, epic v1.1 — /sdd:go relay-in" in r, r
+        assert "Phase:   spec" in r and "Umbrella:" not in r and r.endswith("Next:    /sdd:go relay-in  (resumes the interview)"), r
+        assert "  relay → 1/2 features · next: relay-in (spec) · relay-in: plan v1.0, epic v1.1 — /sdd:go relay-in" in r, r
         assert "Umbrella:" not in report(a2, "relay-out") and "Phase:   done" in report(a2, "relay-out"), "untouched: history"
         assert "relay → 1/2 slices · next: a (epic)" in overview(h2) and "contract" not in overview(h2), overview(h2)
         put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "true", "1.1"))
@@ -593,6 +669,8 @@ def selftest():
         put("p/.ai/features/billing/SPEC.md", spec.format("billing", "true", "shop"))
         put("p/.ai/features/billing-export/SPEC.md", spec.format("billing-export", "false", "shop"))  # approved, not yet closed
         put("p/.ai/features/billing-export/REVIEW.md", "---\nstatus: APPROVED\n---\n")
+        put("p/.ai/features/billing-export/progress.txt", "01-a: DONE\n")
+        put("p/.ai/features/billing-export/tasks/01-a.md", "# Task 01\n")
         put("p/.ai/features/cart/STUB.md", "---\nepic: shop\nepic-version: 1.0\nfeature: cart\nstatus: stub\n---\n")
         put("p/.ai/features/other/SPEC.md", spec.format("other", "false", "elsewhere"))
         put("p/.ai/features/old/EPIC.md", "---\nepic: old\nversion: 1.0\nstatus: done\n---\n## Features\n" + plan + "| 1 | gone | x | none |\n")
@@ -604,19 +682,15 @@ def selftest():
         put("p/.ai/features/bare/EPIC.md", "---\nepic: bare\nversion: 1.0\nstatus: approved\n---\n")
         put("p/.ai/features/team/big/EPIC.md", "---\nepic: team/big\nversion: 1.0\nstatus: draft\n---\n")
         p = os.path.join(tmp, "p")
-        shop = "  shop → 2/5 features · next: cart (stub) · cart: plan v1.0, epic v1.1 — /sdd:go cart, ghost: missing, other: name-collision"
-        block = ["Epics (5 open):", "  bare → features: unknown (no Features table)", "  crm → 0/1 features · next: crm-a (stub)", shop, "  team/big → draft — resume with /sdd:go team/big", "  wip → draft — resume with /sdd:go wip"]
+        shop = "  shop → 2/5 features · next: cart (spec) · cart: plan v1.0, epic v1.1 — /sdd:go cart, ghost: missing, other: name-collision"
+        block = ["Epics (5 open):", "  bare → features: unknown (no Features table)", "  crm → 0/1 features · next: crm-a (spec)", shop, "  team/big → draft — resume with /sdd:go team/big", "  wip → draft — resume with /sdd:go wip"]
         assert feature_names(p) == ["billing", "billing-export", "cart", "crm-a", "fin-a", "other"], feature_names(p)
         r = report(p, "billing")
         assert "\n".join(block + ["", "Next:    /sdd:go cart  (next feature of epic shop)"]) in r, r  # its own epic, not crm
         assert report(p, "billing", "app-b").endswith("Next:    /sdd:go cart  (next feature of epic shop)")
         assert report(p, "fin-a").endswith("Next:    /sdd:go  (describe the next feature — this cycle is closed)")  # epic closed
-        os.makedirs(os.path.join(p, ".ai/.runs/fin-a"))  # the review approved it, go has not run the close yet
-        r2 = report(p, "fin-a")
-        assert "Phase:   closing" in r2 and r2.endswith("Next:    /sdd:go  (closes the feature: report, backlog, close commit)"), r2
-        assert report(p, "fin").startswith("Epic:    fin → closed"), "a rollup still counts it as done"
-        os.rmdir(os.path.join(p, ".ai/.runs/fin-a"))
-        assert report(p, "billing-export").endswith("Next:    /sdd:go  (a review of the finished tasks closes the feature)")
+        r2 = report(p, "billing-export")  # the review approved every task, go has not run the close yet: counted as done
+        assert "Phase:   close" in r2 and r2.endswith("Next:    /sdd:go  (closes the feature: report, backlog, close commit)"), r2
         assert report(p, "cart").endswith("Next:    /sdd:go cart  (writes the spec from the stub)") and report(p, "cart", "app-b") == report(p, "cart")
         info = {k.strip(): v.strip() for k, v in (l.split(":", 1) for l in r.splitlines() if ":" in l)}
         assert info["Phase"] == "done" and info["Spec"].startswith("1 REQ-N"), info
@@ -636,24 +710,25 @@ def selftest():
     bad = ["### F-1 · Must-fix · bug · a", "### F1 · must-fix · bug · b", "#### F-2 · nit · dead · c", "### F-3 · minor · x   [ADDRESSED]"]
     good = ["### F-4 · must-fix · bug · d", "### F-5 · should-fix · dup · e   [ADDRESSED]", "### F-6 · nit · dead · f   [DISPUTED]", "## Findings"]
     assert unreadable_findings("\n".join(good + bad)) == bad, unreadable_findings("\n".join(good + bad))
-    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../references/reviewer/review-template.md"))
+    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../references/reviewer/review-template.md"))
     assert "### F-1 · must-fix" in template and unreadable_findings(template) == [], "the reviewer's own template reads clean"
     with tempfile.TemporaryDirectory() as tmp:  # an open nit is fixed before the next task, as flow.py step does
         def nits(review, progress):
-            for name, text in (("SPEC.md", "---\nstatus: approved\n---\n"), ("REVIEW.md", review), ("progress.txt", progress)):
-                os.makedirs(os.path.join(tmp, ".ai/features/f"), exist_ok=True)
+            for name, text in (("SPEC.md", "---\nstatus: approved\n---\n"), ("REVIEW.md", review), ("progress.txt", progress),
+                               ("tasks/01-a.md", "# 01\n"), ("tasks/02-b.md", "# 02\n")):
+                os.makedirs(os.path.join(tmp, ".ai/features/f/tasks"), exist_ok=True)
                 with open(os.path.join(tmp, ".ai/features/f", name), "w") as fh:
                     fh.write(text)
             return facts(tmp, "f")
         todo = "01-a: DONE\n02-b: TODO\n"
         f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", todo)
-        assert f["phase"] == "review-nits" and not dev_complete(f), f["phase"]
-        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n02-b: IN_PROGRESS\n")["phase"] == "review-nits"
-        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [DISPUTED]\n", todo)["phase"] == "dev-in-flight", "a dispute waits on the reviewer"
-        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [ADDRESSED]\n", todo)["phase"] == "dev-in-flight"
-        assert nits("---\nstatus: APPROVED\n---\n", todo)["phase"] == "dev-in-flight"
-        f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n")
-        assert f["phase"] == "review-nits" and dev_complete(f), "every task done: complete, as before"
+        assert f["move"] == ("fix", "F-1", "only should-fix and nits open") and not dev_complete(f), f["move"]
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n02-b: IN_PROGRESS\n")["phase"] == "fix"
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [DISPUTED]\n", todo)["phase"] == "dev", "a dispute waits on the reviewer"
+        assert nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x   [ADDRESSED]\n", todo)["phase"] == "dev"
+        assert nits("---\nstatus: APPROVED\n---\n", todo)["phase"] == "dev"
+        f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n02-b: DONE\n")
+        assert f["phase"] == "fix" and dev_complete(f), "every task done: complete, as before"
     assert disputed("### F-1 – must-fix – bug   [DISPUTED]\n### F-2 · nit · x [DISPUTED]") == ["nit"], "a heading without separators is skipped"
     print("selftest ok")
     return 0

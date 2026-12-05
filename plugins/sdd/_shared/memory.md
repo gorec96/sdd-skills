@@ -20,7 +20,7 @@ Format of an area file and the rules for writing entries: `memory-protocol.md`. 
 
 ## Terms
 
-The `## Terms` section of each area replaces the old `.ai/CONTEXT.md` glossary.
+The `## Terms` section of each area is the project's glossary.
 
 - **Every `### ` heading in an area file is a term.** Decisions, gotchas and preferences are bullets, so `grep -H '^### ' .ai/memory/*.md` lists every settled term with its file, and `grep -A8 '^### {Term}' .ai/memory/*.md` pulls one entry.
 - **Three sentences, one `_Avoid_` line.** An entry is read by every interview, large-work plan, planner and docs run. How the name came to be or which module still carries the old one is history, not a definition. Sharpening an entry means replacing words, not adding paragraphs.
@@ -28,18 +28,16 @@ The `## Terms` section of each area replaces the old `.ai/CONTEXT.md` glossary.
 - **Term headings** use the word as the project uses it, often an English identifier even when the prose follows `.ai/.language`.
 - **One term, one entry.** A term doing two jobs is the finding: split it and record both.
 
-**Legacy `.ai/CONTEXT.md`.** A project set up before this change may still have one. Readers grep it alongside the area files (`.ai/memory/*.md .ai/CONTEXT.md`), so no term is lost. Nobody writes to it any more. The memory agent (go's maintenance) moves its entries into area files, and the hook reminds the user while the file exists.
-
 ## Who reads and writes
 
 | Who | Role |
 |---|---|
 | go's interview and large-work planning | **Reads** the terms before the interview (headings first, then at most 8 entries with `grep -A8`). **Writes** at save: runs `init`, then adds or sharpens one `### {Term}` per resolved term under `## Terms` of the area it belongs to (creating the area file if needed), then runs `index`. |
-| the reviewer | **Writes** when its verdict closes a feature (`completed: true`), with no question: each decision agreed with the user and each lasting gotcha from the tasks' `## Notes from implementation` and from the `[ADDRESSED]` findings in `REVIEW.md` (a fixed bug whose cause can recur elsewhere, not a one-off slip). An `**Autonomous decision**` stays out, since the user hasn't seen it yet. On that same verdict it **keeps the memory true**: an entry citing a file the feature changed or a path gone from disk is checked against the code, deleted when disproved, merged when a new entry repeats it. go's closing report lists every memory line the feature added or removed (`flow.py memory`), and its commit carries them. |
+| the reviewer | **Writes** when its verdict approves the finished feature (`feature approved`), with no question: each decision agreed with the user and each lasting gotcha from the tasks' `## Notes from implementation` and from the `[ADDRESSED]` findings in `REVIEW.md` (a fixed bug whose cause can recur elsewhere, not a one-off slip). An `**Autonomous decision**` stays out, since the user hasn't seen it yet. On that same verdict it **keeps the memory true**: an entry citing a file the feature changed or a path gone from disk is checked against the code, deleted when disproved, merged when a new entry repeats it. go's closing report lists every memory line the feature added or removed (`flow.py memory`), and its commit carries them. |
 | the planner, the developer, the reviewer | **Read** both indexes, which the `SubagentStart` hook hands them, and the area files their job touches: the decisions and gotchas bind their work. |
-| the planner, the auditor, the docs agent | **Read** the terms the SPEC or domain uses, and prefer each term over its synonyms. |
+| the planner, the auditor, the `/sdd:docs` skill | **Read** the terms the SPEC or domain uses, and prefer each term over its synonyms. |
 | go from a hub (`references/go/umbrella.md`) | **Reads** the terms of the hub and of each candidate project as the Integration Contract's vocabulary. Never writes: each project's go records the terms its spec settles. |
-| the memory agent (go's maintenance) | Runs `init` and migrates existing memory, with no approval round: the old `.ai/CONTEXT.md`, Claude Code's auto-memory, engram. |
+| the memory agent (go's maintenance) | Runs `init` and migrates Claude Code's auto-memory, with no approval round. |
 | Any agent, any session | Writes decisions, gotchas, preferences and terms on its own, following the `AGENTS.md` protocol. |
 
 `/sdd:status` doesn't read area files, go's cross-project planning only their terms. Whatever they learn still reaches the memory through the protocol.

@@ -1,6 +1,6 @@
 # Phase agent protocol
 
-Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:auditor`, `sdd:docs`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
+Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:auditor`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
 
 ## The brief
 

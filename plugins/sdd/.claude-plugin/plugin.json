@@ -1,8 +1,8 @@
 {
     "$schema": "https://code.claude.com/schemas/plugin.json",
     "name": "sdd",
-    "description": "Spec-driven feature development with one entry point: /sdd:go takes a feature, a bug, an audit, a large piece of work or maintenance (backlog, docs, project memory), writes the spec with you, then runs planner, developer and reviewer agents — each on the model its job needs — until the feature is closed, asking you only your decisions. From a hub, the same /sdd:go plans a feature across projects. Plus /sdd:status orientation. Project memory in the repository for any coding agent; localized artifacts via .ai/.language.",
-    "version": "1.0.3",
+    "description": "Spec-driven feature development with one entry point: /sdd:go takes a feature, a bug, an audit, a large piece of work or maintenance (backlog, project memory), writes the spec with you, then runs planner, developer and reviewer agents — each on the model its job needs — until the feature is closed, asking you only your decisions. From a hub, the same /sdd:go plans a feature across projects. Plus /sdd:status orientation and /sdd:docs, technical docs of the code for people. Project memory in the repository for any coding agent; localized artifacts via .ai/.language.",
+    "version": "1.1.0",
     "author": {
         "name": "Salvatore Greco"
     },

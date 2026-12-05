@@ -171,7 +171,7 @@ EOF
 ## Comportamenti del template rilevanti per chi compila
 
 - **Home** (slug `README`): renderizza `README.md` + appendice automatica con la grid di card (da `__FEATURE_GRID_ITEMS_JS__`).
-- **Hash routing**: `#slug` → la pagina incorporata in `__DOCS_JSON__`; i link interni `.md` sono riscritti automaticamente (per questo gli anchor `#sezione` nei link cross-page si rompono — vedi § Conventions in `../../agents/docs.md`).
+- **Hash routing**: `#slug` → la pagina incorporata in `__DOCS_JSON__`; i link interni `.md` sono riscritti automaticamente (per questo gli anchor `#sezione` nei link cross-page si rompono — vedi § Conventions in `../../skills/docs/SKILL.md`).
 - **Link al codice**: solo i path che iniziano con `../src/` si aprono in nuova tab; gli altri link relativi restano nella stessa tab.
 
 - **Modifiche a mano ai `.md`** dopo la generazione: il sito resta alla versione incorporata. È la data in `__GENERATED_DATE__` a dirlo al lettore; per aggiornarlo si rigenera.

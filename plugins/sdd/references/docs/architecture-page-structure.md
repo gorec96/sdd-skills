@@ -1,6 +1,6 @@
 # Architecture Page Structure
 
-Il file `00-architettura-generale.md` è la prima pagina che il lettore aprirà dopo l'indice. Deve dare il *modello mentale* del progetto in 5 minuti di lettura. Ogni feature page assume che il lettore l'abbia già letto. Le sezioni e il loro ordine sono la §5 di `../../agents/docs.md`; qui ci sono esempi, dettagli in più e divieti.
+Il file `00-architettura-generale.md` è la prima pagina che il lettore aprirà dopo l'indice. Deve dare il *modello mentale* del progetto in 5 minuti di lettura. Ogni feature page assume che il lettore l'abbia già letto. Le sezioni e il loro ordine sono la §5 di `../../skills/docs/SKILL.md`; qui ci sono esempi, dettagli in più e divieti.
 
 ## §1 — Frase di apertura
 
@@ -108,4 +108,4 @@ Link a file effettivi (path relativo dalla docs folder), non a directory generic
 
 ## Cosa NON mettere
 
-Stesse esclusioni delle feature page (`feature-page-structure.md` § Cosa NON mettere), più la roadmap futura. In più, specifico di questa pagina: del framework (NestJS / Django / Spring) basta la mezza riga della regola 3 di `../../agents/docs.md` — il lettore sa cosa è un framework, ha solo bisogno di sapere come è cablato *questo* progetto.
+Stesse esclusioni delle feature page (`feature-page-structure.md` § Cosa NON mettere), più la roadmap futura. In più, specifico di questa pagina: del framework (NestJS / Django / Spring) basta la mezza riga della regola 3 di `../../skills/docs/SKILL.md` — il lettore sa cosa è un framework, ha solo bisogno di sapere come è cablato *questo* progetto.

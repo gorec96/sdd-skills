@@ -90,6 +90,7 @@ Want it to run without stopping? `/sdd:go --auto …` takes the recommended answ
 |---|---|
 | `/sdd:go [--auto] [what you want]` | The entry point. Starts new work from your description, or resumes the active feature when called alone. In a workspace that groups several projects, it plans a feature that spans them. |
 | `/sdd:status` | Read-only: the active feature, its phase, task progress, review status and what `/sdd:go` does next. |
+| `/sdd:docs [target directory] [instructions]` | Writes the technical docs of the code for people: one page per feature plus a single-file HTML site. Outside the feature cycle. |
 
 ## How it works
 

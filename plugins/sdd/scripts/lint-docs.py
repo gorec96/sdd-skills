@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts what the writing rules make countable, on a generated docs/ folder.
 
-The five Writing rules (agents/docs.md § Conventions) and the page shape (§4) split in
+The five Writing rules (skills/docs/SKILL.md § Conventions) and the page shape (§4) split in
 two: what a script can count (sentence words, page lines, file rows, nested
 bullets) and what only a reread catches (opening sentence, steps, plain words, bold,
 domain terms). Each violation carries a label naming its rule. This counts the

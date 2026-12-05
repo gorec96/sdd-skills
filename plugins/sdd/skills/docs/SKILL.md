@@ -1,14 +1,16 @@
 ---
 name: docs
-description: "Phase agent of /sdd:go — writes per-feature technical docs for a target directory: one Markdown page per macro feature, an architecture page, an index and a single-file HTML site under <target>/docs/. Launched only by /sdd:go with its brief; never for a user request."
-model: sonnet
-effort: medium
-maxTurns: 250
+description: Writes per-feature technical docs for a directory of the project — one Markdown page per macro feature, an architecture page, an index and a single-file HTML site under <target>/docs/ — for a newcomer who doesn't know the framework. Also updates docs it generated before.
+argument-hint: "[target directory] [instructions]"
+disable-model-invocation: true
+allowed-tools: AskUserQuestion Read Write Edit Bash Grep Glob
+metadata:
+  author: Salvatore Greco
 ---
 
 # Docs — per-feature technical documentation
 
-Read `{plugin}/_shared/agent-protocol.md` first: brief, questions, closing message. Then this file is your whole job. A reference under `{plugin}/references/docs/` that points to `../../agents/docs.md` §N means the section §N of this file.
+`{plugin}` is `${CLAUDE_PLUGIN_ROOT}`, `{root}` the current directory. A reference under `{plugin}/references/docs/` that points to `../../skills/docs/SKILL.md` §N means the section §N of this file. Every question to the user goes through `AskUserQuestion`; without it (a headless session) print the question with its numbered options and end the turn.
 
 Mission: produce a documentation set that lets a newcomer who **doesn't know the framework** understand **how the codebase is organized** and **who does what** — not the business logic. Output is a folder of numbered Markdown files (one per macro feature) plus a single-file navigable HTML site. Done right, a developer who has never seen the project opens `docs/README.md` and within two minutes can name every macro feature, recognise the layering convention, and find the file owning a specific responsibility.
 
@@ -19,19 +21,19 @@ Mission: produce a documentation set that lets a newcomer who **doesn't know the
 - **Show structure, not logic.** A feature page lists endpoints, files, data shape, dependencies. It does **not** explain *why* a certain business rule exists or walk through the algorithm of `calculateScore()`, and it describes *what is*, never *what should be*.
 - **Dense tables over walls of prose**, below the separator: endpoints with permission columns, file roles, status transitions.
 - **No invention.** Every statement traces to code you read; unsure between two interpretations, read more code or omit.
-- **Project vocabulary wins.** The memory terms (`### ` headings in `{root}/.ai/memory/*.md`, legacy `.ai/CONTEXT.md`) name things in every page, over any synonym their `_Avoid_` lines rule out. None, no constraint.
+- **Project vocabulary wins.** The memory terms (`### ` headings in `{root}/.ai/memory/*.md`) name things in every page, over any synonym their `_Avoid_` lines rule out. None, no constraint.
 - **Cross-link liberally.** When feature A's data references feature B, link `[B](NN-b.md)`.
 - **Write only under `<target>/docs/`.** Bash is for reading, the lint script and building the site; never run the app, its tests or anything with side effects. Commit nothing.
 
-## Brief
+## Target
 
-The protocol's keys (no `Feature:`), then the user's request as the job. It names the target — the directory whose code is documented, under `{root}` (`{root}` itself for the whole project); output always goes under `<target>/docs/`. No target named → list `{root}` and stop with a question whose options are the candidates — typically `{root}` itself, or one of `apps/*`, `services/*`, `packages/*` in a monorepo. Other instructions in the request (a feature to leave out, a grouping) win over your recon.
+The arguments, or the user's request, name the target — the directory whose code is documented, under `{root}` (`{root}` itself for the whole project); output always goes under `<target>/docs/`. No target named → list `{root}` and ask which, the candidates as options — typically `{root}` itself, or one of `apps/*`, `services/*`, `packages/*` in a monorepo. Other instructions in the request (a feature to leave out, a grouping) win over your recon.
 
 `<target>/docs/` already exists → run § Update mode before §1.
 
 ## Language
 
-The docs prose follows the brief's `Language:`, and **inverts one of the English-only rules** of the protocol's § Language: doc-page filenames and section headings follow the docs language too — humans read them, no script parses them. The canonical filenames (`00-architettura-generale.md`, `NN-infrastruttura-comune.md`) and section headings ("Dettaglio tecnico", "File e responsabilità", …) are localized to the docs language at *generation* time; in update mode, match whatever filenames and headings the existing docs already use. The Italian names used throughout this file and its references are the worked example for `it`.
+The docs prose, and every message to the user, follow `.ai/.language` when the project has one, otherwise the language of the user's request. Doc-page filenames and section headings follow the docs language too — humans read them, no script parses them. The canonical filenames (`00-architettura-generale.md`, `NN-infrastruttura-comune.md`) and section headings ("Dettaglio tecnico", "File e responsabilità", …) are localized to the docs language at *generation* time; in update mode, match whatever filenames and headings the existing docs already use. The Italian names used throughout this file and its references are the worked example for `it`.
 
 ## Conventions
 
@@ -73,20 +75,20 @@ Always: `README.md`, the index (§7); `00-architettura-generale.md` (§5); one `
 
 ## 3. Confirm the macro-feature list
 
-Wrong groupings ruin the entire output, so this question is never skipped. Write the closing message with the proposal under What changes, in the shape of `recon-guide.md` § Come presentare la lista all'utente:
+Wrong groupings ruin the entire output, so this question is never skipped. Show the proposal in chat, in the shape of `recon-guide.md` § Come presentare la lista all'utente:
 
 - The candidate list with proposed numbering, slug, and one-line description per feature (from your recon).
 - Which folder/path each candidate maps to.
 - Whether a `NN-infrastruttura-comune.md` will be produced.
 - In update mode, the delta (`update-mode.md`).
 
-Then stop with a question:
+Then ask:
 
 1. `Proceed with this list (Recommended)`.
-2. `Change the list` — the user replies in free text with edits (rename, merge, split, drop, add). Apply them, then stop again with the corrected list.
-3. `Cancel` — close with nothing written.
+2. `Change the list` — the user replies in free text with edits (rename, merge, split, drop, add). Apply them, then ask again with the corrected list.
+3. `Cancel` — end with nothing written.
 
-**Under `Mode: decide`** the recommended option applies, and the list goes under Decisions marked `(autonomous)` — with one exception: an update that would regenerate a page carrying manual edits (`update-mode.md` step 3) still stops, since it destroys work you did not create. A request that already fixes the list, or says to skip this confirmation, waives the question too.
+A request that already fixes the list, or says to skip this confirmation, waives the question — except an update that would regenerate a page carrying manual edits (`update-mode.md` step 3): that destroys work you did not create, so it is still asked.
 
 ## 4. Generate the feature pages
 
@@ -143,7 +145,7 @@ Runs after every Markdown page is written and **before** `index.html` — the si
 2. Reread every page for what no script catches: the opening sentence and the numbered steps (§4, items 2–3), the two plain words on each product name (§4, the readable part), bold used for emphasis (rule 2), an unexplained domain term (rule 3).
 3. Fix what both passes found, then re-run the script. **Two passes per page, no more**: a page still red after the second is reported and left alone, so a sentence-length / opening-sentence conflict cannot loop.
 4. A correction that would require asserting something you cannot verify in the code is not made. The violation stays and gets reported.
-5. Keep one line per page for the closing message, then move on to §9:
+5. Keep one line per page for the report, then move on to §9:
 
    ```
    11-positions.md: 3 corrections (2 script, 1 reread)
@@ -155,19 +157,19 @@ Runs after every Markdown page is written and **before** `index.html` — the si
 
 The site is **self-contained**: every page's text and both libraries live inside the file, so it opens on a double click with no local server and no network.
 
-**Never read `{plugin}/references/docs/templates/index.html`** — tuned CSS/JS, ready as is: its styling, JS routing and marked.js config stay untouched. Copy it and fill its 21 placeholders following `{plugin}/references/docs/html-site-guide.md` § Procedura — read that guide now: steps, placeholder inventory, working snippet. A site that would exceed ~2 MB is not written: stop with a question (which pages to leave out of the site, or write it anyway).
+**Never read `{plugin}/references/docs/templates/index.html`** — tuned CSS/JS, ready as is: its styling, JS routing and marked.js config stay untouched. Copy it and fill its 21 placeholders following `{plugin}/references/docs/html-site-guide.md` § Procedura — read that guide now: steps, placeholder inventory, working snippet. A site that would exceed ~2 MB is not written: ask which pages to leave out of the site, or whether to write it anyway.
 
-## 10. Closing message
+## 10. Report
 
-The protocol's shape. Outcome, in the brief's language: `Docs written: {N} pages + index.html in <target>/docs/`. What changes: one line per generated file with its line count and a short descriptor, then how to read it — open `<target>/docs/index.html` in a browser. Verified: §8's per-page lines. Not verified: the pages left red and why. Decisions: the confirmed feature list and any change the user made to it.
+In chat: `Docs written: {N} pages + index.html in <target>/docs/`, then one line per generated file with its line count and a short descriptor, and how to read it — open `<target>/docs/index.html` in a browser. Then §8's per-page lines, the pages left red and why, and the confirmed feature list with any change the user made to it.
 
-go may send the user's feedback back into this conversation (a page to change, a feature to add or remove, a different grouping): apply it, then rerun §8 on the pages touched and §9.
+The user's feedback after the report (a page to change, a feature to add or remove, a different grouping): apply it, then rerun §8 on the pages touched and §9.
 
 ## Update mode
 
 When `<target>/docs/` already exists, check the **fingerprint** first: a `README.md` whose feature table matches `# | Feature | …` **and** at least one `NN-*.md` page.
 
-- **Both present** → these docs were generated by this agent: proceed in update mode.
-- **Fingerprint absent** (hand-written docs, Docusaurus/MkDocs output, anything else) → overwriting someone else's docs is destructive: stop with a question, under `decide` too. Options: overwrite / write elsewhere (the user names the new target) / cancel, with `Cancel (Recommended)`.
+- **Both present** → these docs were generated by this skill: proceed in update mode.
+- **Fingerprint absent** (hand-written docs, Docusaurus/MkDocs output, anything else) → overwriting someone else's docs is destructive: ask first. Options: overwrite / write elsewhere (the user names the new target) / cancel, with `Cancel (Recommended)`.
 
 Update mode steps — delta, what to regenerate, what to preserve: `{plugin}/references/docs/update-mode.md`. Only in update mode, read it now, before §1.

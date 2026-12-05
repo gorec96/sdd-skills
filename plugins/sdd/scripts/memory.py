@@ -4,14 +4,9 @@
   init ROOT [--settings]       folders, indexes, AGENTS.md block, @AGENTS.md import, .gitignore line;
                                --settings (only the memory agent): autoMemoryEnabled false in .claude/settings.json
   index DIR                    rebuild DIR/MEMORY.md from the area files; DIR is .ai/memory or .ai/memory.local
-  split-context ROOT MAP.json  move every .ai/CONTEXT.md term into area files, then delete CONTEXT.md; a term the
-                               memory already defines otherwise stops it, nothing written
   automem ROOT                 list Claude Code's auto-memory files for ROOT: the `autoMemoryDirectory` the settings
                                name, or else under CLAUDE_CONFIG_DIR (~/.claude when unset), kept per repository: a
                                worktree or a subfolder reads the main checkout's
-  engram ROOT OUT.json         export ROOT's engram observations, minus the noise, to OUT.json: those of its sessions,
-                               and by ROOT's folder name those of no session in another folder of this computer
-  show OUT.json ID...          print the full content of those observations
   --selftest
 
 Format and rules: _shared/memory.md and memory-protocol.md.
@@ -20,7 +15,6 @@ Format and rules: _shared/memory.md and memory-protocol.md.
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,11 +22,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOCOL = os.path.join(HERE, "..", "_shared", "memory-protocol.md")
 BEGIN, END = "<!-- sdd:memory -->", "<!-- /sdd:memory -->"
-LEGACY = ("<!-- ncore:memory -->", "<!-- /ncore:memory -->")  # the plugin's former name: init renames them
 DIRS = (".ai/memory", ".ai/memory.local")
 IGNORE = ".ai/memory.local/"
-NOISE_TYPES = {"session_summary"}
-NOISE_TITLE = re.compile(r"(?i)^\s*(release|rilascio|bump|merged?|mergiato|pr #)")
 
 
 def read(path):
@@ -89,8 +80,6 @@ def init(root, settings=False):
         return 1
     text, new = read(agents), block()
     original = text
-    if text is not None and BEGIN not in text and END not in text:
-        text = text.replace(LEGACY[0], BEGIN).replace(LEGACY[1], END)
     marks = (text.count(BEGIN), text.count(END)) if text is not None else (0, 0)
     if marks not in ((0, 0), (1, 1)) or (marks == (1, 1) and text.index(BEGIN) > text.index(END)):
         print(f"AGENTS.md: the {BEGIN} … {END} markers are broken (missing, repeated or out of order): "
@@ -220,102 +209,6 @@ def index(d):
     write(os.path.join(d, "MEMORY.md"), "\n".join(lines) + "\n")
 
 
-# ---------- CONTEXT.md -> area files ----------
-
-def context_terms(text):
-    """({term: block} in file order, problems, preamble): every line after the first term must belong to one."""
-    out, cur, problems, preamble, fence = {}, None, [], [], False
-    for line in text.splitlines():
-        if line.lstrip().startswith("```"):
-            fence = not fence
-        if cur and (fence or line.lstrip().startswith("```")):  # a `# comment` in a code block is the term's text, no heading
-            out[cur].append(line)
-        elif line.startswith("### "):
-            cur = line[4:].strip()
-            if cur in out:
-                problems.append(f"term twice in CONTEXT.md: {cur}")
-            out[cur] = [line]
-        elif re.match(r"#{1,6} ", line):
-            cur = None
-            if out or not line.startswith("# "):
-                problems.append(f"heading outside any term: {line.strip()}")
-        elif cur:
-            out[cur].append(line)
-        elif line.strip() and out:
-            problems.append(f"line outside any term: {line.strip()}")
-        elif line.strip():
-            preamble.append(line.strip())
-    return {k: "\n".join(v).rstrip() for k, v in out.items()}, problems, preamble
-
-
-TERMS = re.compile(r"(?m)^## Terms[ \t\r]*$\n?")
-
-
-def with_terms(text, title, scope, blocks):
-    """The area file's text with the term blocks appended to its `## Terms` section."""
-    if text is None:
-        text = f"# {title}\n\n{scope}\n"
-    if not TERMS.search(text):
-        m = re.search(r"(?m)^## ", text)  # Terms comes first, as in the protocol's template
-        text = text[:m.start()] + "## Terms\n\n" + text[m.start():] if m else text.rstrip("\n") + "\n\n## Terms\n"
-    head, rest = TERMS.split(text, maxsplit=1)
-    m = re.search(r"(?m)^## ", rest)
-    terms, tail = (rest[:m.start()], rest[m.start():]) if m else (rest, "")
-    terms = terms.rstrip("\n") + "\n\n" + "\n\n".join(blocks) + "\n"
-    return head + "## Terms\n" + terms.lstrip("\n") + ("\n" + tail if tail else "")
-
-
-def area_terms(text):
-    """{term: block} of an area file, cut by context_terms itself: an interrupted move must compare equal."""
-    return context_terms(text or "")[0]
-
-
-def split_context(root, map_path):
-    ctx = os.path.join(root, ".ai", "CONTEXT.md")
-    terms, problems, preamble = context_terms(read(ctx) or "")
-    plan = json.loads(read(map_path))
-    mem = os.path.join(root, ".ai", "memory")
-    seen = {}
-    have = {}  # terms the memory already holds, in any area: {term: (file, block)}
-    for name, *_ in areas(mem):
-        for t, block in area_terms(read(os.path.join(mem, name))).items():
-            have.setdefault(t, (name, block))
-    there = [t for t in terms if t in have and have[t][1] == terms[t]]  # same text: a run that stopped before the delete
-    for t in terms:
-        if t in have and t not in there:  # never pick a winner: the glossary is deleted at the end, and .ai/ may be out of git
-            problems.append(f"already in memory with another definition: {t} ({have[t][0]})")
-    for name, area in plan.items():
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.md", name) or name == "MEMORY.md":
-            problems.append(f"bad area file name (kebab-case .md): {name}")
-        if not os.path.exists(os.path.join(mem, name)) and not area.get("title"):
-            problems.append(f"new area without a title: {name}")
-        if not os.path.exists(os.path.join(mem, name)) and not (area.get("scope") or "").strip():
-            problems.append(f"new area without a scope (the one line its index entry shows): {name}")
-        for t in area.get("terms", []):
-            seen.setdefault(t, []).append(name)
-    for label, items in (("not assigned", [t for t in terms if t not in seen]),
-                         ("not in CONTEXT.md", [t for t in seen if t not in terms]),
-                         ("assigned twice", [t for t, n in seen.items() if len(n) > 1])):
-        if items:
-            problems.append(f"{label}: {', '.join(items)}")
-    if problems:
-        print("\n".join(problems) + "\nnothing written", file=sys.stderr)
-        return 1
-    files = {os.path.join(mem, n): with_terms(read(os.path.join(mem, n)), a.get("title"), a.get("scope", ""),
-                                               [terms[t] for t in a["terms"] if t not in there])
-             for n, a in plan.items() if any(t not in there for t in a["terms"])}
-    for path, text in files.items():
-        write(path, text)
-    index(mem)
-    os.remove(ctx)
-    print(f"moved {len(terms) - len(there)} term(s) into {len(files)} area file(s); removed .ai/CONTEXT.md")
-    if there:
-        print("already in memory with the same text, left as they are: " + ", ".join(there))
-    if preamble:
-        print("dropped the text before the first term: " + " ".join(preamble))
-    return 0
-
-
 # ---------- auto-memory ----------
 
 def automem(root):
@@ -353,72 +246,6 @@ def automem(root):
             print(f"- {n} [{meta.get('type', '?')}] {meta.get('description', '')}")
 
 
-# ---------- engram ----------
-
-def engram_filter(data, root, dropped=None):
-    root = os.path.abspath(root)
-    dirs = {s.get("id"): s.get("directory") or "" for s in data.get("sessions", [])}
-    name = os.path.basename(root)
-    stale = {r["target_id"] for r in data.get("relations", []) if r.get("relation") == "supersedes"}
-    keep = []
-    for o in data.get("observations", []):
-        where = dirs.get(o.get("session_id")) or ""
-        # another folder on this computer is another project, whatever its name; a folder that is not here (another
-        # machine, a container) or no session leaves it to the folder's name, so a namesake there still mixes in
-        if where != root and (os.path.isdir(where) or o.get("project") != name):
-            continue
-        if o.get("deleted_at") or o.get("type") in NOISE_TYPES:
-            continue
-        if NOISE_TITLE.match(o.get("title") or ""):  # a release or merge note can still carry a gotcha: listed apart, not lost
-            if dropped is not None:
-                dropped.append(o)
-            continue
-        if o.get("sync_id") in stale:
-            continue
-        keep.append({k: o.get(k) for k in ("id", "type", "scope", "title", "created_at", "content")})
-    return keep
-
-
-def engram(root, out):
-    if not shutil.which("engram"):
-        print("engram: not installed")
-        return 0
-    with tempfile.TemporaryDirectory() as tmp:
-        dump = os.path.join(tmp, "all.json")
-        try:
-            r = subprocess.run(["engram", "export", dump, "--all"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
-        except subprocess.TimeoutExpired:
-            print("engram export gave no answer within 120 s", file=sys.stderr)
-            return 1
-        if r.returncode != 0 or not os.path.exists(dump):
-            print(f"engram export failed: {r.stderr.strip()}", file=sys.stderr)
-            return 1
-        noise = []
-        keep = engram_filter(json.loads(read(dump)), root, noise)
-    write(out, json.dumps(keep + noise, ensure_ascii=False, indent=1))
-    print(f"engram: {len(keep)} observation(s) kept -> {out}")
-    by_type = {}
-    for o in keep:
-        by_type.setdefault(o["type"], []).append(o)
-    for t, items in sorted(by_type.items(), key=lambda kv: -len(kv[1])):
-        print(f"\n## {t} ({len(items)})")
-        for o in items:
-            title = (o["title"] or "").strip().splitlines()[0] if (o["title"] or "").strip() else "(untitled)"
-            print(f"- {o['id']} [{o.get('scope') or 'project'}] {title}")
-    if noise:
-        print(f"\n## release or merge notes ({len(noise)}): open one only when its title names a decision or a gotcha")
-        for o in noise:
-            print(f"- {o['id']} {(o['title'] or '').strip().splitlines()[0]}")
-    return 0
-
-
-def show(path, ids):
-    want = {int(i) for i in ids}
-    for o in json.loads(read(path)):
-        if o["id"] in want:
-            print(f"### {o['id']} · {o['type']} · {o.get('scope')} · {o['created_at']}\n{o['title']}\n\n{o['content']}\n")
-
-
 # ---------- selftest ----------
 
 def selftest():
@@ -426,8 +253,6 @@ def selftest():
     with tempfile.TemporaryDirectory() as root:
         CEILING = os.path.dirname(root)  # whatever instruction file sits above the temp folder is not this test's business
         write(os.path.join(root, "CLAUDE.md"), "# Project\n")
-        write(os.path.join(root, ".ai", "CONTEXT.md"),
-              "# Glossary\n\n### Account\nThe payer.\n_Avoid_: customer\n\n### Member\nA person.\n_Avoid_: user\n\n### Wallet\nToken balance.\n_Avoid_: credit\n")
         init(root)
         assert not os.path.exists(os.path.join(root, ".claude"))  # the init of go, its epic planning and the reviewer never touches settings
         init(root, settings=True)
@@ -446,58 +271,11 @@ def selftest():
         init(root)
         agents = read(os.path.join(root, "AGENTS.md"))
         assert "\nold\n" not in agents and agents.startswith("# Rules") and agents.rstrip().endswith("## After")
-
-        # a block under the plugin's former name is taken over, not duplicated
-        write(os.path.join(root, "AGENTS.md"), f"# Rules\n\n{LEGACY[0]}\nold\n{LEGACY[1]}\n\n## After\n")
-        init(root)
-        agents = read(os.path.join(root, "AGENTS.md"))
-        assert agents.count(BEGIN) == 1 and LEGACY[0] not in agents and LEGACY[1] not in agents, agents
-        assert "\nold\n" not in agents and agents.startswith("# Rules") and agents.rstrip().endswith("## After")
-
-        plan = os.path.join(root, "plan.json")
-        write(plan, json.dumps({"billing.md": {"title": "Billing", "scope": "Payments.", "terms": ["Account", "Wallet"]}}))
-        assert split_context(root, plan) == 1  # Member unassigned: nothing written
-        assert os.path.exists(os.path.join(root, ".ai", "CONTEXT.md"))
-        assert not os.path.exists(os.path.join(root, ".ai", "memory", "billing.md"))
-
         write(os.path.join(root, ".ai", "memory", "billing.md"),
-              "# Billing\n\nPayments.\n\n## Decisions\n\n- **Stripe**: one provider. Why: cost.\n")
-        write(plan, json.dumps({"billing.md": {"title": "Billing", "scope": "Payments.", "terms": ["Account", "Wallet"]},
-                                "team.md": {"title": "Team", "scope": "People.", "terms": ["Member"]}}))
-        assert split_context(root, plan) == 0
-        assert not os.path.exists(os.path.join(root, ".ai", "CONTEXT.md"))
-        billing = read(os.path.join(root, ".ai", "memory", "billing.md"))
-        assert billing.index("## Terms") < billing.index("## Decisions")
-        assert "- **Stripe**" in billing and "_Avoid_: credit" in billing
-        assert parse_area(billing) == ("Billing", "Payments.", ["Account", "Wallet"])
-        idx = read(os.path.join(root, ".ai", "memory", "MEMORY.md"))
-        assert "- [Billing](billing.md): Payments. · terms: Account, Wallet" in idx
-        assert "- [Team](team.md): People. · terms: Member" in idx
-
-        data = {
-            "sessions": [{"id": "s1", "directory": os.path.abspath(root)}, {"id": "s2", "directory": "/elsewhere"}],
-            "observations": [
-                {"id": 1, "sync_id": "a", "session_id": "s1", "type": "decision", "title": "Keep", "content": "x"},
-                {"id": 2, "sync_id": "b", "session_id": "s1", "type": "session_summary", "title": "S", "content": "x"},
-                {"id": 3, "sync_id": "c", "session_id": "s1", "type": "decision", "title": "Release 1.2", "content": "x"},
-                {"id": 4, "sync_id": "d", "session_id": "s1", "type": "decision", "title": "Old", "content": "x"},
-                {"id": 5, "sync_id": "e", "session_id": "s2", "type": "decision", "title": "Other project", "content": "x"},
-                {"id": 6, "sync_id": "f", "session_id": "s1", "type": "gotcha", "title": "Gone", "content": "x", "deleted_at": "t"},
-            ],
-            "relations": [{"source_id": "a", "target_id": "d", "relation": "supersedes"}],
-        }
-        noise = []
-        assert [o["id"] for o in engram_filter(data, root, noise)] == [1] and [o["id"] for o in noise] == [3]
-        # a namesake: another folder on this computer is another project; a folder not here (another machine) or no
-        # session at all leaves it to the folder's name
-        here, there = os.path.join(root, "qui", "api"), os.path.join(root, "altro", "api")
-        os.makedirs(here)
-        os.makedirs(there)
-        data = {"sessions": [{"id": "s1", "directory": here}, {"id": "s2", "directory": there},
-                             {"id": "s3", "directory": "/home/someone/api"}],
-                "observations": [{"id": n, "session_id": sid, "project": "api", "type": "decision", "title": "T", "content": "x"}
-                                 for n, sid in ((1, "s1"), (2, "s2"), (3, "s3"), (4, None), (5, "gone"))]}
-        assert [o["id"] for o in engram_filter(data, here)] == [1, 3, 4, 5], engram_filter(data, here)
+              "# Billing\n\nPayments.\n\n## Terms\n\n### Account\nThe payer.\n\n## Decisions\n\n- **Stripe**: one provider. Why: cost.\n")
+        index(os.path.join(root, ".ai", "memory"))
+        assert parse_area(read(os.path.join(root, ".ai", "memory", "billing.md"))) == ("Billing", "Payments.", ["Account"])
+        assert "- [Billing](billing.md): Payments. · terms: Account" in read(os.path.join(root, ".ai", "memory", "MEMORY.md"))
 
     with tempfile.TemporaryDirectory() as root:  # inputs that must refuse or survive untouched
         agents = os.path.join(root, "AGENTS.md")
@@ -530,31 +308,6 @@ def selftest():
         out = subprocess.run([sys.executable, os.path.abspath(__file__), "init", repo], capture_output=True, text=True).stdout
         assert read(os.path.join(repo, ".gitignore")) == "/.ai\n" and "stays on this machine" in out, out
         assert parse_area("# X\n\n```sh\n### Not a term\n```\nScope.\n### Term\n") == ("X", "Scope.", ["Term"])
-
-        ctx, plan, mem = os.path.join(root, ".ai", "CONTEXT.md"), os.path.join(root, "plan.json"), os.path.join(root, ".ai", "memory")
-        write(plan, json.dumps({"a.md": {"title": "A", "scope": "S.", "terms": ["T"]}}))
-        for bad in ("# G\n\n### T\nOne.\n\n### T\nTwo.\n", "# G\n\n### T\nOne.\n\n## Notes\nkeep me\n"):
-            write(ctx, bad)
-            assert split_context(root, plan) == 1 and read(ctx) == bad and not os.path.exists(os.path.join(mem, "a.md"))
-        write(ctx, "# G\n### T\nOne.\n")
-        write(plan, json.dumps({"a": {"title": "A", "terms": ["T"]}}))
-        assert split_context(root, plan) == 1  # not a .md area file
-        write(os.path.join(mem, "a.md"), "# A\n\nS.\n\n## Terms of service\n\n- **x**: y.\n\n## Terms")
-        write(plan, json.dumps({"a.md": {"terms": ["T"]}}))
-        write(ctx, "# G\n\nIntro line.\n\n### T\nOne.\n")
-        assert split_context(root, plan) == 0 and not os.path.exists(ctx)
-        a = read(os.path.join(mem, "a.md"))
-        assert a.count("## Terms\n") == 1 and "## Terms of service" in a and a.rstrip().endswith("### T\nOne.")
-        # a term the memory already holds: another definition stops everything, the same text is not written twice
-        write(os.path.join(mem, "b.md"), "# B\n\nS.\n\n## Terms\n\n### U\nSharpened at the last interview.\n")
-        write(plan, json.dumps({"a.md": {"terms": ["T", "U"]}}))
-        write(ctx, "# G\n\n### T\nOne.\n\n### U\nOld.\n")
-        assert split_context(root, plan) == 1 and os.path.exists(ctx) and read(os.path.join(mem, "a.md")) == a, "nothing written"
-        write(ctx, "# G\n\n### T\nOne.\n\n### U\nSharpened at the last interview.\n\n### V\nNew.\n")
-        write(plan, json.dumps({"a.md": {"terms": ["T", "V"]}, "b.md": {"terms": ["U"]}}))
-        assert split_context(root, plan) == 0 and not os.path.exists(ctx)
-        a, b = read(os.path.join(mem, "a.md")), read(os.path.join(mem, "b.md"))
-        assert a.count("### T\n") == 1 and a.rstrip().endswith("### V\nNew.") and b.count("### U\n") == 1, (a, b)
 
         # auto-memory: a worktree reads the main checkout's folder, and its own when that is the one with files
         import contextlib
@@ -604,45 +357,9 @@ def selftest():
                 code = fn(*a)
             return code, buf.getvalue() + err.getvalue()
 
-        # engram: not installed, no answer, a failed export; then an export that works and `show` on its file
-        out, dump = os.path.join(root, "engram.json"), {"sessions": [{"id": "s1", "directory": root}], "observations": [
-            {"id": 1, "session_id": "s1", "type": "decision", "title": "Keep", "created_at": "t", "content": "Why."},
-            {"id": 2, "session_id": "s1", "type": "gotcha", "title": "Trap", "created_at": "t", "content": "How."}]}
-
-        def no_answer(args, **kw):
-            raise subprocess.TimeoutExpired(args, 120)
-
-        def exported(args, **kw):
-            write(args[2], json.dumps(dump))
-            return subprocess.CompletedProcess(args, 0, "", "")
-        which, run = shutil.which, subprocess.run
-        try:
-            shutil.which = lambda name: None
-            assert out_of(engram, root, out) == (0, "engram: not installed\n") and not os.path.exists(out)
-            shutil.which = lambda name: "/bin/engram"
-            for fake, said in ((no_answer, "no answer within 120 s"),
-                               (lambda args, **kw: subprocess.CompletedProcess(args, 1, "", "disk full"), "export failed: disk full")):
-                subprocess.run = fake
-                code, text = out_of(engram, root, out)
-                assert code == 1 and said in text and not os.path.exists(out), text
-            subprocess.run = exported
-            code, text = out_of(engram, root, out)
-            assert code == 0 and "2 observation(s) kept" in text and "- 2 [project] Trap" in text, text
-        finally:
-            shutil.which, subprocess.run = which, run
-        assert out_of(main, ["show", out, "2"]) == (0, "### 2 · gotcha · None · t\nTrap\n\nHow.\n\n"), "that one, whole"
-
         # the index: the scope is the line under the title, never a term's definition or a bullet
         assert parse_area("# Billing\n\n## Terms\n\n### Wallet\nThe token balance.\n")[1] == ""
         assert parse_area("# Sign-in\n\n## Gotchas\n\n- **Cookie**: lost on preview hosts.\n")[1] == ""
-        write(ctx, "# G\n\n### W\nOne.\n")
-        write(plan, json.dumps({"new-area.md": {"title": "New", "terms": ["W"]}}))
-        code, said = out_of(split_context, root, plan)
-        assert code == 1 and "new area without a scope" in said and os.path.exists(ctx), said
-        # a glossary entry with a commented code block moves whole
-        write(ctx, "# G\n\n### Seed\nRun it once.\n```sh\n# run once per environment\npnpm db:seed\n```\n")
-        write(plan, json.dumps({"new-area.md": {"title": "New", "scope": "Set-up.", "terms": ["Seed"]}}))
-        assert out_of(split_context, root, plan)[0] == 0 and "# run once per environment\npnpm db:seed" in read(os.path.join(mem, "new-area.md"))
         assert out_of(main, ["index", os.path.join(root, ".ai", "memroy")])[0] == 2 and not os.path.exists(os.path.join(root, ".ai", "memroy"))
         # the index lands only in a memory folder: the project root given by mistake gets no MEMORY.md
         code, said = out_of(main, ["index", root])
@@ -705,8 +422,8 @@ def main(argv):
         return selftest()
     if argv[:1] == ["init"] and argv[2:] == ["--settings"]:
         return init(argv[1], settings=True) or 0
-    cmds = {"init": 1, "index": 1, "split-context": 2, "automem": 1, "engram": 2}
-    if not argv or (argv[0] not in cmds and argv[0] != "show") or (argv[0] in cmds and len(argv) != cmds[argv[0]] + 1):
+    cmds = {"init": 1, "index": 1, "automem": 1}
+    if not argv or argv[0] not in cmds or len(argv) != cmds[argv[0]] + 1:
         print(__doc__, file=sys.stderr)
         return 2
     cmd, args = argv[0], argv[1:]
@@ -721,13 +438,7 @@ def main(argv):
             print(f"no such folder: {args[0]}", file=sys.stderr)
             return 2
         return index(args[0]) or 0
-    if cmd == "split-context":
-        return split_context(*args)
-    if cmd == "automem":
-        return automem(args[0]) or 0
-    if cmd == "engram":
-        return engram(*args)
-    return show(args[0], args[1:]) or 0
+    return automem(args[0]) or 0
 
 
 if __name__ == "__main__":

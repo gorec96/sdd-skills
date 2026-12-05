@@ -46,7 +46,9 @@ go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo ch
 | **Un bug** | "il totale dell'ordine ignora lo sconto" | go cerca prima la causa nel codice, poi scrive con te la specifica della correzione. |
 | **Un controllo approfondito** | "verifica i permessi delle pagine di amministrazione" | L'auditor fissa le regole di quell'area e controlla ogni punto d'ingresso. Tu scegli quali problemi correggere; diventano la specifica. |
 | **Un lavoro grande** | "un'area clienti: ordini, resi e fatture" | go lo pianifica come tre o più feature, ognuna utile da sola, in ordine. Approvi il piano; poi ogni feature fa la sua specifica e il suo ciclo. |
-| **Manutenzione** | "sistema il backlog", "scrivi la documentazione", "prepara la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
+| **Manutenzione** | "sistema il backlog", "prepara la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
+
+La documentazione tecnica del codice, per le persone, è un comando a parte: `/sdd:docs` la scrive nella sessione, fuori dal ciclo della feature.
 
 ## Quando go ti chiede qualcosa
 
@@ -74,7 +76,7 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 | **developer** | Un task: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli del progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet; Opus per i task rischiosi e le correzioni obbligatorie |
 | **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. | Opus |
 | **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
-| **backlog**, **docs**, **memory** | Manutenzione: pulizia del backlog, documentazione tecnica per feature con un sito HTML in un solo file, preparazione della memoria del progetto. | Sonnet |
+| **backlog**, **memory** | Manutenzione: pulizia del backlog, preparazione della memoria del progetto. | Sonnet |
 
 Se nella conversazione indichi un altro modello, vale il tuo.
 
@@ -121,7 +123,7 @@ Tutto sta in `.ai/` dentro il progetto, in testo semplice che puoi leggere e mod
 ```text
 .ai/
 ├── .language               la lingua di domande e documenti
-├── .current-feature        la feature in corso
+├── .current-feature        la feature in corso, fuori da git
 ├── BACKLOG.md              le idee messe da parte, solo con il tuo sì
 ├── memory/                 memoria del progetto, nel repository
 ├── memory.local/           la tua memoria personale, fuori da git
@@ -139,7 +141,7 @@ Finché una feature è aperta, `.ai/.runs/` tiene il messaggio finale di ogni ag
 
 Quello che gli agenti imparano su un progetto (termini, decisioni con il loro motivo, trappole) sta nel repository in Markdown, un file per area del prodotto, con un indice. `.ai/memory/` va nel repository ed è condivisa con il team; `.ai/memory.local/` è personale e fuori da git.
 
-Le regole per leggerla e scriverla finiscono nell'`AGENTS.md` del progetto, così ogni agente di programmazione usa la stessa memoria, non solo Claude Code. Chiedi a `/sdd:go` di prepararla una volta: porta dentro anche un `.ai/CONTEXT.md` esistente, la memoria di Claude Code ed engram, e spegne la memoria di Claude Code per il progetto (un valore già impostato dal progetto resta com'è):
+Le regole per leggerla e scriverla finiscono nell'`AGENTS.md` del progetto, così ogni agente di programmazione usa la stessa memoria, non solo Claude Code. Chiedi a `/sdd:go` di prepararla una volta: porta dentro anche la memoria di Claude Code e spegne la memoria di Claude Code per il progetto (un valore già impostato dal progetto resta com'è):
 
 ```json
 { "autoMemoryEnabled": false }
@@ -149,7 +151,7 @@ Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e
 
 ## Interruzioni e ripresa
 
-Lo stato è su disco, mai solo nella chat. Se la sessione finisce, viene compattata o la chiudi apposta, `/sdd:go` senza argomenti legge `.ai/` e riparte dal passo successivo, compresa una domanda rimasta in sospeso. `/sdd:status` mostra il punto in cui siamo senza cambiare niente.
+Lo stato è su disco, mai solo nella chat. Se la sessione finisce, viene compattata o la chiudi apposta, `/sdd:go` senza argomenti legge `.ai/` e riparte dal passo successivo, compresa una domanda rimasta in sospeso o una chiusura interrotta a metà. `/sdd:status` mostra il punto in cui siamo senza cambiare niente.
 
 C'è una feature attiva per progetto. Per lavorarne due in parallelo, usa due rami o due worktree.
 

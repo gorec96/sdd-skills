@@ -79,4 +79,4 @@ Headings interleave with the hits, so the heading above a hit gives its status (
 | `/sdd:status` | **Reads only**: prints the count of `open` items. |
 | the backlog agent (go's maintenance) | **Hygiene**: archives closed items to `.ai/BACKLOG-archive.md`, then proposes closures for the open ones — duplicates, superseded, and gaps the code already fills (each verified against the code). Flips statuses and appends the closing line; never rewrites prose, never renumbers. The only one that *drains* the file. |
 
-The planner, the reviewer, go's cross-project and large-work planning and the docs agent ignore the file.
+The planner, the reviewer, go's cross-project and large-work planning and the docs skill ignore the file.

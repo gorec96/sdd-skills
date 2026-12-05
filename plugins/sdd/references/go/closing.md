@@ -1,6 +1,6 @@
 # Closing a feature
 
-**Consult this file when**: go §7 — `{flow} step` printed `step: close`: the review approved the feature with every task done, so SPEC.md has `completed: true`. Five steps, in order; the agents' run files are read before the fourth one deletes them.
+**Consult this file when**: go §7 — `{flow} step` printed `step: close`: the review approved the feature with every task done, at the current commit. Five steps, in order; the agents' run files are read before the fourth one deletes them.
 
 ## 1. The report
 
@@ -37,7 +37,7 @@ Otherwise ask once (`header: "Integrate"`), the summary as the stakes — under 
 
 ## 4. Commit the close
 
-`{flow} close {each file outside .ai/ the reviewer's run file lists as touched by memory.py init}` — with `-m "{message}"` first only when the project has a commit shape of its own (`{plugin}/_shared/git-conventions.md` § Commit messages): the default `chore({feature}): close after approved review` rewritten in it; without, the script writes that default — it commits the feature's folder, the memory, the backlog and the run recipe and deletes `.ai/.runs/{feature}/`. Run it with the Bash tool's longest timeout (`timeout: 600000`): the commit waits for the project's pre-commit hooks. `close failed` and a non-zero exit — the commit did not go through (a hook refused, a merge in progress, a lock) and nothing was deleted: report git's message as it is and stop, no push and no merge; once the cause is fixed `/sdd:go` runs this close again from step 1, and step 2 skips what the backlog already holds. Then `git status --porcelain` must be empty before an integration — anything left is work no agent wrote: list it and let the user commit it.
+`{flow} close {each file outside .ai/ the reviewer's run file lists as touched by memory.py init}` — with `-m "{message}"` first only when the project has a commit shape of its own (`{plugin}/_shared/git-conventions.md` § Commit messages): the default `chore({feature}): close after approved review` rewritten in it; without, the script writes that default — it sets SPEC.md `completed: true`, commits it with the feature's folder, the memory, the backlog and the run recipe, takes `.ai/.current-feature` out of git when it is still tracked (`.ai/.gitignore` keeps it out), and deletes `.ai/.runs/{feature}/`. Run it with the Bash tool's longest timeout (`timeout: 600000`): the commit waits for the project's pre-commit hooks. `close failed` and a non-zero exit — the commit did not go through (a hook refused, a merge in progress, a lock), SPEC.md is back as it was and nothing was deleted: report git's message as it is and stop, no push and no merge; once the cause is fixed `/sdd:go` runs this close again from step 1, and step 2 skips what the backlog already holds. Then `git status --porcelain` must be empty before an integration — anything left is work no agent wrote: list it and let the user commit it.
 
 - **Pull request** — `git push -u origin {branch}`, then `gh pr create --base {base} --head {branch} --title "{feature}: {the summary's first bullet}" --body "{the summary}"`. Give the URL. A push rejected → report it and stop: never force.
 - **Merge** — `git checkout {base}` then `git merge --no-edit {branch}`. A conflict → `git merge --abort`, back to `{branch}`, report the conflicting files. The branch is not deleted: say it still exists.

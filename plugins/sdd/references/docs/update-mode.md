@@ -1,6 +1,6 @@
 # Update Mode
 
-Si applica quando `<target>/docs/` esiste già e l'impronta è presente (`../../agents/docs.md` § Update mode). I numeri di sezione (§1, §3, …) sono quelli di `../../agents/docs.md`.
+Si applica quando `<target>/docs/` esiste già e l'impronta è presente (`../../skills/docs/SKILL.md` § Update mode). I numeri di sezione (§1, §3, …) sono quelli di `../../skills/docs/SKILL.md`.
 
 1. Leggi **solo** `<target>/docs/README.md`: la sua tabella delle feature contiene la lista precedente e le descrizioni. Leggi un singolo `NN-*.md` solo quando il passo 2 lo segna da rigenerare (serve a preservare le modifiche umane alla parte leggibile sopra il separatore `## Dettaglio tecnico`).
 2. Finita la recon del §1 sul codice attuale, calcola il delta:

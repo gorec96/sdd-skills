@@ -46,7 +46,9 @@ go reads your request and picks the path. When it cannot tell, it asks you once.
 | **A bug** | "the order total ignores the discount" | go looks for the cause in the code first, then writes a spec for the fix with you. |
 | **An audit** | "check permissions on the admin pages" | The auditor states the rules of that area and checks every entry point against them. You choose which findings to fix; those become the spec. |
 | **Large work** | "a customer area: orders, returns and invoices" | go plans it as three or more features, each usable on its own, in order. You approve the plan; then each feature goes through its own spec and cycle. |
-| **Maintenance** | "tidy up the backlog", "write the docs", "set up the project memory" | The matching agent does the job and reports. No spec, no review. |
+| **Maintenance** | "tidy up the backlog", "set up the project memory" | The matching agent does the job and reports. No spec, no review. |
+
+Technical docs of the code, for people, are a separate command: `/sdd:docs` writes them in the session, out of the feature cycle.
 
 ## When go asks you something
 
@@ -74,7 +76,7 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 | **developer** | One task: a failing test for each criterion a test can observe, then the code, then a commit once the project's checks are green. After a review, it fixes the findings. | Sonnet; Opus for risky tasks and must-fix fixes |
 | **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. | Opus |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
-| **backlog**, **docs**, **memory** | Maintenance: backlog triage, per-feature technical docs with a single-file HTML site, project memory set-up. | Sonnet |
+| **backlog**, **memory** | Maintenance: backlog triage, project memory set-up. | Sonnet |
 
 Name another model in the conversation and it wins.
 
@@ -121,7 +123,7 @@ Everything lives under `.ai/` in your project, in plain text you can read and ed
 ```text
 .ai/
 ├── .language               the language of questions and documents
-├── .current-feature        the feature in progress
+├── .current-feature        the feature in progress, git-ignored
 ├── BACKLOG.md              ideas set aside, only with your yes
 ├── memory/                 project memory, committed
 ├── memory.local/           your personal memory, git-ignored
@@ -139,7 +141,7 @@ While a feature is open, `.ai/.runs/` keeps each agent's closing message, out of
 
 What agents learn about a project (terms, decisions with their reason, gotchas) lives in the repository as Markdown, one file per area of the product, with an index. `.ai/memory/` is committed and shared with the team; `.ai/memory.local/` is personal and git-ignored.
 
-The rules for reading and writing it go into the project's `AGENTS.md`, so any coding agent uses the same memory, not only Claude Code. Ask `/sdd:go` to set it up once: it also brings over an existing `.ai/CONTEXT.md`, Claude Code's own memory and engram, and turns Claude Code's memory off for the project (a value the project already set is kept):
+The rules for reading and writing it go into the project's `AGENTS.md`, so any coding agent uses the same memory, not only Claude Code. Ask `/sdd:go` to set it up once: it also brings over Claude Code's own memory and turns Claude Code's memory off for the project (a value the project already set is kept):
 
 ```json
 { "autoMemoryEnabled": false }
@@ -149,7 +151,7 @@ When a feature closes, the reviewer records its decisions and gotchas and remove
 
 ## Interruptions and resuming
 
-The state is on disk, never only in the chat. If the session ends, is compacted or you close it on purpose, a bare `/sdd:go` reads `.ai/` and resumes from the next step, a pending question included. `/sdd:status` shows where things stand without changing anything.
+The state is on disk, never only in the chat. If the session ends, is compacted or you close it on purpose, a bare `/sdd:go` reads `.ai/` and resumes from the next step, a pending question or a close cut short included. `/sdd:status` shows where things stand without changing anything.
 
 One feature is active per project. To work on two in parallel, use two branches or two worktrees.
 

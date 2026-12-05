@@ -55,4 +55,4 @@ The recipe was followed and the address never answered: read its error output an
 
 ## Committing it
 
-A recipe written or fixed stays uncommitted until the review closes the feature: go's `{flow} close` commits it with the closing files. When git ignores it (`git -C {root} check-ignore -q .claude/skills/verify/SKILL.md` succeeds) it stays local: one line saying it won't be committed.
+A recipe written or fixed stays uncommitted until go closes the feature: its `{flow} close` commits it with the closing files. When git ignores it (`git -C {root} check-ignore -q .claude/skills/verify/SKILL.md` succeeds) it stays local: one line saying it won't be committed.

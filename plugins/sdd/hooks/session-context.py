@@ -2,7 +2,7 @@
 """SessionStart hook: re-inject the sdd workflow state into a fresh context.
 With --subagent, the SubagentStart hook: the memory indexes for the phase agents in MEMORY_AGENTS.
 
-Runs `skills/status/scripts/state.py` in the project directory and prints its
+Runs `scripts/state.py` in the project directory and prints its
 report on stdout, which Claude Code adds to the session context. Its reason to
 exist is the `compact` matcher: after a compaction Claude Code re-attaches only
 the first ~5k tokens of each skill, so the active feature, its phase and the
@@ -43,10 +43,7 @@ def read(path):
 
 
 def workflow_state(root):
-    state = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        "..", "skills", "status", "scripts", "state.py",
-    )
+    state = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "state.py")
     if not os.path.exists(state):
         return []
     try:
@@ -72,8 +69,6 @@ def memory(root):
         entries = [l for l in read(os.path.join(root, rel, "MEMORY.md")).splitlines() if l.startswith("- ")]
         if entries:
             out += ["", f"Project memory index — {rel}/MEMORY.md ({label}); read an area file before working on that area:"] + entries
-    if os.path.exists(os.path.join(root, ".ai", "CONTEXT.md")):
-        out += ["", "Legacy glossary .ai/CONTEXT.md still present: terms are read from it too; /sdd:go moves them into .ai/memory/ when asked to set up the memory."]
     return out
 
 

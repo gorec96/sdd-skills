@@ -21,7 +21,7 @@ The script's `tasks finished since:` line names every task finished after the re
 
 ## 4. Gates, scan, findings
 
-- **`reviewer.md` §3c runs in full**, project-wide as on a first review, its command list read from the SPEC's `base:` (`grep -m1 '^base:'` on SPEC.md) as then: the fixes have never been gated project-wide, and this pass can flip `completed: true`. Also re-run the `**Evidence**` command of any `[ADDRESSED]` gate finding that the `reviewer.md` §3c list doesn't already cover — re-running it *is* its verification.
+- **`reviewer.md` §3c runs in full**, project-wide as on a first review, its command list read from the SPEC's `base:` (`grep -m1 '^base:'` on SPEC.md) as then: the fixes have never been gated project-wide, and this pass can approve the feature. Also re-run the `**Evidence**` command of any `[ADDRESSED]` gate finding that the `reviewer.md` §3c list doesn't already cover — re-running it *is* its verification.
 - **`reviewer.md` §4** on the scope files, its scanner fan-out above 1,500 changed lines included.
 - **The previous findings**, reconciled in the new file:
   - `[ADDRESSED]`, and the prescribed Change is in the code → kept verbatim, marker included: closed, not counted by the verdict (`reviewer.md` §6).

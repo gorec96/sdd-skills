@@ -31,7 +31,7 @@ Prose follows the brief's `Language:`. Also English-only: severity, lens and cel
 
 ### 1. Orient
 
-Read `CLAUDE.md` and the nested ones of the packages the domain touches, the top-level listing, the stack manifests. Then the rules others wrote down: the memory area files that touch the domain (`.ai/memory/*.md`, plus a legacy `.ai/CONTEXT.md`), and the `.ai/features/*/SPEC.md` whose `REQ-N` mention the domain's nouns (`grep -l`, then only the matching lines). Generated maps a `CLAUDE.md` points to are a map, never evidence.
+Read `CLAUDE.md` and the nested ones of the packages the domain touches, the top-level listing, the stack manifests. Then the rules others wrote down: the memory area files that touch the domain (`.ai/memory/*.md`), and the `.ai/features/*/SPEC.md` whose `REQ-N` mention the domain's nouns (`grep -l`, then only the matching lines). Generated maps a `CLAUDE.md` points to are a map, never evidence.
 
 ### 2. Scope — entry points outward
 

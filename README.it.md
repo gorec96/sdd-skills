@@ -90,6 +90,7 @@ Vuoi che vada avanti senza fermarsi? `/sdd:go --auto …` prende la risposta con
 |---|---|
 | `/sdd:go [--auto] [cosa vuoi]` | Il punto d'ingresso. Avvia un lavoro nuovo dalla tua descrizione, oppure riprende la feature attiva se lo lanci senza argomenti. In uno spazio di lavoro che raggruppa più progetti, pianifica una feature che li attraversa. |
 | `/sdd:status` | Solo lettura: la feature attiva, la sua fase, l'avanzamento dei task, lo stato della review e cosa farà `/sdd:go` dopo. |
+| `/sdd:docs [cartella] [istruzioni]` | Scrive la documentazione tecnica del codice per le persone: una pagina per feature più un sito HTML in un solo file. Fuori dal ciclo della feature. |
 
 ## Come funziona
 

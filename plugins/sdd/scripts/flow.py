@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mechanical steps of /sdd:go and its phase agents, done by code instead of prose.
 
-    flow.py step     [--root DIR] [--feature NAME] [--continue]
+    flow.py step     [--root DIR] [--feature NAME] [--continue] [--peek] [--auto]
     flow.py scope    [--root DIR] [--feature NAME] [--full]
     flow.py verdict  [--root DIR] [--feature NAME]
     flow.py next     [TASK] [--root DIR] [--feature NAME]
@@ -12,19 +12,28 @@
     flow.py close    [PATH...] [--root DIR] [--feature NAME]
     flow.py memory   [--root DIR] [--feature NAME]
     flow.py pulse    [--root DIR] [--feature NAME]
+    flow.py pending  AGENT_ID RUN_FILE [--root DIR] [--feature NAME]
+    flow.py answered [--root DIR] [--feature NAME]
     flow.py --selftest
 
-step     /sdd:go's next move, read from disk: spec, plan, dev TASK, fix, review, ask-continue, close or done,
-         with the model and effort the phase agent runs on (high on Opus, medium on Sonnet) and how many reviews in a
-         row did not approve; it creates .ai/.runs/{feature}/ (git-ignored) for the agents' messages. Fix comes before any TODO task, and before a review when findings are open; three reviews in a
-         row without APPROVED make it ask-continue, until --continue records the user's go-ahead. A fix prints an
-         `open:` line, the findings left to fix: the same line on two fix steps in a row means the pass between them
-         fixed nothing, and go stops there. Its `timer:` line is how often go writes where things stand while an
-         agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the foreground).
-         On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built on — its own
-         `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it. state.py's test, not a copy.
-         A REVIEW.md finding heading the parser cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with
-         `step: stop` and the headings, before any write: go reports it instead of reviewing or closing.
+step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, review, close, done or stop — plus
+         ask-continue after three reviews in a row without APPROVED (until --continue records the user's go-ahead),
+         the model and effort of the agent (high on Opus, medium on Sonnet), and for a launch the `agent:`, `run file:`
+         and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. A launch that would
+         repeat the last one on the same state (same move, commit, tasks and findings: the agent before changed nothing)
+         is `step: stop` instead, once. Close comes once the review approved every task at the current commit; a
+         commit after the approval sends it back to review. A close cut short (completed: true on disk, not in the last
+         commit, review APPROVED, every task DONE) is close again, not done. It creates .ai/.runs/{feature}/ (git-ignored) and puts
+         `.current-feature` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
+         agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the
+         foreground). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
+         on — its own `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it.
+         --peek prints the same and writes nothing (go's load-time context). Every answer but done carries a `mode:`
+         line, `decide` once a step got --auto (recorded in .ai/.runs/{feature}/mode, so a resume keeps it), else
+         `ask`. A question an agent asked and the user has not answered yet (`pending`) makes it `step: question`, with
+         the agent and its run file, before any launch. A REVIEW.md finding heading the parser
+         cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with `step: stop` and the headings, before
+         any write: go reports it instead of reviewing or closing.
 scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:` (plus the
          files of [ADDRESSED] findings and the tasks finished since), otherwise the diff since the
          SPEC's `base:` (branch diff when absent), then the feature-window commits when that diff is
@@ -36,8 +45,8 @@ scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:
          Read-only. Judgement stays with the skill: a list dominated by unrelated work, and the
          non-git fallbacks of references/reviewer/scope-cascade.md.
 verdict  after REVIEW.md is written: counts the open findings, sets `status:`, `reviewed:`, `head:`
-         and the `**Findings**:` line, and on APPROVED with every task DONE flips SPEC.md to
-         `completed: true`; any other status reopens a completed feature. A rerun on the REVIEW.md it wrote, at the
+         and the `**Findings**:` line; on APPROVED with every task DONE it says the feature is approved (step then
+         says close); any other status reopens a completed feature. A rerun on the REVIEW.md it wrote, at the
          same commit, is not counted again in the streak. An unreadable finding heading exits 1, nothing written.
 next     the developer's task selection, read-only: tasks/ and progress.txt must agree, then TASK (number or
          slug), else the IN_PROGRESS task(s) to resume, else the first TODO; a `Depends on` task not
@@ -50,12 +59,12 @@ address  appends [ADDRESSED] to those findings; once nothing is left to fix — 
 dispute  appends [DISPUTED] and a **Dispute** line (REASON, once: the same reason again adds nothing) to one finding, then address's DRAFT
          rule: a disputed finding waits for the reviewer, it does not block the hand-back. Refused on a
          finding the reviewer already confirmed (a **Reply** line): the developer applies it or asks the user.
-close    commits the closing REVIEW.md, SPEC.md's `completed: true`, the memory the review wrote, the backlog
+close    sets SPEC.md `completed: true` and commits it with the closing REVIEW.md, the memory the review wrote, the backlog
          items the user picked and each PATH given (the set-up files `memory.py init` reported), with `-m MSG` as
          its message (default `chore({feature}): close after approved review`); prints the short sha, or nothing to commit. Then it
          deletes the agents' closing messages (.ai/.runs/{feature}/): the feature is closed. A `git add` or
          `git commit` that fails (a pre-commit hook, a merge in progress, a lock) exits 1 with git's message and
-         deletes nothing: `step` keeps saying close; so does a `git status` that fails in a repository (a corrupt
+         deletes nothing, SPEC.md back as it was: `step` keeps saying close; a close while `step` says anything else exits 1, nothing written; so does a `git status` that fails in a repository (a corrupt
          index, dubious ownership, a timeout). Outside a repository it closes with nothing to commit. The commit has
          no time limit, a hook may run the whole suite.
 memory   the project-memory lines (`.ai/memory/*.md`, the derived MEMORY.md left out) added (`+`) or removed (`-`) since
@@ -69,11 +78,14 @@ pulse    where things stand while an agent works, for go to answer "a che punto 
          tool name, file name or, for Bash and Agent, description is printed, never its input. Read-only, writes nothing; works without
          a feature folder (an audit before its SPEC, a maintenance agent). An agent waiting for the agents it
          launched is said so, not counted as a waiting call. A run cut short (the session killed) is never
-         marked finished: it stays listed, its wait growing, for 12 hours.
+         marked finished: it stays listed, its wait growing, for 12 hours. No transcript folder for the session at all
+         prints `agents running: unknown`, never `none`.
+pending  records the question an agent stopped on (its id and run file), for `step` to bring it back after an
+         interruption; answered deletes the record once go sent the answer to that agent.
 
 --root is the project ({ROOT} in hub mode; default: cwd), --feature defaults to .ai/.current-feature. A feature name
 that is not lowercase kebab-case with at most one category prefix (backend/user-auth) exits 1 before anything is read.
-Parsing is state.py's, so /sdd:status and the reviewer count the same findings.
+Parsing and the next move are state.py's, so /sdd:status shows what go would do and counts the same findings.
 """
 import datetime
 import glob
@@ -85,8 +97,9 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../skills/status/scripts"))
-from state import contract, disputed, facts, frontmatter, open_findings, owes_spec, progress_counts, read, unreadable_findings  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from state import (contract, depends_on, disputed, facts, frontmatter, git, git_head, match, next_task, open_findings,  # noqa: E402
+                   progress_counts, progress_lines, read, unreadable_findings)
 
 MAX_FILES = 150
 SHA = re.compile(r"[0-9a-f]{7,40}")  # base: and head: reach git only in this shape: never an option, never a revision expression
@@ -99,6 +112,20 @@ def launch(model):
     return [f"model: {model}", f"effort: {EFFORT[model]}"]
 
 
+POINTER = ".ai/.current-feature"  # personal: two branches committing it would conflict on its one line at every merge
+
+
+def ignore_pointer(root):
+    """`.current-feature` in `.ai/.gitignore`, added once; an existing file keeps its other lines."""
+    path = os.path.join(root, ".ai/.gitignore")
+    text = read(path) or ""
+    if ".current-feature" in text.split():
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(("" if not text or text.endswith("\n") else "\n") + ".current-feature\n")
+
+
 def runs_dir(root, feature, create=False):
     """The agents' closing messages and the review verdicts of a feature: kept until the close, never committed."""
     d = os.path.join(root, ".ai/.runs", feature)
@@ -108,6 +135,7 @@ def runs_dir(root, feature, create=False):
         if not os.path.exists(ignore):
             with open(ignore, "w", encoding="utf-8") as f:
                 f.write("*\n")  # ignores the whole folder, itself included: no project file to edit
+        ignore_pointer(root)
     return d
 
 
@@ -130,16 +158,6 @@ def streak(root, feature):
     for line in (read(os.path.join(runs_dir(root, feature), "verdicts")) or "").split():
         n = 0 if line in ("APPROVED", "continue") else n + 1
     return n
-
-
-def git(root, *args):
-    try:  # no stdin and a timeout: a credential or signing prompt fails instead of hanging the loop
-        # quotePath off and UTF-8: git otherwise prints `città.js` as "citt\303\240.js", a path no file has
-        r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8",
-                           errors="replace", stdin=subprocess.DEVNULL, timeout=60)
-    except subprocess.TimeoutExpired:
-        return None
-    return r.stdout if r.returncode == 0 else None
 
 
 def lines(out):
@@ -351,67 +369,11 @@ def verdict(root, feature):
         return reopen(d) + out  # a closed feature with open findings is not done
     p, _ = progress_counts(read(os.path.join(d, "progress.txt")))
     left = p["TODO"] + p["IN_PROGRESS"]
-    spec_path = os.path.join(d, "SPEC.md")
-    spec = read(spec_path) or ""
     if left or not p["DONE"]:
         return out + [f"feature stays open: {left} task(s) not DONE"]
-    if frontmatter(spec).get("completed") == "true":
+    if frontmatter(read(os.path.join(d, "SPEC.md"))).get("completed") == "true":
         return out + ["feature already closed (completed: true)"]
-    write(spec_path, set_keys(spec, [("completed", "true")], after="status"))
-    return out + ["feature closed: SPEC.md completed: true"]
-
-
-def progress_lines(d):
-    return re.findall(r"^([\w./-]+):\s*(TODO|IN_PROGRESS|DONE)\b", read(os.path.join(d, "progress.txt")) or "", re.M)
-
-
-def match(slugs, want):
-    """Task by 2-digit number, slug, or full name."""
-    want = want.zfill(2) if want.isdigit() else want
-    return [s for s in slugs if s == want or s.split("-", 1)[0] == want or s.split("-", 1)[-1] == want]
-
-
-def depends_on(d, slug, slugs):
-    m = re.search(r"^## Depends on\s*\n(.*?)(?=^## |\Z)", read(os.path.join(d, "tasks", slug + ".md")) or "", re.M | re.S)
-    # Only what a line opens with, before its reason: `- Task 01 (Task 05 reuses this parser)` depends on 01 alone,
-    # `Task 02 (drafts), Task 03 (fields) — they add the strings` on both, a line of prose on nothing.
-    text = re.sub(r"\([^)]*\)", "", m.group(1) if m else "")
-    refs = " ".join(re.split(r" — | – | - |: |\. ", l, 1)[0] for l in (x.lstrip(" -*`[") for x in text.splitlines())
-                    if re.match(r"Task \d|\d{2}-", l))
-    nums = re.findall(r"\bTask (\d+)|(?<![\d-])\b(\d{2})-[\w-]+", refs)
-    return [s for n in nums for s in match(slugs, (n[0] or n[1]).zfill(2)) if s != slug]
-
-
-def next_task(root, feature, want=None):
-    d = os.path.join(root, ".ai/features", feature)
-    prog = progress_lines(d)
-    status = dict(prog)
-    slugs = [s for s, _ in prog]
-    tasks = os.path.join(d, "tasks")
-    files = sorted(x[:-3] for x in os.listdir(tasks) if x.endswith(".md")) if os.path.isdir(tasks) else []
-    only_files, only_prog = sorted(set(files) - set(slugs)), sorted(set(slugs) - set(files))
-    if only_files or only_prog:
-        return [f"incoherent: task files without a progress line: {', '.join(only_files) or 'none'}; "
-                f"progress lines without a task file: {', '.join(only_prog) or 'none'}"]
-    if not slugs:
-        return ["none: no task in progress.txt"]
-    if want:
-        found = match(slugs, want)
-        if len(found) != 1:
-            return [f"no single task matches '{want}'" + (f": {', '.join(found)}" if found else "")]
-        pick = found[0]
-    else:
-        busy = [s for s in slugs if status[s] == "IN_PROGRESS"]
-        if busy:
-            return [f"in progress: {', '.join(busy)}"]
-        todo = [s for s in slugs if status[s] == "TODO"]
-        if not todo:
-            return ["none: no TODO task left"]
-        pick = todo[0]
-    waiting = [f"{s} ({status[s]})" for s in depends_on(d, pick, slugs) if status[s] != "DONE"]
-    if waiting:
-        return [f"blocked: {pick} depends on {', '.join(waiting)}"]
-    return [f"next: {pick} ({status[pick]}) · tasks/{pick}.md"]
+    return out + ["feature approved: go closes it (flow.py close sets SPEC.md completed: true)"]
 
 
 RISK = re.compile(r"^(?:- )?\*\*Risk:?\*\*:?[ \t]*(high|low)\b", re.M | re.I)  # `**Risk**: high — …` or `**Risk:** low`, never prose
@@ -430,48 +392,102 @@ def task_model(d, slug):
     return (OPUS, "Watch out for in its technical map, no Risk line") if m and "Watch out for" in m.group(0) else (SONNET, "no risk flagged")
 
 
-def step(root, feature, cont=False):
+def brief(root, feature, verb, arg, why):
+    """The agent, run file and job line of a launch, so go copies them into the brief instead of counting."""
+    runs = runs_dir(root, feature)
+    passes = len(glob.glob(os.path.join(runs, "review-*.md")))
+    if verb == "plan":
+        agent, name, job = "sdd:planner", "plan.md", "Plan the feature." + (f" Re-plan: {why}" if why.startswith("incoherent") else "")
+    elif verb == "dev":
+        agent, name, job = "sdd:developer", f"dev-{arg.split('-', 1)[0]}.md", f"Task: {arg}"
+    elif verb == "fix":  # named after the review pass it answers; a second pass on the same review gets b, c…
+        p = max(passes, 1)
+        name = next(n for n in (f"fix-{p}{c}.md" for c in ("", *"bcdefghij")) if not os.path.exists(os.path.join(runs, n)))
+        agent, job = "sdd:developer", "Fix the open review findings."
+    else:
+        agent, name, job = "sdd:reviewer", f"review-{passes + 1}.md", f"Review pass {passes + 1}."
+    return [f"agent: {agent}", f"run file: .ai/.runs/{feature}/{name}", f"job: {job}"]
+
+
+def mode(root, feature):
+    return "mode: decide" if (read(os.path.join(runs_dir(root, feature), "mode")) or "").strip() == "decide" else "mode: ask"
+
+
+def pending(root, feature, agent=None, run_file=None):
+    """Record (agent and run file given) or read the question an agent stopped on; [] when none."""
+    path = os.path.join(runs_dir(root, feature), "pending")
+    if agent:
+        with open(os.path.join(runs_dir(root, feature, create=True), "pending"), "w", encoding="utf-8") as fh:
+            fh.write(f"agent: {agent}\nrun file: {run_file}\n")
+        return [f"pending: {agent} · {run_file}"]
+    return [l for l in (read(path) or "").splitlines() if l.startswith(("agent: ", "run file: "))]
+
+
+def answered(root, feature):
+    path = os.path.join(runs_dir(root, feature), "pending")
+    if os.path.exists(path):
+        os.remove(path)
+        return ["answered: pending question cleared"]
+    return ["answered: no pending question"]
+
+
+def stalled(root, feature, verb, arg):
+    """True when this launch would repeat the last one on the same state: same move, same commit, same tasks and
+    findings — the agent before changed nothing. The record is dropped then, so the next step retries once."""
     d = os.path.join(root, ".ai/features", feature)
-    spec = read(os.path.join(d, "SPEC.md"))
-    fm = frontmatter(spec or "")
-    if spec is None or owes_spec(fm):  # state.py's test: a closed SPEC stays closed whatever its status
-        return ["step: spec", "why: no approved SPEC.md"]
-    review = read(os.path.join(d, "REVIEW.md"))
-    refuse_unreadable(review, "step: stop\nwhy: ")  # before any write, any review or close
-    if cont:
-        with open(os.path.join(runs_dir(root, feature, create=True), "verdicts"), "a", encoding="utf-8") as f:
-            f.write("continue\n")
-    if fm.get("completed") == "true":
-        if os.path.isdir(runs_dir(root, feature)):
-            return ["step: close", "why: the review closed the feature (completed: true)"]
-        moved = contract(root, facts(root, feature))  # state.py's test: closed on a contract the hub has revised since
+    state = " ".join([verb, arg, git_head(root) or "-", digest((read(os.path.join(d, "progress.txt")) or "") + (read(os.path.join(d, "REVIEW.md")) or ""))])
+    path = os.path.join(runs_dir(root, feature), "last-step")
+    if read(path) == state:
+        os.remove(path)
+        return True
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(state)
+    return False
+
+
+def step(root, feature, cont=False, peek=False, auto=False):
+    """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing."""
+    f = facts(root, feature)
+    verb, arg, why = f["move"]
+    if verb == "done":
+        refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
+        moved = contract(root, f)  # state.py's test: closed on a contract the hub has revised since
         return ["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
-    runs_dir(root, feature, create=True)  # every move from here on launches an agent that writes its message there
-    record_session(root, feature)
+    if auto and not peek:  # decide mode outlives the run that asked for it: a resume reads it back
+        with open(os.path.join(runs_dir(root, feature, create=True), "mode"), "w", encoding="utf-8") as fh:
+            fh.write("decide\n")
+    m = mode(root, feature)
+    asked = pending(root, feature)
+    if asked:  # the user owes an agent an answer: nothing launches before it
+        return ["step: question", "why: an agent stopped on a question the user has not answered", *asked, m]
+    if verb == "spec":
+        return ["step: spec", f"why: {why}", m]
+    refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")  # before any write, any review or close
+    if verb == "close":
+        return ["step: close", f"why: {why}", m]
+    if not peek:
+        runs_dir(root, feature, create=True)  # every move from here on launches an agent that writes its message there
+        record_session(root, feature)
+        if cont:
+            with open(os.path.join(runs_dir(root, feature), "verdicts"), "a", encoding="utf-8") as fh:
+                fh.write("continue\n")
     n = streak(root, feature)
     tail = [timer(root), f"reviews not approved in a row: {n}"]
+    if verb == "stop":
+        return ["step: stop", f"why: {why}", m] + tail
     if n >= 3:
-        return ["step: ask-continue", f"why: {n} reviews in a row did not approve"] + tail
-    status = frontmatter(review or "").get("status")
-    if review and status in ("NEEDS-CHANGES", "APPROVED-WITH-NITS"):
-        by, ids = open_findings(review)
-        held = disputed(review)
-        mine = {k: by[k] - held.count(k) for k in by}
-        if sum(mine.values()):
-            model = (OPUS, "a must-fix is open") if mine["must-fix"] else (SONNET, "only should-fix and nits open")
-            todo = [l[4:].split(" ·")[0] for l in review.splitlines() if l.startswith("### F-") and "[DISPUTED]" not in l]
-            # go stops when two fix passes in a row get the same list: the first one fixed nothing
-            return ["step: fix", *launch(model[0]), f"why: {model[1]}", f"open: {', '.join(i for i in todo if i in ids)}"] + tail
-    nxt = next_task(root, feature)[0]
-    if nxt.startswith(("none: no task", "incoherent")):
-        return ["step: plan", *launch(OPUS), f"why: {nxt}"] + tail
-    m = re.match(r"(?:next|in progress): ([\w./-]+)", nxt)
-    if m:
-        model = task_model(d, m.group(1))
-        return [f"step: dev {m.group(1)}", *launch(model[0]), f"why: {model[1]}"] + tail
-    if nxt.startswith(("blocked", "no single")):
-        return ["step: stop", f"why: {nxt}"] + tail
-    return ["step: review", *launch(OPUS), "why: " + ("first review" if not review else f"REVIEW.md is {status}")] + tail
+        return ["step: ask-continue", f"why: {n} reviews in a row did not approve", m] + tail
+    if not peek and stalled(root, feature, verb, arg):
+        return ["step: stop", f"why: the last {verb} run changed nothing (same commit, same tasks and findings); "
+                "/sdd:go again retries it once", m] + tail
+    if verb == "dev":
+        model, why = task_model(f["dir"], arg)
+    else:
+        model = OPUS if verb in ("plan", "review") or f["fix_must"] > 0 else SONNET
+    head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model), f"why: {why}"]
+    if verb == "fix":
+        head.append(f"open: {arg}")
+    return head + brief(root, feature, verb, arg, why) + [m] + tail
 
 
 def reopen(d):
@@ -545,8 +561,10 @@ def mark(root, feature, ids, label, reason=None):
 
 
 def close(root, feature, extra=(), message=None):
-    """Commit the closing REVIEW.md, SPEC.md's `completed: true`, the memory and the run recipe the review wrote and
-    the `extra` paths (the memory set-up files), plus `.ai/.current-feature` when the spec save moved it; short sha, or "" when nothing was committed."""
+    """Set SPEC.md `completed: true` and commit it with the closing REVIEW.md, the memory and the run recipe the review
+    wrote, the backlog and the `extra` paths (the memory set-up files); a pointer git still tracks leaves the index in the
+    same commit (`.ai/.gitignore` keeps it out). Short sha, or "" when nothing was committed. A failed commit puts
+    SPEC.md back as it was and deletes nothing: `step` still says close. The command line runs it only when `step` says close (main)."""
     def run(*args, **kw):  # a failure raises before any delete: the run files stay until the feature's files are committed
         try:
             r = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, **kw)
@@ -558,15 +576,35 @@ def close(root, feature, extra=(), message=None):
         raise SystemExit(f"close failed: `git {args[0]}` did not go through, nothing was deleted. Fix what git reports, "
                          f"then run close again.\n{(r.stderr or r.stdout).strip() or '(git printed nothing: usually a pre-commit hook that refused)'}")
 
-    # Only the paths with a change: an ignored or unchanged one would make `git add` fail and leave the rest staged.
-    paths = [p for p in (os.path.join(".ai/features", feature), ".ai/.current-feature", ".ai/memory", ".ai/BACKLOG.md", RECIPE, *extra)
-             if os.path.exists(os.path.join(root, p)) and run("status", "--porcelain", "--", p, timeout=60, env={**os.environ, "LC_ALL": "C"}).strip()]
+    spec_path = os.path.join(root, ".ai/features", feature, "SPEC.md")
+    spec = read(spec_path)
+    if spec is not None and frontmatter(spec).get("completed") != "true":
+        write(spec_path, set_keys(spec, [("completed", "true")], after="status"))
+    ignore_pointer(root)
+    pointer_path = os.path.join(root, POINTER)
+    tracked = git(root, "ls-files", "--error-unmatch", "--", POINTER) is not None
+    pointer = (read(pointer_path) or git(root, "show", f"HEAD:./{POINTER}")) if tracked else None  # a killed close may have removed it
     sha = ""
-    if paths:  # else clean, ignored, or not a git repo
-        # No timeout here: a pre-commit hook may run the project's whole suite, and killing git mid-commit leaves index.lock.
-        run("add", "--", *paths)
-        run("commit", "-m", message or f"chore({feature}): close after approved review", "--", *paths)
-        sha = (git(root, "rev-parse", "--short", "HEAD") or "").strip()
+    try:
+        # Only the paths with a change: an ignored or unchanged one would make `git add` fail and leave the rest staged.
+        paths = [p for p in (os.path.join(".ai/features", feature), ".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md", RECIPE, *extra)
+                 if os.path.exists(os.path.join(root, p)) and run("status", "--porcelain", "--", p, timeout=60, env={**os.environ, "LC_ALL": "C"}).strip()]
+        if paths or tracked:  # else clean, ignored, or not a git repo
+            if paths:
+                run("add", "--", *paths)
+            if tracked and os.path.exists(pointer_path):  # gone from disk for the commit, which records its removal; the file comes back below
+                os.remove(pointer_path)
+            # No timeout here: a pre-commit hook may run the project's whole suite, and killing git mid-commit leaves index.lock.
+            run("commit", "-m", message or f"chore({feature}): close after approved review", "--", *paths, *([POINTER] if tracked else []))
+            sha = (git(root, "rev-parse", "--short", "HEAD") or "").strip()
+    except SystemExit:
+        if spec is not None:
+            write(spec_path, spec)
+        raise
+    finally:
+        if pointer is not None and not os.path.exists(pointer_path):
+            with open(pointer_path, "w", encoding="utf-8") as f:
+                f.write(pointer)
     shutil.rmtree(runs_dir(root, feature), ignore_errors=True)
     return sha
 
@@ -666,7 +704,8 @@ def pulse(root, feature, clock=None):
             except (OSError, ValueError, AttributeError):  # a transcript or a timestamp out of shape: that agent is skipped
                 continue
     out = [l for _, lines in sorted(found) for l in lines]  # by start: a parent before the agents it launched
-    out = ["agents running:"] + out if out else ["agents running: none"]
+    seen = any(glob.glob(os.path.join(base, "*", s)) for s in sids)  # no transcript folder: Claude Code moved them, not "nobody runs"
+    out = ["agents running:"] + out if out else ["agents running: none" if seen else "agents running: unknown (no Claude Code transcript found for this session)"]
     d = os.path.join(root, ".ai/features", feature) if feature else ""
     if d and os.path.isdir(d):
         p, _ = progress_counts(read(os.path.join(d, "progress.txt")))
@@ -690,13 +729,15 @@ def main(argv):
         else:
             args.append(argv[i])
             i += 1
-    flag = {"step": "--continue", "scope": "--full"}.get(args[0] if args else "")
-    opts = {a for a in args[1:] if a == flag}
+    flags = {"step": ("--continue", "--peek", "--auto"), "scope": ("--full",)}.get(args[0] if args else "", ())
+    opts = {a for a in args[1:] if a in flags}
     args = [a for a in args if a not in opts]
-    cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse")
-    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1}  # words a command takes after its name
+    cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse",
+            "pending", "answered")
+    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1, "pending": 2}  # words a command takes after its name
     if (not args or args[0] not in cmds or len(args) - 1 > free.get(args[0], 0) or (args[0] == "set" and len(args) != 3)
-            or (args[0] == "address" and len(args) < 2) or (args[0] == "dispute" and len(args) < 3)):
+            or (args[0] == "address" and len(args) < 2) or (args[0] == "dispute" and len(args) < 3)
+            or (args[0] == "pending" and len(args) != 3)):
         print(__doc__)  # a word the command does not take (`step --contine`) is an error, never a silent plain run
         return 2
     root = os.path.abspath(given.get("--root") or os.getcwd())
@@ -711,10 +752,17 @@ def main(argv):
         print(f"no feature directory for '{feature}' under {root}/.ai/features")
         return 1
     cmd, rest = args[0], args[1:]
-    out = {"step": lambda: step(root, feature, bool(opts)),
-           "scope": lambda: scope(root, feature, bool(opts)),
+    if cmd == "close":  # the only gate on completed: true: an unreviewed feature never reads as closed
+        verb, _, why = facts(root, feature)["move"]
+        if verb != "close":
+            print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
+            return 1
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts),
+           "pending": lambda: pending(root, feature, rest[0], rest[1]),
+           "answered": lambda: answered(root, feature),
+           "scope": lambda: scope(root, feature, "--full" in opts),
            "verdict": lambda: verdict(root, feature),
-           "next": lambda: next_task(root, feature, rest[0] if rest else None),
+           "next": lambda: [next_task(root, feature, rest[0] if rest else None)],
            "set": lambda: set_status(root, feature, rest[0], rest[1]),
            "findings": lambda: findings(root, feature),
            "address": lambda: mark(root, feature, rest, "ADDRESSED"),
@@ -826,11 +874,15 @@ def selftest():
         assert r[0].startswith("full pass: REVIEW.md head --output=x is not a commit") and r[1].startswith("source: diff since base"), r
         assert not os.path.exists(os.path.join(root, "x")), "nothing written"
 
-        # every task DONE, no open finding → closes; a SPEC without the key gets it after status:
+        # every task DONE, no open finding → approved; the SPEC is left for close to flip
         write(root, {f + "REVIEW.md": rv.replace("### F-2 · nit · simplify · b", "### F-2 · nit · simplify · b   [ADDRESSED]"),
                      f + "SPEC.md": "---\nfeature: f\nstatus: approved\n---\n"})
-        assert verdict(root, "f")[-1] == "feature closed: SPEC.md completed: true"
-        assert read(os.path.join(root, f + "SPEC.md")).startswith("---\nfeature: f\nstatus: approved\ncompleted: true\n---")
+        assert verdict(root, "f")[-1].startswith("feature approved: go closes it"), verdict(root, "f")
+        assert read(os.path.join(root, f + "SPEC.md")) == "---\nfeature: f\nstatus: approved\n---\n"
+        assert step(root, "f", peek=True)[0] == "step: close", step(root, "f", peek=True)
+        git(root, "commit", "-qm", "after the approval", "--allow-empty")  # a commit the review never saw: review again
+        assert step(root, "f", peek=True)[:3] == ["step: review", "model: opus", "effort: high"], step(root, "f", peek=True)
+        write(root, {f + "SPEC.md": "---\nfeature: f\nstatus: approved\ncompleted: true\n---\n"})
         assert verdict(root, "f")[-1] == "feature already closed (completed: true)"
         write(root, {f + "REVIEW.md": rv})  # findings open again on a closed feature → reopened, status line last
         assert verdict(root, "f") == ["reopened: SPEC.md completed: false — the feature was closed",
@@ -844,10 +896,10 @@ def selftest():
         write(root, {f + "SPEC.md": "---\nfeature: f\nstatus: approved\ncompleted: true\n---\n", f + "progress.txt": prog,
                      f + "tasks/01-a.md": "## Depends on\nNone\n", f + "tasks/02-b.md": "## Depends on\n- Task 01\n\n## Edge Cases\n- Task 03 later\n",
                      f + "tasks/03-c.md": "## Depends on\n- 02-b\n"})
-        assert next_task(root, "f") == ["in progress: 01-a"]
-        assert next_task(root, "f", "2") == ["blocked: 02-b depends on 01-a (IN_PROGRESS)"], "Edge Cases' Task 03 is not a dependency"
-        assert next_task(root, "f", "c") == ["blocked: 03-c depends on 02-b (TODO)"]
-        assert next_task(root, "f", "x")[0].startswith("no single task")
+        assert next_task(root, "f") == "in progress: 01-a"
+        assert next_task(root, "f", "2") == "blocked: 02-b depends on 01-a (IN_PROGRESS)", "Edge Cases' Task 03 is not a dependency"
+        assert next_task(root, "f", "c") == "blocked: 03-c depends on 02-b (TODO)"
+        assert next_task(root, "f", "x").startswith("no single task")
         assert set_status(root, "f", "01", "DONE") == ["reopened: SPEC.md completed: false — the feature was closed", "01-a: DONE"]
         assert read(os.path.join(root, f + "progress.txt")) == prog.replace("01-a: IN_PROGRESS", "01-a: DONE"), "other bytes untouched"
         assert "completed: false" in read(os.path.join(root, f + "SPEC.md"))
@@ -868,10 +920,10 @@ def selftest():
         os.remove(os.path.join(root, f + "REVIEW.md"))
         with open(os.path.join(root, f + "progress.txt"), "w", encoding="utf-8") as fh:
             fh.write(prog.replace("01-a: IN_PROGRESS", "01-a: DONE"))
-        assert next_task(root, "f") == ["next: 02-b (TODO) · tasks/02-b.md"]
+        assert next_task(root, "f") == "next: 02-b (TODO) · tasks/02-b.md"
         assert set_status(root, "f", "b", "IN_PROGRESS") == ["02-b: IN_PROGRESS"]
         write(root, {f + "tasks/04-d.md": ""})
-        assert next_task(root, "f")[0].startswith("incoherent: task files without a progress line: 04-d;")
+        assert next_task(root, "f").startswith("incoherent: task files without a progress line: 04-d;")
 
         rv = "---\nfeature: f\nstatus: NEEDS-CHANGES\n---\n### F-1 · must-fix · bug · a\n### F-2 · nit · dead · b\n### F-3 · nit · dup · c   [ADDRESSED]\n"
         write(root, {f + "REVIEW.md": rv})
@@ -930,8 +982,15 @@ def selftest():
         assert sha and git(root, "log", "-1", "--format=%s").strip() == "chore(f): close after approved review"
         assert git(root, "status", "--porcelain").strip() == "?? src/", git(root, "status", "--porcelain")
         assert close(root, "f") == "", "nothing left to commit"
-        write(root, {f + "REVIEW.md": "z\n"})  # the project's own shape, from the command line
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()):  # the command line refuses a feature step does not close
+            assert main(["--root", root, "--feature", "f", "close"]) == 1
+        assert git(root, "status", "--porcelain").strip() == "?? src/", "nothing written"
+        tasks = sorted(x[:-3] for x in os.listdir(os.path.join(root, f + "tasks")))
+        write(root, {f + "SPEC.md": "---\nfeature: f\nstatus: approved\ncompleted: false\n---\n",
+                     f + "progress.txt": "".join(f"{t}: DONE\n" for t in tasks),
+                     f + "REVIEW.md": f"---\nfeature: f\nstatus: APPROVED\nhead: {git(root, 'rev-parse', 'HEAD').strip()}\n---\n"})
+        assert step(root, "f", peek=True)[0] == "step: close", step(root, "f", peek=True)
+        with contextlib.redirect_stdout(io.StringIO()):  # the project's own shape, from the command line
             assert main(["--root", root, "--feature", "f", "close", "-m", "[GRT-15] Close greeting", "AGENTS.md"]) == 0
         assert git(root, "log", "-1", "--format=%s").strip() == "[GRT-15] Close greeting"
         write(root, {".gitignore": ".claude/\n", ".claude/skills/verify/SKILL.md": "r\n", f + "REVIEW.md": "y\n"})
@@ -946,53 +1005,55 @@ def selftest():
         write(root, {"src/a.js": "x\n"})
         base = commit(root, "base")
         f = ".ai/features/g/"
-        first = lambda: step(root, "g")[0]
+        first = lambda: step(root, "g", peek=True)[0]
         write(root, {f + "SPEC.md": f"---\nfeature: g\nstatus: draft\nbase: {base}\ncompleted: false\n---\n"})
         assert first() == "step: spec", first()
         write(root, {f + "SPEC.md": f"---\nfeature: g\nstatus: approved\nbase: {base}\ncompleted: false\n---\n- REQ-1: x\n",
                      f + "progress.txt": "# Task Progress - g\n"})
-        assert step(root, "g")[:3] == ["step: plan", "model: opus", "effort: high"], step(root, "g")
+        assert step(root, "g", peek=True)[:3] == ["step: plan", "model: opus", "effort: high"], step(root, "g", peek=True)
         write(root, {f + "progress.txt": "# Task Progress - g\n\n01-a: DONE\n02-b: TODO\n",
                      f + "tasks/01-a.md": "# Task 01: a\n## Depends on\nNone\n",
                      f + "tasks/02-b.md": "# Task 02: b\n## Depends on\nTask 01\n",
                      f + "ARCHITECTURE.md": "### Task 01: a\n- Watch out for: x\n\n### Task 02: b\nfiles\n"})
-        assert step(root, "g")[:3] == ["step: dev 02-b", "model: sonnet", "effort: medium"], step(root, "g")
+        assert step(root, "g", peek=True)[:3] == ["step: dev 02-b", "model: sonnet", "effort: medium"], step(root, "g", peek=True)
         write(root, {f + "ARCHITECTURE.md": "### Task 01: a\nfiles\n\n### Task 02: b\n**Watch out for**\n- y\n"})
-        assert step(root, "g")[:2] == ["step: dev 02-b", "model: opus"], "no Risk line: a Watch out for block is read the careful way"
+        assert step(root, "g", peek=True)[:2] == ["step: dev 02-b", "model: opus"], "no Risk line: a Watch out for block is read the careful way"
         risk = lambda line: (write(root, {f + "ARCHITECTURE.md": f"### Task 01: a\n**Risk**: high — auth\n\n### Task 02: b\n{line}\nA high-risk caller.\n\n**Watch out for:**\n- y\n"}),
-                             step(root, "g")[1])[1]
+                             step(root, "g", peek=True)[1])[1]
         assert risk("**Risk**: low") == "model: sonnet", "a low-risk task keeps its block and runs on Sonnet"
         assert risk("**Risk:** low") == "model: sonnet" and risk("- **Risk**: low") == "model: sonnet"
         assert risk("**Risk**: high — changes a contract others consume") == "model: opus" and risk("**Risk:** high") == "model: opus"
         assert risk("**Risk**: Low") == "model: sonnet" and risk("**Risk**:\nlow") == "model: opus", "the value sits on the label's line"
         assert risk("**Rischio**: basso") == "model: opus", "a translated label is no marker: back to the careful reading"
         set_status(root, "g", "02", "DONE")
-        assert step(root, "g")[:2] == ["step: review", "model: opus"], step(root, "g")
+        assert step(root, "g", peek=True)[:2] == ["step: review", "model: opus"], step(root, "g", peek=True)
         review = lambda sev: (f"---\nfeature: g\nstatus: DRAFT\n---\n**Findings**: x\n\n## Findings\n\n"
                               f"### F-1 · {sev} · bug · broken thing\n**File**: src/a.js:1\n")
         write(root, {f + "REVIEW.md": review("must-fix")})
         commit(root, "work")
         for n in (1, 2):
             verdict(root, "g")
-            assert step(root, "g")[:2] == ["step: fix", "model: opus"] and step(root, "g")[-1].endswith(str(n)), step(root, "g")
+            assert step(root, "g", peek=True)[:2] == ["step: fix", "model: opus"] and step(root, "g", peek=True)[-1].endswith(str(n)), step(root, "g", peek=True)
             mark(root, "g", ["F-1"], "ADDRESSED")
-            assert first() == "step: review", step(root, "g")
+            assert first() == "step: review", step(root, "g", peek=True)
             write(root, {f + "REVIEW.md": review("nit" if n == 2 else "must-fix")})
         two = review("must-fix") + "\n### F-2 · nit · dead · unused helper\n**File**: src/a.js:2\n"  # a fix pass leaves the nit unmarked
         saved = read(os.path.join(root, f + "REVIEW.md"))
         write(root, {f + "REVIEW.md": two.replace("status: DRAFT", "status: NEEDS-CHANGES")})
-        assert step(root, "g")[:5] == ["step: fix", "model: opus", "effort: high", "why: a must-fix is open", "open: F-1, F-2"], step(root, "g")
+        assert step(root, "g", peek=True)[:5] == ["step: fix", "model: opus", "effort: high", "why: a must-fix is open", "open: F-1, F-2"], step(root, "g", peek=True)
         assert mark(root, "g", ["F-1"], "ADDRESSED")[-1].endswith("status: NEEDS-CHANGES"), "one finding is still to fix"
-        assert step(root, "g")[:5] == ["step: fix", "model: sonnet", "effort: medium", "why: only should-fix and nits open", "open: F-2"], "another fix, not a review"
+        assert step(root, "g", peek=True)[:5] == ["step: fix", "model: sonnet", "effort: medium", "why: only should-fix and nits open", "open: F-2"], "another fix, not a review"
         assert mark(root, "g", ["F-2"], "ADDRESSED")[-1].endswith("status: DRAFT") and first() == "step: review"
         write(root, {f + "REVIEW.md": saved})
         verdict(root, "g")  # third review in a row that does not approve: ask before the fix
-        assert step(root, "g")[:2] == ["step: ask-continue", "why: 3 reviews in a row did not approve"], step(root, "g")
+        assert step(root, "g", peek=True)[:2] == ["step: ask-continue", "why: 3 reviews in a row did not approve"], step(root, "g", peek=True)
         assert step(root, "g", cont=True)[:2] == ["step: fix", "model: sonnet"], "go-ahead resets the streak; a nit is Sonnet's"
         mark(root, "g", ["F-1"], "ADDRESSED")
         write(root, {f + "REVIEW.md": "---\nfeature: g\nstatus: DRAFT\n---\n**Findings**: x\n"})
-        assert "feature closed: SPEC.md completed: true" in verdict(root, "g")
-        assert first() == "step: close", step(root, "g")
+        assert verdict(root, "g")[-1].startswith("feature approved"), verdict(root, "g")
+        assert first() == "step: close", step(root, "g", peek=True)
+        step(root, "g")  # a real step: the runs folder and the pointer's ignore line
+        assert read(os.path.join(root, ".ai/.gitignore")) == ".current-feature\n"
         assert open(os.path.join(root, ".ai/.runs/.gitignore")).read() == "*\n"
         assert not git(root, "status", "--porcelain", "--", ".ai/.runs"), "the agents' messages are never committed"
         idx = os.path.join(root, ".git/index")  # a repository git cannot read is no "nothing to commit"
@@ -1008,6 +1069,7 @@ def selftest():
         with open(idx, "wb") as fh:
             fh.write(saved)
         assert os.path.isdir(os.path.join(root, ".ai/.runs/g")) and first() == "step: close", "nothing deleted, still to close"
+        assert "completed: false" in read(os.path.join(root, f + "SPEC.md")), "a failed close puts the SPEC back"
         lock = os.path.join(root, ".git/index.lock")  # a commit that cannot go through: git already running, a hook that refuses
         open(lock, "w").close()
         try:
@@ -1028,9 +1090,82 @@ def selftest():
         assert os.path.isdir(os.path.join(root, ".ai/.runs/g")) and first() == "step: close", "nothing deleted, still to close"
         git(root, "config", "--unset", "core.hooksPath")
         os.environ["CLAUDE_CODE_SESSION_ID"] = "s0"
-        assert close(root, "g") and first() == "step: done", step(root, "g")
+        assert close(root, "g") and first() == "step: done", step(root, "g", peek=True)
         assert not os.path.exists(os.path.join(root, ".ai/.runs/g")), "the close deletes the closing messages"
         assert not git(root, "status", "--porcelain"), "the close leaves the tree clean"
+        assert "completed: true" in git(root, "show", "HEAD:.ai/features/g/SPEC.md"), "close flips the SPEC in its own commit"
+
+    with tempfile.TemporaryDirectory() as root:  # the brief step prints, the stall check, --peek, the pointer leaving git
+        git(root, "init", "-qb", "main")
+        f = ".ai/features/k/"
+        write(root, {".ai/.current-feature": "k\n", "src/a.js": "x\n",
+                     f + "SPEC.md": "---\nfeature: k\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                     f + "progress.txt": "01-a: TODO\n", f + "tasks/01-a.md": "# Task 01\n"})
+        commit(root, "base")  # the pointer is tracked, as in a project that versions .ai/
+        assert step(root, "k", peek=True)[3:7] == ["why: no risk flagged", "agent: sdd:developer", "run file: .ai/.runs/k/dev-01.md",
+                                                   "job: Task: 01-a"], step(root, "k", peek=True)
+        assert not os.path.exists(os.path.join(root, ".ai/.runs")) and not os.path.exists(os.path.join(root, ".ai/.gitignore")), "--peek writes nothing"
+        assert step(root, "k")[0] == "step: dev 01-a"
+        stop = step(root, "k")  # the developer changed nothing: no second launch on the same state
+        assert stop[0] == "step: stop" and "changed nothing" in stop[1], stop
+        assert step(root, "k")[0] == "step: dev 01-a", "after the stop, /sdd:go again retries once"
+        set_status(root, "k", "01", "DONE")
+        write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})
+        write(root, {".ai/.runs/k/review-1.md": "r\n"})
+        assert step(root, "k")[-5:-3] == ["run file: .ai/.runs/k/fix-1.md", "job: Fix the open review findings."], step(root, "k", peek=True)
+        write(root, {".ai/.runs/k/fix-1.md": "x\n"})
+        mark(root, "k", ["F-1"], "ADDRESSED")
+        write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})  # reopened
+        assert "run file: .ai/.runs/k/fix-1b.md" in step(root, "k", peek=True), "a second fix pass on the same review"
+        mark(root, "k", ["F-1"], "ADDRESSED")
+        assert step(root, "k", peek=True)[-5:-3] == ["run file: .ai/.runs/k/review-2.md", "job: Review pass 2."]
+        assert "mode: ask" in step(root, "k", peek=True) and "mode: decide" not in step(root, "k", peek=True, auto=True), "--peek records nothing"
+        assert "mode: decide" in step(root, "k", auto=True) and "mode: decide" in step(root, "k", peek=True), "--auto holds on resume"
+        assert pending(root, "k", "a1b2", ".ai/.runs/k/review-2.md") == ["pending: a1b2 · .ai/.runs/k/review-2.md"]
+        assert step(root, "k", peek=True) == ["step: question", "why: an agent stopped on a question the user has not answered",
+                                              "agent: a1b2", "run file: .ai/.runs/k/review-2.md", "mode: decide"], step(root, "k", peek=True)
+        assert answered(root, "k") == ["answered: pending question cleared"] and step(root, "k", peek=True)[0] == "step: review"
+        assert answered(root, "k") == ["answered: no pending question"]
+        assert ".current-feature" in read(os.path.join(root, ".ai/.gitignore")).split()
+        assert close(root, "k")
+        assert not git(root, "ls-files", ".ai/.current-feature").strip(), "the close takes the pointer out of git"
+        assert read(os.path.join(root, ".ai/.current-feature")) == "k\n", "and leaves it on disk"
+        assert not git(root, "status", "--porcelain").strip(), git(root, "status", "--porcelain")
+
+    with tempfile.TemporaryDirectory() as root:  # a close cut short: completed: true on disk, not in the last commit
+        f = ".ai/features/q/"
+        spec = "---\nfeature: q\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n"
+        files = {f + "progress.txt": "01-a: DONE\n", f + "tasks/01-a.md": "# Task 01\n", ".ai/.current-feature": "q\n"}
+        write(root, {**files, f + "SPEC.md": spec})
+        write(root, {f + "SPEC.md": spec.replace("false", "true"), f + "REVIEW.md": "---\nfeature: q\nstatus: APPROVED\n---\n"})
+        assert step(root, "q", peek=True)[:2] == ["step: done", "why: closed"], "no repository: the SPEC on disk is the truth"
+        git(root, "init", "-qb", "main")
+        assert step(root, "q", peek=True)[0] == "step: close", "never committed: the close is still owed"
+        write(root, {".gitignore": ".ai/\n"})
+        assert step(root, "q", peek=True)[0] == "step: done", "an ignored .ai/ has no commit to compare with"
+        os.remove(os.path.join(root, ".gitignore"))
+        write(root, {f + "SPEC.md": spec})
+        commit(root, "base")  # the pointer tracked, as in a project that versions .ai/
+        head = git(root, "rev-parse", "HEAD").strip()
+        write(root, {f + "REVIEW.md": f"---\nfeature: q\nstatus: APPROVED\nhead: {head}\n---\n", f + "SPEC.md": spec.replace("false", "true")})
+        os.remove(os.path.join(root, ".ai/.current-feature"))  # a kill after close took the pointer off disk
+        assert step(root, "q", peek=True)[:2] == ["step: close", "why: SPEC.md completed: true is not committed yet: a close cut short"], step(root, "q", peek=True)
+        git(root, "commit", "-qm", "unrelated work", "--allow-empty")  # the review's head is behind: the flip already passed the close
+        assert step(root, "q", peek=True)[0] == "step: close", step(root, "q", peek=True)
+        write(root, {f + "progress.txt": "01-a: TODO\n"})
+        assert step(root, "q", peek=True)[0] == "step: done", "a task not DONE: no close owed"
+        write(root, {f + "progress.txt": "01-a: DONE\n"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main(["--root", root, "--feature", "q", "close"]) == 0, "the guard lets the owed close through"
+        assert step(root, "q", peek=True)[0] == "step: done" and "completed: true" in git(root, "show", "HEAD:.ai/features/q/SPEC.md")
+        assert read(os.path.join(root, ".ai/.current-feature")) == "q\n" and not git(root, "ls-files", ".ai/.current-feature").strip(), "pointer back on disk, out of git"
+        write(root, {f + "SPEC.md": spec.replace("false", "true") + "- REQ-2: y\n"})
+        assert step(root, "q", peek=True)[0] == "step: done", "a closed SPEC edited after its close commit stays closed"
+        write(root, {f + "SPEC.md": spec})
+        commit(root, "reopened")
+        write(root, {f + "SPEC.md": spec.replace("false", "true"), f + "REVIEW.md": "---\nfeature: q\nstatus: NEEDS-CHANGES\n---\n"})
+        assert facts(root, "q")["unclosed"], "the flip is uncommitted"
+        assert step(root, "q", peek=True)[0] == "step: done", "no APPROVED review: no close owed"
 
     with tempfile.TemporaryDirectory() as top:  # a project below the repository's top: its own files, relative to its folder
         git(top, "init", "-qb", "main")
@@ -1152,7 +1287,9 @@ def selftest():
         assert "s3cret" not in "\n".join(out) and sorted(os.walk(root)) == before, "no input of a call, nothing written"
         write(root, {".ai/features/f/progress.txt": "# Task Progress - f\n\n01-a: DONE\n02-b: IN_PROGRESS\n03-c: TODO\n"})
         assert pulse(root, "f", clock)[-2] == "tasks: 1/3 done · in progress: 02-b" and not os.path.exists(os.path.join(root, ".ai/.runs"))
-        os.environ["CLAUDE_CODE_SESSION_ID"] = "other"
+        os.environ["CLAUDE_CODE_SESSION_ID"] = "other"  # no transcript folder at all: unknown, never "none"
+        assert pulse(root, "", clock) == ["agents running: unknown (no Claude Code transcript found for this session)", "timer: 10 min"]
+        os.makedirs(os.path.join(cfg, "projects/p/other"))
         assert pulse(root, "", clock) == ["agents running: none", "timer: 10 min"]
         for raw, want in (("0\n", "timer: off"), ("15", "timer: 15 min"), ("ogni 5", "timer: 10 min"), ("-3", "timer: 10 min"), ("45", "timer: 30 min")):
             write(root, {".ai/.pulse": raw})
@@ -1186,15 +1323,15 @@ def selftest():
             e = refused(step, root, "h")
             assert e.startswith("step: stop\nwhy: ") and head in e and "review" not in e.split("\n")[0], e
             assert "completed: false" in read(os.path.join(root, f + "SPEC.md")), "an unreadable must-fix never closes the feature"
-        write(root, {f + "REVIEW.md": rv.format("must-fix").replace("status: NEEDS-CHANGES", "status: APPROVED")})
-        write(root, {f + "SPEC.md": spec.replace("false", "true")})
-        os.makedirs(runs, exist_ok=True)
-        assert step(root, "h")[0] == "step: close", step(root, "h")
+        head = git(root, "rev-parse", "HEAD").strip()
+        write(root, {f + "REVIEW.md": f"---\nfeature: h\nstatus: APPROVED\nhead: {head}\n---\n"})
+        assert step(root, "h", peek=True)[0] == "step: close", step(root, "h", peek=True)
         write(root, {f + "REVIEW.md": rv.format("Must-fix")})
         assert refused(step, root, "h").startswith("step: stop"), "no close on a heading nobody counted"
-        shutil.rmtree(os.path.join(root, ".ai/.runs"))
+        write(root, {f + "SPEC.md": spec.replace("false", "true")})
         assert refused(step, root, "h").startswith("step: stop"), "nor done"
         write(root, {f + "SPEC.md": spec})
+        shutil.rmtree(os.path.join(root, ".ai/.runs"), ignore_errors=True)
 
         os.remove(os.path.join(root, f + "REVIEW.md"))  # the refusals verdict already had
         assert verdict(root, "h") == ["no REVIEW.md: write it first"] and not os.path.exists(runs)

@@ -34,7 +34,7 @@ go sends the protocol's keys; the job line is `Plan the feature.` On a re-run it
 ## 1. Load
 
 - `{root}/CLAUDE.md`, `.ai/features/{feature}/SPEC.md` end to end.
-- **Glossary** — only the memory terms whose `### {Term}` heading appears in SPEC.md: `grep -s -A8 '^### {Term}' {root}/.ai/memory/*.md {root}/.ai/CONTEXT.md` (never whole files; `CONTEXT.md` is the legacy glossary). Every task name, `Expected Behavior` line and ARCHITECTURE.md sentence uses the glossary's term over any synonym, including the ones its `_Avoid_` lines rule out.
+- **Glossary** — only the memory terms whose `### {Term}` heading appears in SPEC.md: `grep -s -A8 '^### {Term}' {root}/.ai/memory/*.md` (never whole files). Every task name, `Expected Behavior` line and ARCHITECTURE.md sentence uses the glossary's term over any synonym, including the ones its `_Avoid_` lines rule out.
 - **Audit-born feature** — `AUDIT.md` next to SPEC.md: read its `**Status**: to-fix` findings. Each one is a fix some task must own (its edge-case row in SPEC.md is the behavior); carry its **File** and **Change** lines into that task's Context and into the map instead of rediscovering them. `REQ-N` gaps are expected — they number rules with nothing to fix.
 - **Existing artifacts** — `tasks/` already holds files: record them and every non-`TODO` line of `progress.txt` (§3 carries them over). `ARCHITECTURE.md` exists: §5 revisits it.
 
