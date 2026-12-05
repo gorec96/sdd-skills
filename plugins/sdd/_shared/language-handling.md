@@ -31,30 +31,7 @@ These items keep regex tooling, cross-skill parsing, and downstream graders stab
 - Code identifiers (variables, functions, classes, file paths) inside embedded snippets.
 - The `(Recommended)` suffix used on `AskUserQuestion` labels (see `./asking-questions-guide.md`).
 
-### The canonical one-liner
-
-A skill or agent writing localized prose must not have to read this file first — so `skills/go/SKILL.md` (§0) and `_shared/agent-protocol.md` (§ Language, read first by every phase agent and by the backlog and memory agents) carry this summary **verbatim**:
-
-> English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task NN` labels, the workflow's nouns task, spec, review, commit and backlog (chat included), status enums, canonical headings, slugs, code identifiers and the `(Recommended)` suffix — full list in `{plugin}/_shared/language-handling.md`.
-
-It is a replica, not a variant: **never shorten or re-order it per file.** The list above stays the authority; the one-liner exists so the common case costs no extra read. Verify the copies have not drifted with:
-
-```shell
-grep -c "English-only regardless of target language: YAML keys" skills/*/SKILL.md agents/*.md _shared/agent-protocol.md   # from the plugin folder
-```
-
-`go` must return `1`; `status` and `docs` return `0` (docs writes pages for people, under the inverted rule below), and so does every agent: the phase agents and the backlog and memory agents take it from `agent-protocol.md` (`grep -c` on that file returns `1`), the scanner and cells workers write no prose of their own. A `0` means someone rewrote the sentence — the failure mode this replaces was six divergent hand-written lists, none of which mentioned `(Recommended)`, so every skill was free to translate it and break `asking-questions-guide.md`.
-
-### Per-agent additions
-
-Only these agents and the docs skill add exemptions on top of the shared list, each in its own § Language. Anything not listed here adds nothing:
-
-| Agent or skill | Additional English-only items |
-|---|---|
-| reviewer (`agents/reviewer.md`) | the `[ADDRESSED]` marker, severity and category enums, file paths in findings, the `**Evidence**` label and the `## Runtime observations` heading |
-| auditor (`agents/auditor.md`) | severity, lens and cell-verdict enums (`ok` / `violated` / `n/a` / `unverified`), finding status enums (`to-fix` / `deferred` / `accepted` / `open`), the bold finding labels `**Status**` / `**File**` / `**Issue**` / `**Scenario**` / `**Change**` / `**Why**` (the planner greps them), file paths, the rule-source tags (`baseline` / `declared` / `user`) |
-| developer (`agents/developer.md`) | the bold labels of `## Notes from implementation`: `REQ-N / AC n — divergence`, `Known limitation`, `Impacts Task MM`, `Repo commit`, `Autonomous decision` |
-| docs (`skills/docs/SKILL.md`) | **inverted** — doc-page filenames and section headings follow the docs target language (the exception above) |
+The reviewer, the auditor and the developer add English-only items of their own, each in its § Language.
 
 ## Mid-flow change
 

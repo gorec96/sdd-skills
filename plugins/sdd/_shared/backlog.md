@@ -5,7 +5,7 @@ Cross-feature memory for deferred work. When a skill discovers work that belongs
 ## Location & lifecycle
 
 - One file per project: `.ai/BACKLOG.md` (next to `.ai/.current-feature`).
-- **Nothing enters without the user's yes.** No agent appends a `B-N` on its own judgement: go's interview and every phase agent list their candidates (`## Backlog candidates` of their run file), and go proposes them all once, at the close, in `AskUserQuestion` (`multiSelect: true`, `header: "Backlog"`, one option per candidate: `label` ≤ 5 words, `description` = the `**What**` it will be saved with plus why it was deferred, **no `(Recommended)`** — whether a follow-up is worth tracking is the user's call; `references/go/closing.md` §2). Only the selected ones are appended, with exactly that `**What**`; the rest are written nowhere.
+- **Nothing enters without the user's yes.** No agent appends a `B-N` on its own judgement: go's interview and every phase agent list their candidates (`## Backlog candidates` of their run file), and go proposes them all once, at the close (`references/go/closing.md` §2). Only the selected ones are appended, with exactly the `**What**` the user saw; the rest are written nowhere.
 - Created on first append. Its absence is normal and means "no deferred work" — every skill must behave exactly as before when the file is missing (additive, backward compatible).
 - Append-only for new items. An existing item changes **status only**, or gains a `- **Note** (YYYY-MM-DD): …` line (see § Gate items) — never delete, never renumber, never rewrite `**What**`.
 - **Archive**: the backlog agent (go's maintenance) moves closed items (`picked-up`, `dropped`, `done`; a status outside the enum stays in the live file) to `.ai/BACKLOG-archive.md`, same format, ids preserved and never reused across the two files. A closed item is audit trail, not a decision surface. Readers that only need open items (go's interview, `/sdd:status`) grep `· open` and are unaffected by the split; nothing else reads the archive.
@@ -67,16 +67,3 @@ Headings interleave with the hits, so the heading above a hit gives its status (
 - **No match** (or only closed matches) → a new candidate in the closing message, proposed at the close like any other.
 - A `**Note**` line or a `done` flip adds no item, so neither needs a proposal.
 - **The gate is now green** → flip that item to `done` with its `**Done**` line. Checked after the suite passes for every gate in a package the task touched, not only when a red gate was just found, rationale = the command re-run and its outcome (e.g. `pnpm --filter @acme/web i18n:check passes as of task 04 of contact-form`). Work done incidentally otherwise leaves the item open forever.
-
-## Who reads / writes
-
-| Who | Role |
-|---|---|
-| go's interview (`references/go/spec.md`) | **Reads** at orient: greps the `open` items (never the whole file), picks the ≤ 4 relevant to the feature and asks whether it absorbs them. **Lists** the follow-ups the interview deferred as candidates. **Writes** at save: flips absorbed items to `picked-up` and discarded ones to `dropped`; appends nothing. |
-| go's close (`references/go/closing.md`) | **Proposes** every candidate of the feature's run files once, and appends the selected ones as `open`; a selected audit finding becomes `deferred (B-N)` in AUDIT.md. The only place a new `B-N` is written. |
-| the developer | **Lists** work discovered in the code that falls outside the current feature's scope as candidates in its closing message; never implements it, never appends it. On **gate items** only (§ Gate items) it appends a `**Note**` line to an existing `open` item instead of a new candidate, and flips one to `done` when it verified the named gate now passes. Every other item it leaves untouched — deciding what to absorb belongs to the next spec. |
-| the auditor | **Lists** the verified findings the user chose not to fix now as candidates (`**From**: {feature} (audit, YYYY-MM-DD)`); touches no existing item. |
-| `/sdd:status` | **Reads only**: prints the count of `open` items. |
-| the backlog agent (go's maintenance) | **Hygiene**: archives closed items to `.ai/BACKLOG-archive.md`, then proposes closures for the open ones — duplicates, superseded, and gaps the code already fills (each verified against the code). Flips statuses and appends the closing line; never rewrites prose, never renumbers. The only one that *drains* the file. |
-
-The planner, the reviewer, go's cross-project and large-work planning and the docs skill ignore the file.

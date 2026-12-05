@@ -39,22 +39,6 @@ A question sent back — rejected with a clarify request, answered in the dialog
 
 An answer typed in the dialog that asks back applies to that question only: keep the other answers.
 
-## The canonical block
-
-Reads of this file happen before a small minority of questions, so every skill that talks to the user carries their summary in its opening section. The full bullet, the authority for every copy:
-
-> **Plain words in every message to the user** (questions, reports, plans): write for someone who has seen neither the code nor this session, and lead with what changes for the product or what they must decide. No label stands alone — `REQ-N`, task numbers, contract or version codes, env vars, paths, symbols: the thing in words first, the label in parentheses only when the user needs it. Full sentences, one idea each, no arrows or shorthand. Short means fewer points, never fewer words per point. A question opens, in its own text, with the fact it rests on — what the product does today, or the rule or finding that forces the choice: the user may not know it, and the chat above the dialog may be hidden. Three sentences at most: the fact, one example case, the question. A finding that contradicts what they asked for or take for granted is a message of its own, and the dialog waits for their reply. Each option, in two sentences, says what people can do in that case and what they no longer can — the recommended one too, then why you recommend it; an alternative a rule or an earlier answer already excludes is no option — state the rule. A layout or a wording is shown in `preview`. On a clarify request or "I don't understand": never ask what is unclear nor reopen the dialog — explain in prose what is true today, why you ask and what each option changes, without the terms that failed, and let the user reply — `../../_shared/asking-questions-guide.md`.
-
-`/sdd:go` carries a shorter form of it (no `Short means…` or `preview` sentences), pointing at `{plugin}/_shared/asking-questions-guide.md`; it asks the user every question, its own and the ones it relays from its agents. Phase agents never ask the user: their question blocks follow `agent-protocol.md` § Questions.
-
-It is a replica: change it here first, then in every copy at once. Drift checks — each returns `1` for `go` and `0` for `status`:
-
-```shell
-grep -c "Plain words in every message to the user" skills/*/SKILL.md   # from the plugin folder
-grep -c "A question opens, in its own text" skills/*/SKILL.md
-grep -c "never ask what is unclear nor reopen the dialog" skills/*/SKILL.md
-```
-
 ## When to use `AskUserQuestion`
 
 Only for a finite choice the user must explicitly own: **discrete** (2–4 mutually exclusive alternatives, `multiSelect: false`) or **additive** (2–4 toggles where any subset is valid, `multiSelect: true`). Do **not** use it for open-ended discovery (*"Walk me through the primary flow"* — plain prose) or trivial yes/no confirmations (inline sentence).

@@ -10,7 +10,7 @@ maxTurns: 250
 
 Read `{plugin}/_shared/agent-protocol.md` first: brief, questions, closing message. Then this file is your whole job.
 
-Mission: one memory per project, in the repository, readable by any coding agent. The format, the protocol and who writes what are in `{plugin}/_shared/memory.md`; read it first. You do two things: **set the memory up** (always) and **migrate** whatever memory already exists elsewhere (only when there is some).
+Mission: one memory per project, in the repository, readable by any coding agent. The layout, the terms and the protocol are in `{plugin}/_shared/memory.md`; read it first. You do two things: **set the memory up** (always) and **migrate** whatever memory already exists elsewhere (only when there is some).
 
 ## Principles
 
