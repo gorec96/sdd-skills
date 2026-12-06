@@ -3,7 +3,7 @@
 # sdd
 
 **Sviluppo guidato dalla specifica per Claude Code.**<br>
-Descrivi la feature una volta. La ricevi specificata, pianificata, scritta partendo dai test, revisionata e chiusa.
+Descrivi una feature una volta. sdd scrive la specifica con te, poi la pianifica, la sviluppa partendo dai test, la revisiona e la chiude.
 
 [English](./README.md) · **Italiano**
 
@@ -14,33 +14,30 @@ Descrivi la feature una volta. La ricevi specificata, pianificata, scritta parte
 
 ---
 
-## Perché
-
-Chiedere un'intera feature a un agente in una sola chat funziona finché non smette di funzionare: il contesto si riempie, le regole concordate all'inizio si perdono in una compattazione, i test arrivano per ultimi, se arrivano, e "finito" vuol dire "l'agente dice che ha finito".
-
-sdd trasforma quella chat in un processo breve e ripetibile. Parli con un solo comando, `/sdd:go`. Concorda con te **cosa** costruire in una specifica scritta, poi affida ogni fase a un agente dedicato, che parte da zero, segue le sue regole e lascia il suo lavoro su disco. Ti chiede solo le decisioni che spettano a te.
-
-## Cosa ottieni
-
-- **Un solo punto d'ingresso.** Una feature, un bug, il controllo approfondito di un'area, un lavoro grande, un lavoro su più progetti o la manutenzione: `/sdd:go` riconosce di cosa si tratta e prende la strada giusta.
-- **Una specifica che approvi prima del codice.** Requisiti, casi limite e cosa resta fuori, scritti con te una domanda alla volta.
-- **Prima i test, un task alla volta.** Il lavoro è diviso in task piccoli; per ognuno prima un test che fallisce, poi il codice, poi un commit quando i controlli del progetto sono verdi.
-- **Una review vera.** La feature finita viene confrontata con la sua specifica, tutti i test e i controlli del progetto girano di nuovo e l'app viene avviata e provata in un browser senza interfaccia. I problemi trovati si correggono prima che la feature possa chiudersi.
-- **Il modello giusto per ogni lavoro.** Opus per il piano, le review, i task rischiosi e le correzioni obbligatorie; Sonnet per il resto.
-- **Niente da ricordare.** Lo stato di ogni passo sta in file dentro `.ai/`: chiudi la sessione, torna domani, scrivi `/sdd:go` e riparte da dove si era fermato.
-- **Una memoria del progetto che ogni agente legge.** Termini, decisioni e trappole stanno in Markdown semplice dentro il repository, condivisi con il team.
-- **La tua lingua.** Domande, resoconti e documenti sono scritti nella lingua che scegli.
-
-## Installazione
-
-In Claude Code:
+## In 30 secondi
 
 ```shell
 /plugin marketplace add gorec96/sdd-skills
 /plugin install sdd@sdd-skills
 ```
 
-Perché Claude Code lo proponga a chiunque apra un progetto, aggiungi questo al `.claude/settings.json` di quel progetto:
+```text
+/sdd:go i clienti possono applicare un codice sconto al checkout
+```
+
+Fine. go ti fa delle domande, ti mostra la specifica e, una volta approvata, lavora da solo finché la feature non è revisionata e pronta per il merge.
+
+## Installazione
+
+| Ti serve | Perché |
+|---|---|
+| [Claude Code](https://code.claude.com) | sdd è un plugin di Claude Code. |
+| Un repository git | Ogni task finisce in un commit; la review legge le modifiche dall'inizio della feature. |
+| Python 3 | Gli script che tengono traccia di dove si trova ogni feature. |
+| Node.js (`npx`) | Il browser senza interfaccia con cui la review prova l'app avviata. |
+| [GitHub CLI](https://cli.github.com) (facoltativa) | Permette a go di aprire una pull request quando la feature si chiude. |
+
+Si installa con i due comandi sopra. Perché Claude Code lo proponga a chiunque apra un progetto, aggiungi questo al `.claude/settings.json` di quel progetto:
 
 ```json
 {
@@ -51,64 +48,156 @@ Perché Claude Code lo proponga a chiunque apra un progetto, aggiungi questo al 
 }
 ```
 
-### Requisiti
+## Primo avvio in un progetto
 
-| Cosa | Perché |
-|---|---|
-| [Claude Code](https://code.claude.com) | sdd è un plugin di Claude Code. |
-| Un repository git | Ogni task finisce in un commit; la review legge le modifiche da quando la feature è partita. |
-| Python 3 | Gli script che tengono traccia di dove si trova ogni feature. |
-| Node.js (`npx`) | Il browser senza interfaccia con cui la review prova l'app accesa. |
-| [GitHub CLI](https://cli.github.com) (facoltativa) | Permette a go di aprire una pull request quando la feature si chiude. |
+sdd impara come controllare il tuo codice dal `CLAUDE.md` del progetto: developer e reviewer lanciano i comandi che vi trova (lint, controllo dei tipi, test). **Nessun comando nel `CLAUDE.md` vuol dire che non gira niente**: i task vengono committati senza controlli e la review segnala `Gates skipped`.
 
-## La tua prima feature
+### Progetto esistente
 
-```text
-/sdd:go i clienti possono applicare un codice sconto al checkout
-```
+1. **Working tree pulito.** Fai commit o stash di quello che hai: la review legge tutto ciò che è cambiato dall'inizio della feature.
+2. **Un `CLAUDE.md` con i comandi.** Se non c'è ancora un `CLAUDE.md`, lancia `/init`. Poi controlla che elenchi, uno per riga, i comandi che devono passare, per esempio:
 
-1. **L'intervista.** go legge il progetto, poi chiede quello che lì non trova, una domanda alla volta, ognuna con una risposta consigliata.
-2. **La specifica.** Leggi la bozza (requisiti, casi limite, cosa resta fuori) e la approvi. È la prima fermata. Sul ramo principale, la bozza indica anche il ramo su cui va la feature, con i nomi del progetto; rami e commit seguono le convenzioni del progetto, i Conventional Commits se non ne ha.
-3. **Il lavoro.** go fa girare gli agenti in background e scrive una riga per ogni tappa:
-
-   ```text
-   ▶ Task 02 — codice sconto al checkout · sonnet, medium
-   ✓ Task 02 — commit 1a2b3c4
-   ▶ Review 2 · opus, high
-   ✓ Review 2 — NEEDS-CHANGES: 2 da correggere, 1 nit
-   ▶ Correzioni dopo la review 2 · opus, high
-   ✓ Correzioni — commit 5d6e7f8
+   ```markdown
+   ## Checks
+   - `npm run lint`
+   - `npm run typecheck`
+   - `npm test` (prima serve `docker compose up -d db`)
    ```
 
-4. **La chiusura.** Quando la review approva, go riporta cosa cambia, cosa è stato verificato e cosa no, cosa devi fare a mano e quali decisioni sono state prese, e chiude con come provare la feature nell'app accesa. Se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge o lasciare il ramo com'è.
+   Se un comando ha bisogno prima di un servizio, scrivilo accanto al comando, come sopra. Gli agenti lo avviano e poi lo fermano.
+3. **Facoltativo: porta con te la memoria di Claude Code.** `/sdd:go imposta la memoria del progetto`, una volta. Sposta in `.ai/memory/` quello che Claude Code ricordava del progetto e spegne la memoria privata di Claude Code per questo progetto. Vedi [Memoria del progetto](#memoria-del-progetto).
+4. **Prima feature.** `/sdd:go {cosa vuoi}`. La prima volta go chiede in che lingua lavorare e la salva in `.ai/.language`.
 
-Vuoi che vada avanti senza fermarsi? `/sdd:go --auto …` prende la risposta consigliata a ogni domanda ed elenca cosa ha deciso. Il merge viene chiesto comunque.
+### Progetto nuovo
 
-## Comandi
+sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 
-| Comando | Cosa fa |
+1. `git init`, poi crea lo scheletro: framework, test runner, lint. Fai commit.
+2. Scrivi un `CLAUDE.md` con lo stack e i comandi di controllo, come sopra.
+3. `/sdd:go {la prima feature}`.
+
+### Cosa scrive sdd da solo
+
+| File | Quando | Da controllare |
+|---|---|---|
+| `.ai/.language` | al primo `/sdd:go` | una riga, es. `it` |
+| `.ai/features/{feature}/` | per ogni feature: specifica, task, review | niente da fare |
+| `.claude/skills/verify/SKILL.md` | alla prima review di un'app: come avviarla, raggiungerla e fermarla | sì, una volta: porta, comando di avvio, utenti di prova dai dati di seed |
+| `.ai/memory/`, più un blocco in `AGENTS.md`, una riga `@AGENTS.md` in `CLAUDE.md`, una riga in `.gitignore` | alla prima chiusura (o all'impostazione della memoria) | la memoria del progetto e le sue regole, per qualsiasi agente |
+| `.ai/BACKLOG.md` | a una chiusura, solo ciò a cui dici sì | niente da fare |
+
+## Uso quotidiano
+
+| Vuoi | Scrivi |
 |---|---|
-| `/sdd:go [--auto] [cosa vuoi]` | Il punto d'ingresso. Avvia un lavoro nuovo dalla tua descrizione, oppure riprende la feature attiva se lo lanci senza argomenti. In uno spazio di lavoro che raggruppa più progetti, pianifica una feature che li attraversa. |
-| `/sdd:status` | Solo lettura: la feature attiva, la sua fase, l'avanzamento dei task, lo stato della review e cosa farà `/sdd:go` dopo. |
-| `/sdd:docs [cartella] [istruzioni]` | Scrive la documentazione tecnica del codice per le persone: una pagina per feature più un sito HTML in un solo file. Fuori dal ciclo della feature. |
+| Una nuova feature | `/sdd:go i clienti possono salvare articoli in una lista desideri` |
+| Correggere un bug | `/sdd:go il totale dell'ordine ignora lo sconto` |
+| Controllare a fondo un'area | `/sdd:go verifica i permessi delle pagine di amministrazione` |
+| Un lavoro grande | `/sdd:go un'area clienti: ordini, resi e fatture` |
+| Cambiare una feature chiusa | `/sdd:go {feature} {la modifica}` |
+| Riprendere dopo una pausa | `/sdd:go` |
+| Vedere a che punto sei | `/sdd:status` |
+| Nessuna domanda, risposte consigliate | `/sdd:go --auto {cosa vuoi}` |
+| Documentazione del codice, per persone | `/sdd:docs [cartella di destinazione] [istruzioni]` |
 
-## Come funziona
+go riconosce il tipo di lavoro dalle tue parole; quando non ci riesce, chiede una volta. Una sola feature è attiva per progetto: per lavorarne due in parallelo usa due branch o due worktree.
+
+## Cosa succede dopo `/sdd:go`
 
 ```mermaid
 flowchart LR
-    you(["Tu: /sdd:go"]) --> spec{{"Specifica<br/>la approvi tu"}}
+    you(["Tu: /sdd:go"]) --> spec{{"Specifica<br/>che approvi"}}
     spec --> plan["Planner<br/>task + mappa tecnica"]
     plan --> dev["Developer<br/>prima il test → codice → commit"]
-    dev --> review["Reviewer<br/>specifica, test, app accesa"]
-    review -->|problemi trovati| dev
+    dev --> review["Reviewer<br/>specifica, test, app avviata"]
+    review -->|problemi| dev
     review -->|approvata| close{{"Chiusura<br/>scegli tu: PR / merge / lascia"}}
 ```
 
-Il quadro completo (i tipi di lavoro, dove go si ferma, il compito di ogni agente, i file che lascia nel repository, la memoria e la ripresa) è in **[Come funziona sdd](./docs/how-it-works.it.md)**.
+**Ti viene chiesto solo:**
+
+1. **L'intervista**: una domanda alla volta, ognuna con una risposta consigliata.
+2. **La specifica**: requisiti, casi limite, cosa resta fuori e, quando sei sul branch principale, il nuovo branch su cui verrà costruita. Nessuna riga di codice prima che tu la approvi.
+3. **Il merge**: aprire una pull request, fare il merge o lasciare il branch com'è.
+
+Più una domanda che un agente non può risolvere da solo, e quali idee rimaste entrano nel backlog. `--auto` risponde a tutte con l'opzione consigliata, tranne il merge e le azioni distruttive.
+
+**Nel frattempo** go scrive una riga per ogni tappa:
+
+```text
+▶ Task 02 — codice sconto al checkout · sonnet, medium
+✓ Task 02 — commit 1a2b3c4
+▶ Review 2 · opus, high
+✓ Review 2 — NEEDS-CHANGES: 2 da correggere, 1 nit
+▶ Correzioni dopo la review 2 · opus, high
+✓ Correzioni — commit 5d6e7f8
+```
+
+**Alla fine** ricevi: cosa è cambiato, cosa è stato verificato e cosa no, cosa fare a mano (migrazioni, variabili), le decisioni prese e come provare la feature nell'app avviata.
+
+Chiudi la sessione quando vuoi: lo stato sta in `.ai/` e `/sdd:go` riparte dal passo successivo.
+
+Dettagli su ogni agente, sui file e sulla memoria: **[Come funziona sdd](./docs/how-it-works.it.md)**.
+
+## Memoria del progetto
+
+Quello che gli agenti imparano sul progetto resta nel repository, in Markdown semplice: i termini che usa il progetto, le decisioni con il loro perché, le trappole, le tue preferenze. Ogni sessione riparte da lì, e così ogni collega.
+
+```text
+.ai/memory/            nel repository, condivisa con il team
+├── MEMORY.md          l'indice: una riga per area
+└── checkout.md        un file per area del prodotto
+.ai/memory.local/      personale, ignorata da git, stessa struttura
+```
+
+Un file di area:
+
+```markdown
+# Checkout
+
+Carrello, codici sconto e pagamento.
+
+## Terms
+
+### Codice sconto
+Un codice che il cliente scrive al checkout per abbassare il totale. Uno per ordine.
+_Avoid_: coupon (il marketing lo usa per i buoni stampati)
+
+## Decisions
+
+- **Totale arrotondato una volta**: il totale si arrotonda solo alla fine, mai riga per riga. Why: l'arrotondamento per riga sbagliava di un centesimo sugli ordini grandi.
+
+## Gotchas
+
+- **Sandbox dei pagamenti**: la sandbox rifiuta importi sotto 0,50; i test usano 1,00 o più.
+```
+
+### Come funziona
+
+| Quando | Cosa succede |
+|---|---|
+| All'inizio di ogni sessione | sdd carica i due indici in Claude Code; l'agente apre il file di un'area prima di lavorarci. |
+| Quando partono planner, developer e reviewer | Ricevono gli stessi indici. Specifica e piano usano i termini fissati, mai i loro sinonimi. |
+| In qualsiasi sessione, quando le regole sono in `AGENTS.md` | Quando correggi l'agente, esprimi una preferenza o chiarisci un termine, lo annota senza che tu lo chieda: in `.ai/memory/` se serve a un collega, altrimenti in `.ai/memory.local/`. |
+| Una review approva una feature | Il reviewer aggiunge le decisioni e le trappole che la feature ha insegnato e cancella le voci che il nuovo codice ha reso false. |
+| La chiusura | Vedi ogni riga aggiunta o tolta, parola per parola, prima della domanda sul merge. La memoria entra nel commit di chiusura. |
+| Un altro agente di programmazione lavora sul progetto | Segue le stesse regole, scritte nell'`AGENTS.md` del progetto. |
+
+Non contiene mai segreti, credenziali o dati dei clienti, né ciò che il repository dice già (struttura del codice, storia git, specifiche).
+
+### Come si configura
+
+| Vuoi | Fai così |
+|---|---|
+| Impostarla subito e portarci la memoria di Claude Code | `/sdd:go imposta la memoria del progetto`. Scrive le regole in `AGENTS.md`, aggiunge `@AGENTS.md` al `CLAUDE.md` e `.ai/memory.local/` al `.gitignore`, sposta i ricordi di Claude Code nei file di area, spegne la memoria propria di Claude Code (`"autoMemoryEnabled": false` in `.claude/settings.json`) e chiede prima di fare commit. Senza questo passo la memoria nasce alla prima chiusura che ha qualcosa da registrare, senza importare nulla. |
+| Tenere accesa anche la memoria di Claude Code | Metti `"autoMemoryEnabled": true` in `.claude/settings.json` prima dell'impostazione: un valore già presente viene mantenuto. |
+| La memoria solo sulla tua macchina | Aggiungi `.ai/memory/` al `.gitignore`. |
+| Correggere o cancellare una voce | Modifica a mano il file di area, oppure dillo all'agente ("dimentica che…", "d'ora in poi…"). Aggiorna anche l'indice. |
+| L'indice caricato per intero a ogni avvio | Tieni poche aree e l'indice corto: oltre circa 9.000 caratteri viene caricato tagliato. |
 
 ## Aggiornamenti
 
-I plugin installati si aggiornano quando esce una nuova versione. Per restare su una versione, aggiungi `"ref": "vX.Y.Z"` (un [tag di rilascio](https://github.com/gorec96/sdd-skills/releases)) al `source` nelle impostazioni qui sopra.
+I plugin installati si aggiornano quando esce una nuova versione. Per restare su una versione, aggiungi `"ref": "vX.Y.Z"` (un [tag di release](https://github.com/gorec96/sdd-skills/releases)) alla `source` nelle impostazioni sopra.
 
 ## Licenza
 

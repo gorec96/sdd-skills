@@ -91,8 +91,9 @@ def subagent(raw):
         d = json.loads(raw)
     except ValueError:
         return ""
-    root = d.get("cwd") or os.getcwd()
-    if d.get("agent_type") not in MEMORY_AGENTS or not os.path.isdir(os.path.join(root, ".ai")):
+    from guard import project  # beside this file: one lookup of the project's root for every hook
+    root = project(d)
+    if d.get("agent_type") not in MEMORY_AGENTS or not root:
         return ""
     text = subagent_context(root)
     # ensure_ascii=False: an escaped accent takes six characters and would push the output past the 10,000 limit
@@ -100,6 +101,7 @@ def subagent(raw):
 
 
 def selftest():
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)  # the session running the selftest may set it
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "bare"))
         assert workflow_state(os.path.join(tmp, "bare")) == []  # no active feature, nothing else to say
@@ -118,6 +120,11 @@ def selftest():
         assert out["hookEventName"] == "SubagentStart" and "- [Dates](dates.md)" in out["additionalContext"]
         assert start("sdd:scanner") == "" and start("Explore") == "" and start(None) == "", "only the phase agents in MEMORY_AGENTS"
         assert subagent("not json") == ""
+        os.makedirs(os.path.join(bare, "src"))
+        os.environ["CLAUDE_PROJECT_DIR"] = bare
+        moved = subagent(json.dumps({"cwd": os.path.join(bare, "src"), "agent_type": "sdd:planner"}))
+        assert "- [Dates](dates.md)" in moved, "after `cd src` in the main session: the indexes still reach the agent"
+        os.environ.pop("CLAUDE_PROJECT_DIR")
         with open(os.path.join(bare, ".ai", "memory", "MEMORY.md"), "w", encoding="utf-8") as f:
             f.write("".join(f"- [Àrea {i}](a{i}.md): perché è così · terms: Città\n" for i in range(400)))
         assert len(start("sdd:reviewer")) < 10000, "accents stay one character: the output fits Claude Code's limit"
@@ -133,8 +140,9 @@ def main():
         if out:
             print(out)
         return 0
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    if not os.path.isdir(os.path.join(root, ".ai")):
+    from guard import project
+    root = project({"cwd": os.getcwd()})
+    if not root:
         return 0
 
     lines = workflow_state(root)

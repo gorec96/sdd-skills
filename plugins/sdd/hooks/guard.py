@@ -4,7 +4,8 @@
     guard.py pre    PreToolUse on Write|Edit|NotebookEdit: blocks (exit 2, the reason on stderr for the agent) a
                     write the agent's role forbids — the developer editing progress.txt by hand (it goes through
                     `flow.py set`), the reviewer writing outside REVIEW.md, the memory, the run recipe and its run
-                    file, or setting REVIEW.md to DRAFT (the developer's `flow.py address` does).
+                    file — outside the project too, satellite repositories included —, or setting REVIEW.md to
+                    DRAFT (the developer's `flow.py address` does).
     guard.py stop   SubagentStop: sends a phase agent back once when its brief names a `Run file:` that it did
                     not write during this run (agent-protocol.md § Closing message) — since go's last message to
                     it when go resumed it with an answer: the file written for the question does not count.
@@ -25,15 +26,34 @@ PROGRESS = re.compile(r"^\.ai/features/.+/progress\.txt$")
 DRAFT = re.compile(r"^status:\s*DRAFT\s*$", re.M)
 
 
+def project(d):
+    """The project's root: CLAUDE_PROJECT_DIR, where the session started, when it holds `.ai/`, else the hook's `cwd`.
+    `cwd` follows the agent's `cd`: alone, a `cd src` would leave the guard looking for `.ai/` in `src/`."""
+    for root in (os.environ.get("CLAUDE_PROJECT_DIR"), d.get("cwd")):
+        if root and os.path.isdir(os.path.join(root, ".ai")):
+            return root
+    return ""
+
+
 def pre(d):
     """The reason to block this write, or None."""
-    agent, root, inp = d.get("agent_type") or "", d.get("cwd") or "", d.get("tool_input") or {}
+    agent, root, inp = d.get("agent_type") or "", project(d), d.get("tool_input") or {}
     path = inp.get("file_path") or inp.get("notebook_path")
-    if not agent.startswith("sdd:") or not path or not os.path.isdir(os.path.join(root, ".ai")):
+    if not agent.startswith("sdd:") or not path or not root:
         return None
-    rel = os.path.relpath(os.path.abspath(os.path.join(root, path)), os.path.abspath(root))
-    if rel.startswith(".."):
-        return None
+    # a relative path is relative to where the agent is, not to the project's root
+    target = os.path.abspath(os.path.join(d.get("cwd") or root, path))
+    # real paths on both sides: the session may start from a link to the project, and the agent write the real path
+    real, ai = os.path.realpath(target), os.path.realpath(os.path.join(root, ".ai"))
+    if real.startswith(ai + os.sep):  # .ai may link to another checkout: its real path is still the project's .ai/
+        rel = os.path.join(".ai", os.path.relpath(real, ai))
+    else:
+        rel = os.path.relpath(real, os.path.realpath(root))
+    if rel == ".." or rel.startswith(".." + os.sep):
+        if agent == "sdd:reviewer":
+            return (f"The reviewer is read-only outside the project too, satellite repositories included: not {target} "
+                    f"(reviewer.md § Principles). Report the problem as a finding instead.")
+        return None  # the developer writes a satellite task's code in its own repository
     if agent == "sdd:developer" and PROGRESS.match(rel):
         return f"{rel} changes only through `flow.py set NN STATUS` (developer.md §1): run it instead of editing the file."
     if agent == "sdd:reviewer":
@@ -92,8 +112,8 @@ def stop(d):
     b = brief(d.get("agent_transcript_path") or "")
     if not b:
         return None
-    project, run, start = b
-    path = os.path.abspath(os.path.join(project or d.get("cwd") or "", run))  # abspath: .ai may be a symlink
+    where, run, start = b
+    path = os.path.abspath(os.path.join(where or project(d) or d.get("cwd") or "", run))  # abspath: .ai may be a symlink
     if os.path.isfile(path) and os.path.getmtime(path) >= start - 1:
         return None
     return (f"Your brief's run file {run} was not written in this run. Write your closing message whole to it "
@@ -102,8 +122,10 @@ def stop(d):
 
 def selftest():
     import tempfile
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)  # the session running the selftest may set it
     with tempfile.TemporaryDirectory() as root:
         os.makedirs(os.path.join(root, ".ai/features/f"))
+        os.makedirs(os.path.join(root, "src"))
         w = lambda agent, path, **inp: pre({"agent_type": agent, "cwd": root, "tool_input": {"file_path": path, **inp}})
         assert w("sdd:developer", ".ai/features/f/progress.txt"), "developer by hand"
         assert w("sdd:developer", os.path.join(root, ".ai/features/back/f/progress.txt")), "absolute path, category prefix"
@@ -112,8 +134,11 @@ def selftest():
         assert w("sdd:developer", "src/a.js") is None
         assert w("sdd:reviewer", "src/a.js"), "reviewer on code"
         for ok in (".ai/features/f/REVIEW.md", ".ai/memory/dates.md", ".ai/memory.local/x.md", ".ai/.runs/f/review-1.md",
-                   ".claude/skills/verify/SKILL.md", "../sibling/x.js"):
+                   ".claude/skills/verify/SKILL.md"):
             assert w("sdd:reviewer", ok, content="x") is None, ok
+        assert w("sdd:reviewer", "../sibling/x.js", content="x"), "reviewer outside the project: a satellite repository"
+        assert w("sdd:reviewer", "/tmp/x.js", content="x"), "reviewer outside the project: anywhere"
+        assert w("sdd:developer", "../sibling/x.js") is None, "the developer writes a satellite task's code"
         assert w("sdd:reviewer", ".ai/features/f/REVIEW.md", content="---\nfeature: f\nstatus: DRAFT\n---\n"), "DRAFT"
         assert w("sdd:reviewer", ".ai/features/f/REVIEW.md", content="---\nstatus: APPROVED\n---\nstatus: DRAFT\n") is None, "body"
         assert w("sdd:reviewer", ".ai/features/f/REVIEW.md", old_string="status: DRAFT", new_string="status: APPROVED") is None
@@ -122,6 +147,32 @@ def selftest():
         assert nb("sdd:reviewer") and nb("sdd:reviewer") == w("sdd:reviewer", "notebooks/a.ipynb"), "NotebookEdit: same rule as Write"
         assert nb("sdd:developer") is None
         assert pre({"agent_type": "sdd:reviewer", "cwd": os.path.join(root, "nope"), "tool_input": {"file_path": "a"}}) is None, "no .ai/"
+        os.environ["CLAUDE_PROJECT_DIR"] = root
+        moved = lambda agent, path: pre({"agent_type": agent, "cwd": os.path.join(root, "src"), "tool_input": {"file_path": path}})
+        assert moved("sdd:reviewer", os.path.join(root, "src/a.js")), "after `cd src`: the guard still finds the project"
+        assert moved("sdd:reviewer", "a.js"), "after `cd src`: a relative path is resolved from there"
+        assert moved("sdd:developer", "../.ai/features/f/progress.txt"), "after `cd src`: progress.txt still guarded"
+        assert moved("sdd:reviewer", "../.ai/features/f/REVIEW.md") is None, "after `cd src`: REVIEW.md still allowed"
+        os.environ["CLAUDE_PROJECT_DIR"] = os.path.join(root, "nope")
+        assert w("sdd:reviewer", "src/a.js"), "CLAUDE_PROJECT_DIR without .ai/: the cwd is used"
+        os.environ.pop("CLAUDE_PROJECT_DIR")
+
+        with tempfile.TemporaryDirectory() as linked:  # .ai linked to another checkout's folder
+            os.makedirs(os.path.join(linked, "real-ai/features/f"))
+            os.symlink(os.path.join(linked, "real-ai"), os.path.join(linked, ".ai"))
+            real = lambda agent, rel: pre({"agent_type": agent, "cwd": linked,
+                                           "tool_input": {"file_path": os.path.join(linked, "real-ai", rel), "content": "x"}})
+            assert real("sdd:reviewer", "features/f/REVIEW.md") is None, "REVIEW.md through .ai's real path"
+            assert real("sdd:developer", "features/f/progress.txt"), "progress.txt through .ai's real path"
+        with tempfile.TemporaryDirectory() as tmp:  # the session started from a link to the project
+            os.makedirs(os.path.join(tmp, "real/.ai/features/f"))
+            os.symlink(os.path.join(tmp, "real"), os.path.join(tmp, "link"))
+            via = lambda agent, path: pre({"agent_type": agent, "cwd": os.path.join(tmp, "link"),
+                                           "tool_input": {"file_path": path, "content": "x"}})
+            assert via("sdd:reviewer", os.path.join(tmp, "real/.claude/skills/verify/SKILL.md")) is None, "recipe, real path"
+            assert via("sdd:reviewer", os.path.join(tmp, "link/.claude/skills/verify/SKILL.md")) is None, "recipe, link path"
+            assert via("sdd:reviewer", os.path.join(tmp, "real/src/a.js")), "code, real path"
+            assert via("sdd:developer", os.path.join(tmp, "real/.ai/features/f/progress.txt")), "progress.txt, real path"
 
         tr = os.path.join(root, "agent.jsonl")
         now = datetime.datetime.now(datetime.timezone.utc)
