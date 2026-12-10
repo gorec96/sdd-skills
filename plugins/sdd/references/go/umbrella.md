@@ -119,6 +119,8 @@ Slices ({N} projects, topologically ordered)
   02. {project}  — {mission}  (owns: {contract side}; depends on: {…}; size)
 ```
 
+Under the plan, one line per neighbour holding `.mcp.json` or `.claude/settings.json`: its part's agents run as sessions of their own there, so its MCP servers and hooks will run (approving the plan approves them).
+
 Ask: `"Does this look right? Anything to add, remove, rename, or reorder before I save?"` Apply revisions, repeat until explicit approval.
 
 ## 6. Save

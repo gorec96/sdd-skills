@@ -80,11 +80,14 @@ def pre(d):
     return None
 
 
-def brief(transcript):
-    """(Project, Run file, start as epoch seconds) from the agent's first message, or None."""
+def brief(transcript, main=False):
+    """(Project, Run file, start as epoch seconds) from the agent's first message, or None. `main`: the transcript of
+    an agent go launched as a session of its own (`claude -p --agent`), whose first lines are session records."""
     try:
         with open(transcript, encoding="utf-8") as f:
             first = json.loads(f.readline())
+            while main and first.get("type") != "user":
+                first = json.loads(f.readline())
     except (OSError, ValueError):
         return None
     content = (first.get("message") or {}).get("content")
@@ -98,19 +101,21 @@ def brief(transcript):
         start = datetime.datetime.fromisoformat(first["timestamp"].replace("Z", "+00:00")).timestamp()
     except (KeyError, ValueError, AttributeError):
         start = 0
-    return (project.group(1).strip() if project else first.get("cwd") or ""), run.group(1), max(start, resumed(transcript))
+    return (project.group(1).strip() if project else first.get("cwd") or ""), run.group(1), max(start, resumed(transcript, main))
 
 
-def resumed(transcript):
-    """Epoch seconds of the last message go sent into the agent (an answer to its question), 0 when there is none."""
+def resumed(transcript, main=False):
+    """Epoch seconds of the last message go sent into the agent (an answer to its question), 0 when there is none.
+    `main`: a session of its own, resumed with `claude -p -r`: the answer is a plain prompt there."""
     last = 0
     try:
         with open(transcript, encoding="utf-8") as f:
             for line in f:
-                if '"coordinator"' not in line:
+                if '"coordinator"' not in line and not (main and '"user"' in line):
                     continue
                 d = json.loads(line)
-                if (d.get("origin") or {}).get("kind") == "coordinator":
+                prompt = main and d.get("type") == "user" and isinstance((d.get("message") or {}).get("content"), str)
+                if prompt or (d.get("origin") or {}).get("kind") == "coordinator":
                     last = max(last, datetime.datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")).timestamp())
     except (OSError, ValueError, KeyError, AttributeError):
         pass
@@ -121,7 +126,8 @@ def stop(d):
     """The reason to send the agent back, or None."""
     if not (d.get("agent_type") or "").startswith("sdd:") or d.get("stop_hook_active"):
         return None
-    b = brief(d.get("agent_transcript_path") or "")
+    main = not d.get("agent_transcript_path")  # Stop of an agent run as a session of its own: its transcript is the session's
+    b = brief(d.get("agent_transcript_path") or d.get("transcript_path") or "", main)
     if not b:
         return None
     where, run, start = b
@@ -221,6 +227,21 @@ def selftest():
         assert s() and "dev-01.md" in s(), "the file holds the question: after the answer it must be written again"
         os.utime(run, (now.timestamp() + 3700,) * 2)
         assert s() is None, "written after the answer"
+        # an agent go launched as a session of its own: Stop (not SubagentStop), the session's transcript, records first
+        mt = os.path.join(root, "session.jsonl")
+        with open(mt, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "agent-setting", "agentSetting": "sdd:developer"}) + "\n" + json.dumps({"type": "user", "timestamp": now.isoformat().replace("+00:00", "Z"),
+                    "message": {"role": "user", "content": f"Plugin: /p\nProject: {root}\nRun file: .ai/.runs/f/dev-02.md\n\nTask: 02-b"}}) + "\n")
+        m = lambda: stop({"hook_event_name": "Stop", "agent_type": "sdd:developer", "transcript_path": mt, "cwd": root})
+        assert m() and "dev-02.md" in m(), "session agent: run file missing"
+        run2 = os.path.join(root, ".ai/.runs/f/dev-02.md")
+        with open(run2, "w") as f:
+            f.write("## Outcome\n")
+        assert m() is None, "session agent: written in this run"
+        with open(mt, "a", encoding="utf-8") as f:  # resumed with claude -p -r: the answer is a plain prompt
+            f.write(json.dumps({"type": "user", "timestamp": later, "message": {"role": "user", "content": "Answer: x"}}) + "\n")
+        assert m(), "session agent: after the answer the run file must be written again"
+        assert stop({"hook_event_name": "Stop", "transcript_path": mt, "cwd": root}) is None, "go's own session: no agent type"
         assert stop({"agent_type": "sdd:scanner", "agent_transcript_path": "/nope"}) is None, "no brief"
         assert stop({"agent_type": "Explore", "agent_transcript_path": tr}) is None
     print("guard selftest ok")

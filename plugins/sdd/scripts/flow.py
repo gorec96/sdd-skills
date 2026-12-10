@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mechanical steps of /sdd:go and its phase agents, done by code instead of prose.
 
-    flow.py step     [--root DIR] [--feature NAME] [--continue] [--peek] [--auto] [--reported]
+    flow.py step     [--root DIR] [--feature NAME] [--home DIR] [--continue] [--peek] [--auto] [--reported] [--alone]
     flow.py scope    [--root DIR] [--feature NAME] [--full]
     flow.py verdict  [--root DIR] [--feature NAME]
     flow.py next     [TASK] [--root DIR] [--feature NAME]
@@ -31,7 +31,11 @@ step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, r
          `umbrella: next PROJECT · ROOT` line when the feature is one part of work across projects and another
          project's part is still open: go goes on there, with --root ROOT. On any other step, `umbrella: waits on PROJECT · ROOT`
          when this part depends on another project's part that is not built yet: go asks which one first, and
-         --alone records that the user goes on here (the line is not printed again until the close).
+         --alone records that the user goes on here (the line is not printed again until the close). With --home, the folder go's
+         session runs in, and a launch whose --root is another project: `launch: session ID` and the `command:` that starts
+         the agent as a Claude Code session of its own inside ROOT (its brief written to .ai/.runs/{feature}/NAME.brief,
+         its output to NAME.out), so it gets that project's MCP servers, skills, settings and memory; a pending question of
+         such an agent adds the `resume:` command, which sends .ai/.runs/{feature}/answer.md back into the same session.
          --peek prints the same and writes nothing (go's load-time context). Every answer but done carries a `mode:`
          line, `decide` once a step got --auto (recorded in .ai/.runs/{feature}/mode, so a resume keeps it), else
          `ask`. A question an agent asked and the user has not answered yet (`pending`) makes it `step: question`, with
@@ -101,9 +105,11 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from state import (contract, next_part, depends_on, disputed, facts, frontmatter, git, git_head, match, next_task, open_findings,  # noqa: E402
@@ -423,14 +429,100 @@ def mode(root, feature):
     return "mode: decide" if (read(os.path.join(runs_dir(root, feature), "mode")) or "").strip() == "decide" else "mode: ask"
 
 
+PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def session_launch(root, feature, lines_, peek, home):
+    """The launch of a phase agent as a Claude Code session of its own inside `root` — another project than the one go
+    runs in: there it has that project's MCP servers, skills, settings, hooks and memory, which an agent of go's session
+    never gets. Writes the brief to a file and records the session id (for pulse and a resume); [] under peek."""
+    binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or ""
+    perm = session_mode(home)
+    if not os.access(binary, os.X_OK):
+        return ["launch: agent — no claude command to start a session of its own"]
+    if perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
+        return [f"launch: agent — this session's permission mode is {perm or 'unknown'}: a session of its own could not ask for permissions"]
+    if peek:
+        return ["launch: session"] + runs_there(root)
+    get = lambda key: next(l.split(": ", 1)[1] for l in lines_ if l.startswith(key + ": "))
+    agent, run_file, model, effort = get("agent"), get("run file"), get("model"), get("effort")
+    runs = runs_dir(root, feature, create=True)
+    stem = os.path.splitext(os.path.basename(run_file))[0]
+    language = (read(os.path.join(root, ".ai/.language")) or "en").strip() or "en"
+    with open(os.path.join(runs, stem + ".brief"), "w", encoding="utf-8") as f:
+        f.write(f"Plugin: {PLUGIN}\nProject: {root}\nFeature: {feature}\nLanguage: {language}\n"
+                f"Mode: {get('mode')}\n"
+                f"Run file: {run_file}\n\n{get('job')}\n")
+    sid = str(uuid.uuid4())
+    with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
+        f.write(f"{sid} {agent} {model} {effort} {run_file} {perm} {now()}\n")
+    rel = f".ai/.runs/{feature}/{stem}"
+    cmd = (f"cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {rel}.brief)\" --agent {agent} --model {model} --effort {effort} "
+           f"--permission-mode {perm} --plugin-dir {shlex.quote(PLUGIN)} --session-id {sid} --output-format json > {rel}.out 2> {rel}.err")
+    return [f"launch: session {sid}", f"command: {cmd}"] + runs_there(root)
+
+
+def transcripts(sid):
+    base = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
+    return glob.glob(os.path.join(base, "*", sid + ".jsonl")) if sid else []
+
+
+def session_mode(home):
+    """The permission mode go's session runs in: the last one its transcript records — Claude Code writes one only when
+    it differs from the settings (measured on 2.1.341) —, else the settings' `defaultMode`; "" when unknown."""
+    mode = ""
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    for path in (os.path.join(config, "settings.json"), os.path.join(home, ".claude/settings.json"), os.path.join(home, ".claude/settings.local.json")):
+        try:
+            mode = (json.loads(read(path) or "{}").get("permissions") or {}).get("defaultMode") or mode
+        except (ValueError, AttributeError):
+            continue
+    for tr in transcripts(os.environ.get("CLAUDE_CODE_SESSION_ID")):
+        with open(tr, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                found = re.findall(r'"permissionMode":"([A-Za-z]+)"', line)
+                mode = found[-1] if found else mode
+    return mode
+
+
+def runs_there(root):
+    """What of the project's own a session there executes: the user approves code of others running."""
+    hooked = [n for n in (".claude/settings.json", ".claude/settings.local.json") if '"hooks"' in (read(os.path.join(root, n)) or "")]
+    found = ([".mcp.json (its MCP servers)"] if os.path.exists(os.path.join(root, ".mcp.json")) else []) + [f"{n} (its hooks)" for n in hooked]
+    return [f"runs there: {', '.join(found)}"] if found else []
+
+
+def launched(root, feature):
+    """{session id: (agent, model, effort, run file)} of the agents go launched as sessions of their own."""
+    out = {}
+    for line in (read(os.path.join(runs_dir(root, feature), "launched")) or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 7:
+            out[parts[0]] = tuple(parts[1:6])
+    return out
+
+
 def pending(root, feature, agent=None, run_file=None):
     """Record (agent and run file given) or read the question an agent stopped on; [] when none."""
     path = os.path.join(runs_dir(root, feature), "pending")
     if agent:
         with open(os.path.join(runs_dir(root, feature, create=True), "pending"), "w", encoding="utf-8") as fh:
             fh.write(f"agent: {agent}\nrun file: {run_file}\n")
-        return [f"pending: {agent} · {run_file}"]
-    return [l for l in (read(path) or "").splitlines() if l.startswith(("agent: ", "run file: "))]
+        return [f"pending: {agent} · {run_file}"] + resume(root, feature, agent)
+    asked = [l for l in (read(path) or "").splitlines() if l.startswith(("agent: ", "run file: "))]
+    return asked + resume(root, feature, asked[0].split(": ", 1)[1] if asked and asked[0].startswith("agent: ") else "")
+
+
+def resume(root, feature, sid):
+    """The command that sends .ai/.runs/{feature}/answer.md back into an agent go launched as a session of its own."""
+    session = launched(root, feature).get(sid)
+    if not session:
+        return []
+    rel = f".ai/.runs/{feature}/{os.path.splitext(os.path.basename(session[3]))[0]}"
+    binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
+    return [f"resume: cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat .ai/.runs/{feature}/answer.md)\" -r {sid} --agent {session[0]} "
+            f"--model {session[1]} --effort {session[2]} --permission-mode {session[4]} --plugin-dir {shlex.quote(PLUGIN)} "
+            f"--output-format json > {rel}.out 2> {rel}.err"]
 
 
 def answered(root, feature):
@@ -455,13 +547,13 @@ def stalled(root, feature, verb, arg):
     return False
 
 
-def step(root, feature, cont=False, peek=False, auto=False, reported=False, alone=False):
+def step(root, feature, cont=False, peek=False, auto=False, reported=False, alone=False, home=None):
     """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
     `reported`: problems found using a closed feature — a review of those alone instead of done."""
     f = facts(root, feature)
     verb, arg, why = f["move"]
     if reported and verb != "done":
-        return step(root, feature, cont, peek, auto) + ["reported: ignored — the feature is not closed"]
+        return step(root, feature, cont, peek, auto, home=home) + ["reported: ignored — the feature is not closed"]
     if reported:
         verb, why = "review", "problems reported on a closed feature"
     if verb == "done":
@@ -471,11 +563,14 @@ def step(root, feature, cont=False, peek=False, auto=False, reported=False, alon
         return (["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
                 + ([f"umbrella: next {part[0]} · {part[1]}"] if part else []))
     # this part needs another project's part, not built yet: go asks which first — once: `step --alone` records the answer
-    alone = os.path.join(runs_dir(root, feature), "alone")
+    alone_file = os.path.join(runs_dir(root, feature), "alone")
     if alone and not peek:
         open(os.path.join(runs_dir(root, feature, create=True), "alone"), "w").close()
-    part = None if reported or os.path.exists(alone) else next_part(root, f)
-    return step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported) + ([f"umbrella: waits on {part[0]} · {part[1]}"] if part else [])
+    part = None if reported or os.path.exists(alone_file) else next_part(root, f)
+    out = step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported)
+    if home and os.path.realpath(home) != os.path.realpath(root) and any(l.startswith("model: ") for l in out):  # a launch, not a question's "agent:" record
+        out += session_launch(root, feature, out, peek, home)  # a part in another project: its agent runs as a session there
+    return out + ([f"umbrella: waits on {part[0]} · {part[1]}"] if part else [])
 
 
 def step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported):
@@ -707,6 +802,18 @@ def pulse(root, feature, clock=None):
         sids.append(sid)
     base = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
     found = []
+
+    def described(title, lead, first, last, n, waiting, recent):
+        lines = [f"{lead}{title} · running {mins(first)} min · {n} tool call(s)"]
+        own = [w for w in waiting.values() if not w[1].startswith("Agent")]  # an agent it launched is a wait, not a stall
+        if own:
+            lines.append(f"{lead}  waiting on {len(own)} call(s), the oldest for {mins(min(own)[0])} min: {min(own)[1]}")
+        elif waiting:
+            lines.append(f"{lead}  waiting on {len(waiting)} agent(s) it launched")
+        else:
+            lines.append(f"{lead}  last line {mins(last)} min ago" + (f", after: {recent}" if recent else ""))
+        return lines
+
     for s in sids:
         for meta in glob.glob(os.path.join(base, "*", s, "subagents", "*.meta.json")):
             try:
@@ -718,18 +825,22 @@ def pulse(root, feature, clock=None):
                 if info.get("finished") or done or not first or mins(last) > 720:
                     continue
                 lead = "  ↳ " if (info.get("spawnDepth") or 1) > 1 else ""
-                lines = [f"{lead}{str(info.get('agentType', 'agent')).split(':')[-1]} · {info.get('description', '')} · "
-                         f"running {mins(first)} min · {n} tool call(s)"]
-                own = [w for w in waiting.values() if not w[1].startswith("Agent")]  # an agent it launched is a wait, not a stall
-                if own:
-                    lines.append(f"{lead}  waiting on {len(own)} call(s), the oldest for {mins(min(own)[0])} min: {min(own)[1]}")
-                elif waiting:
-                    lines.append(f"{lead}  waiting on {len(waiting)} agent(s) it launched")
-                else:
-                    lines.append(f"{lead}  last line {mins(last)} min ago" + (f", after: {recent}" if recent else ""))
-                found.append((first, lines))
+                found.append((first, described(f"{str(info.get('agentType', 'agent')).split(':')[-1]} · {info.get('description', '')}",
+                                               lead, first, last, n, waiting, recent)))
             except (OSError, ValueError, AttributeError):  # a transcript or a timestamp out of shape: that agent is skipped
                 continue
+    if feature:  # agents go launched as sessions of their own in another project: their transcript is a main one
+        for s, (agent, _, _, run_file, _) in launched(root, feature).items():
+            stem = os.path.join(runs_dir(root, feature), os.path.splitext(os.path.basename(run_file))[0])
+            if os.path.exists(stem + ".out") and os.path.getsize(stem + ".out"):
+                continue  # the session printed its result: it ended
+            for tr in transcripts(s):
+                try:
+                    first, last, n, waiting, recent, done = activity(tr)
+                    if not (done or not first or mins(last) > 720):
+                        found.append((first, described(f"{agent.split(':')[-1]} · session in {os.path.basename(root)}", "", first, last, n, waiting, recent)))
+                except (OSError, ValueError, AttributeError):
+                    continue
     out = [l for _, lines in sorted(found) for l in lines]  # by start: a parent before the agents it launched
     seen = any(glob.glob(os.path.join(base, "*", s)) for s in sids)  # no transcript folder: Claude Code moved them, not "nobody runs"
     out = ["agents running:"] + out if out else ["agents running: none" if seen else "agents running: unknown (no Claude Code transcript found for this session)"]
@@ -751,7 +862,7 @@ def main(argv):
     given, args, i = {}, [], 0
     while i < len(argv):
         key, eq, value = argv[i].partition("=")
-        if key in ("--root", "--feature") and (eq or i + 1 < len(argv)):
+        if key in ("--root", "--feature", "--home") and (eq or i + 1 < len(argv)):
             given[key], i = (value, i + 1) if eq else (argv[i + 1], i + 2)
         else:
             args.append(argv[i])
@@ -784,7 +895,7 @@ def main(argv):
         if verb != "close":
             print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
             return 1
-    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts, "--alone" in opts),
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts, "--alone" in opts, given.get("--home")),
            "pending": lambda: pending(root, feature, rest[0], rest[1]),
            "answered": lambda: answered(root, feature),
            "scope": lambda: scope(root, feature, "--full" in opts),
@@ -1438,8 +1549,55 @@ def selftest():
                     "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
         assert step(api, "track") == ["step: done", "why: closed", f"umbrella: next web · {web}"], step(api, "track")
         assert step(web, "track", peek=True)[0] == "step: plan", "the next part runs its own loop, from the same session"
+        assert not any(l.startswith("launch:") for l in step(web, "track", peek=True, home=web)), "the session's own project: an agent of the session"
+        cfg2 = os.path.join(two, "cfg")
+        fake = os.path.join(two, "bin/claude")
+        write(two, {"bin/claude": "#!/bin/sh\n", "cfg/projects/api/go-session.jsonl": '{"type":"permission-mode","permissionMode":"acceptEdits"}\n'})
+        os.chmod(fake, 0o755)
+        path_was = os.environ.get("PATH", "")
+        os.environ.update(CLAUDE_CONFIG_DIR=cfg2, CLAUDE_CODE_SESSION_ID="go-session", PATH=os.path.dirname(fake) + os.pathsep + path_was)
+        assert step(web, "track", peek=True, home=api)[-1].startswith("launch: agent — this session's permission mode is acceptEdits"), "nobody would answer its prompts"
+        os.rename(os.path.join(cfg2, "projects/api/go-session.jsonl"), os.path.join(cfg2, "held"))  # no record: the mode equals the settings'
+        assert step(web, "track", peek=True, home=api)[-1].startswith("launch: agent — this session's permission mode is unknown")
+        write(api, {".claude/settings.local.json": '{"permissions": {"defaultMode": "auto"}}'})
+        assert step(web, "track", peek=True, home=api)[-1] == "launch: session", "the session folder's settings say auto"
+        os.remove(os.path.join(api, ".claude/settings.local.json"))
+        os.rename(os.path.join(cfg2, "held"), os.path.join(cfg2, "projects/api/go-session.jsonl"))
+        with open(os.path.join(cfg2, "projects/api/go-session.jsonl"), "a") as fh:
+            fh.write('{"type":"permission-mode","permissionMode":"auto"}\n')
+        assert step(web, "track", peek=True, home=api)[-1] == "launch: session" and not os.path.exists(os.path.join(web, ".ai/.runs/track/launched"))
+        out = step(web, "track", home=api)  # the session runs in api, the part is web's: its agent runs as a session inside web
+        sid = out[out.index(next(l for l in out if l.startswith("launch: session ")))].split()[-1]
+        cmd = next(l for l in out if l.startswith("command: "))[9:]
+        assert cmd.startswith(f"cd {web} && {fake} -p \"$(cat .ai/.runs/track/plan.brief)\" --agent sdd:planner --model opus --effort high --permission-mode auto") and f"--session-id {sid}" in cmd and cmd.endswith("> .ai/.runs/track/plan.out 2> .ai/.runs/track/plan.err"), cmd
+        brief_text = read(os.path.join(web, ".ai/.runs/track/plan.brief"))
+        assert not any(l.startswith("runs there:") for l in out), "nothing of its own to run"
+        write(web, {".mcp.json": "{}", ".claude/settings.json": '{"hooks": {}}'})
+        assert step(web, "track", peek=True, home=api)[-2:] == ["launch: session", "runs there: .mcp.json (its MCP servers), .claude/settings.json (its hooks)"]
+        assert brief_text == f"Plugin: {PLUGIN}\nProject: {web}\nFeature: track\nLanguage: en\nMode: ask\nRun file: .ai/.runs/track/plan.md\n\nPlan the feature.\n", brief_text
+        rec = pending(web, "track", sid, ".ai/.runs/track/plan.md")
+        assert rec[1].startswith(f"resume: cd {web} && ") and f" -r {sid} " in rec[1], "the resume command comes with the record: go may clear it before its next step"
+        q = step(web, "track", home=api)
+        assert q[0] == "step: question" and any(l.startswith(f"resume: cd {web} && {fake} -p \"$(cat .ai/.runs/track/answer.md)\" -r {sid} --agent sdd:planner --model opus --effort high --permission-mode auto") for l in q), q
+        answered(web, "track")
+        os.makedirs(os.path.join(cfg2, "projects/api/go-session"))
+        stamp = lambda m: f"2000-01-02T00:{m}:00.000Z"
+        write(cfg2, {f"projects/web/{sid}.jsonl": "\n".join(json.dumps(x) for x in (
+            {"type": "agent-setting", "agentSetting": "sdd:planner"},
+            {"type": "user", "timestamp": stamp("00"), "message": {"content": "Plugin: /p"}},
+            {"type": "assistant", "timestamp": stamp("05"), "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"description": "Map the code"}}]}})) + "\n"})
+        clock = datetime.datetime(2000, 1, 2, 0, 20, tzinfo=datetime.timezone.utc)
+        seen = pulse(web, "track", clock)
+        assert seen[:3] == ["agents running:", "planner · session in web · running 20 min · 1 tool call(s)", "  waiting on 1 call(s), the oldest for 15 min: Bash: Map the code"], seen
+        write(web, {".ai/.runs/track/plan.out": '{"result": "done"}'})
+        assert pulse(web, "track", clock)[0] == "agents running: none", "the session printed its result: ended"
+        os.environ.pop("CLAUDE_CONFIG_DIR")
+        os.environ["PATH"] = path_was
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
         write(two, {"api/.ai/features/track/SPEC.md": part.format("false", "../web")})
         assert step(web, "track", peek=True)[-1] == f"umbrella: waits on api · {api}" and "umbrella" not in " ".join(step(api, "track", peek=True))
+        assert step(web, "track")[-1] == f"umbrella: waits on api · {api}" and step(web, "track", peek=True)[-1] == f"umbrella: waits on api · {api}", "a step without --alone records no answer"
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
         assert "umbrella" not in " ".join(step(web, "track", alone=True)) and "umbrella" not in " ".join(step(web, "track", peek=True)), "--alone: asked once"
         shutil.rmtree(os.path.join(web, ".ai/.runs"))
         write(two, {"api/.ai/features/track/SPEC.md": part.format("true", "../web"),  # web approved and waiting for its close, api open
