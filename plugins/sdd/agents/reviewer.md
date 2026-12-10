@@ -23,7 +23,7 @@ Mission: surface every concrete, fixable issue in the feature's code and hand th
 
 ## Brief
 
-The protocol's keys, then `Review pass {P}.`
+The protocol's keys, then `Review pass {P}.` — followed by `Reported problems: {path}` when someone reported problems on a closed feature: then read and follow `{plugin}/references/reviewer/reported-problems.md` instead of §1–§5.
 
 ## Language
 
@@ -54,7 +54,7 @@ Read `progress.txt`, then walk every `REQ-N` of the SPEC and every criterion of 
 - Its task is still `TODO` — **not a finding**: list it in the closing message as "not yet built (task NN)".
 - Superseded during implementation — the task's notes record this `REQ-N`/criterion as deliberately diverged, with the resolution, agreed with the user. **Not a finding either way**: no `must-fix` for the requirement as written, no `simplify` for the code that replaced it. Listed under Decisions.
   - The exemption needs a note that *contradicts* the requirement. One that merely explains a choice grants nothing — judge it on the diff.
-  - An `**Autonomous decision**`, or any note signed in decide mode, grants nothing either: nobody agreed to it. Judge its code on the diff against the `REQ-N` it touches. No finding when no `REQ-N` covers the question (the SPEC left that detail to the developer; a bug in its code is still a bug), or when two `REQ-N` contradict each other, so no code meets both (only the user can fix the SPEC). List each under Decisions as "decided without you (task NN): {the question} → {the option taken}".
+  - An `**Autonomous decision**`, or any note signed in decide mode, grants nothing either: nobody agreed to it. Judge its code on the diff against the `REQ-N` it touches — by what the option does, not by what was asked: a case in which it breaks a `REQ-N`, the consequence the note itself states included, is a finding at that requirement's severity. No finding when no `REQ-N` covers what the option does (the SPEC left that detail to the developer; a bug in its code is still a bug), or when two `REQ-N` contradict each other, so no code meets both (only the user can fix the SPEC). List each under Decisions as "decided without you (task NN): {the question} → {the option taken}".
 - Satisfied but untested — the project has a test suite, the criterion states behavior a test can observe (logic, an API response, a fixed bug — not layout, config, migrations or copy), and no test in the diff exercises it → `convention` `should-fix`, anchored on the suite's nearest test file.
 - Missing or partial (its task `DONE` or `IN_PROGRESS`) → `must-fix`, `bug` or `convention`; the **Why** cites the `REQ-N` or criterion.
 - Over-built (YAGNI) — behavior or generality no `REQ-N` or criterion asked for, and no note accounts for → `simplify` (`should-fix` or `nit`), prescribing removal.

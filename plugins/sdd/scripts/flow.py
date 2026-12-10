@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mechanical steps of /sdd:go and its phase agents, done by code instead of prose.
 
-    flow.py step     [--root DIR] [--feature NAME] [--continue] [--peek] [--auto]
+    flow.py step     [--root DIR] [--feature NAME] [--continue] [--peek] [--auto] [--reported]
     flow.py scope    [--root DIR] [--feature NAME] [--full]
     flow.py verdict  [--root DIR] [--feature NAME]
     flow.py next     [TASK] [--root DIR] [--feature NAME]
@@ -33,7 +33,11 @@ step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, r
          `ask`. A question an agent asked and the user has not answered yet (`pending`) makes it `step: question`, with
          the agent and its run file, before any launch. A REVIEW.md finding heading the parser
          cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with `step: stop` and the headings, before
-         any write: go reports it instead of reviewing or closing.
+         any write: go reports it instead of reviewing or closing. --reported is for problems someone found using a
+         closed feature: instead of done it prints a review whose job names `.ai/.runs/{feature}/reported.md`, where go
+         then writes them — the reviewer checks those alone, and a verdict that does not approve reopens the feature, so
+         the next plain step is fix: no spec, no plan. The same report twice is never a stall. On a feature that is not
+         closed it changes nothing and adds the line `reported: ignored — the feature is not closed`.
 scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:` (plus the
          files of [ADDRESSED] findings and the tasks finished since), otherwise the diff since the
          SPEC's `base:` (branch diff when absent), then the feature-window commits when that diff is
@@ -392,7 +396,7 @@ def task_model(d, slug):
     return (OPUS, "Watch out for in its technical map, no Risk line") if m and "Watch out for" in m.group(0) else (SONNET, "no risk flagged")
 
 
-def brief(root, feature, verb, arg, why):
+def brief(root, feature, verb, arg, why, reported=False):
     """The agent, run file and job line of a launch, so go copies them into the brief instead of counting."""
     runs = runs_dir(root, feature)
     passes = len(glob.glob(os.path.join(runs, "review-*.md")))
@@ -406,6 +410,8 @@ def brief(root, feature, verb, arg, why):
         agent, job = "sdd:developer", "Fix the open review findings."
     else:
         agent, name, job = "sdd:reviewer", f"review-{passes + 1}.md", f"Review pass {passes + 1}."
+        if reported:
+            job += f" Reported problems: .ai/.runs/{feature}/reported.md"
     return [f"agent: {agent}", f"run file: .ai/.runs/{feature}/{name}", f"job: {job}"]
 
 
@@ -445,10 +451,15 @@ def stalled(root, feature, verb, arg):
     return False
 
 
-def step(root, feature, cont=False, peek=False, auto=False):
-    """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing."""
+def step(root, feature, cont=False, peek=False, auto=False, reported=False):
+    """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
+    `reported`: problems found using a closed feature — a review of those alone instead of done."""
     f = facts(root, feature)
     verb, arg, why = f["move"]
+    if reported and verb != "done":
+        return step(root, feature, cont, peek, auto) + ["reported: ignored — the feature is not closed"]
+    if reported:
+        verb, why = "review", "problems reported on a closed feature"
     if verb == "done":
         refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
         moved = contract(root, f)  # state.py's test: closed on a contract the hub has revised since
@@ -477,7 +488,7 @@ def step(root, feature, cont=False, peek=False, auto=False):
         return ["step: stop", f"why: {why}", m] + tail
     if n >= 3:
         return ["step: ask-continue", f"why: {n} reviews in a row did not approve", m] + tail
-    if not peek and stalled(root, feature, verb, arg):
+    if not peek and not reported and stalled(root, feature, verb, arg):  # a second report at the same commit is new input, not a stall
         return ["step: stop", f"why: the last {verb} run changed nothing (same commit, same tasks and findings); "
                 "/sdd:go again retries it once", m] + tail
     if verb == "dev":
@@ -487,7 +498,7 @@ def step(root, feature, cont=False, peek=False, auto=False):
     head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model), f"why: {why}"]
     if verb == "fix":
         head.append(f"open: {arg}")
-    return head + brief(root, feature, verb, arg, why) + [m] + tail
+    return head + brief(root, feature, verb, arg, why, reported) + [m] + tail
 
 
 def reopen(d):
@@ -729,7 +740,7 @@ def main(argv):
         else:
             args.append(argv[i])
             i += 1
-    flags = {"step": ("--continue", "--peek", "--auto"), "scope": ("--full",)}.get(args[0] if args else "", ())
+    flags = {"step": ("--continue", "--peek", "--auto", "--reported"), "scope": ("--full",)}.get(args[0] if args else "", ())
     opts = {a for a in args[1:] if a in flags}
     args = [a for a in args if a not in opts]
     cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse",
@@ -757,7 +768,7 @@ def main(argv):
         if verb != "close":
             print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
             return 1
-    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts),
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts),
            "pending": lambda: pending(root, feature, rest[0], rest[1]),
            "answered": lambda: answered(root, feature),
            "scope": lambda: scope(root, feature, "--full" in opts),
@@ -1094,6 +1105,13 @@ def selftest():
         assert not os.path.exists(os.path.join(root, ".ai/.runs/g")), "the close deletes the closing messages"
         assert not git(root, "status", "--porcelain"), "the close leaves the tree clean"
         assert "completed: true" in git(root, "show", "HEAD:.ai/features/g/SPEC.md"), "close flips the SPEC in its own commit"
+        # problems reported on the closed feature: a review of those alone, twice in a row too; the plain step stays done
+        for _ in range(2):
+            rep = step(root, "g", reported=True)
+            assert rep[0] == "step: review" and "model: opus" in rep and "why: problems reported on a closed feature" in rep, rep
+            assert "agent: sdd:reviewer" in rep and "job: Review pass 1. Reported problems: .ai/.runs/g/reported.md" in rep, rep
+        assert first() == "step: done" and "completed: true" in read(os.path.join(root, f + "SPEC.md")), "the report alone reopens nothing"
+        shutil.rmtree(os.path.join(root, ".ai/.runs/g"))
 
     with tempfile.TemporaryDirectory() as root:  # the brief step prints, the stall check, --peek, the pointer leaving git
         git(root, "init", "-qb", "main")
@@ -1385,11 +1403,13 @@ def selftest():
         assert step(root, "relay-in") == ["step: done", "why: closed", moved + " — through epic relay"], step(root, "relay-in")
         assert step(root, "solo") == ["step: done", "why: closed", moved], step(root, "solo")
         assert step(root, "plain") == ["step: done", "why: closed"], "no contract, no line"
+        assert step(root, "solo", reported=True)[0] == "step: review", "a report on a closed feature is reviewed, contract moved or not"
         write(hub, {fe + "relay/EPIC.md": "---\nepic: relay\nversion: 1.1\nstatus: approved\numbrella: relay\numbrella-version: 1.1\n---\n"})
         assert step(root, "relay-in") == ["step: done", "why: closed"], "the epic absorbed the contract: nothing owed by version"
         write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", "draft", "false", "epic: relay\nepic-version: 1.0\n"),
                     fe + "relay-in/progress.txt": "01-a: DONE\n", fe + "relay-in/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
         assert step(root, "relay-in")[0] == "step: spec", "the feature the revision sent back starts from its spec, whatever was built"
+        assert step(root, "relay-in", reported=True) == step(root, "relay-in") + ["reported: ignored — the feature is not closed"], "an open feature keeps its move"
         for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
             write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", status, "true", "epic: relay\nepic-version: 1.1\n")})
             assert step(root, "relay-in") == ["step: done", "why: closed"], step(root, "relay-in")

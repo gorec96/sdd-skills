@@ -36,7 +36,7 @@ English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task
 
 ## 2. What the user asks
 
-No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A feature name as the argument → that feature: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question). A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). A description that names no feature is new work, even when it extends the active feature or a closed one: only a feature named in the arguments is changed or reopened. Otherwise classify the description:
+No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A first word that is a folder of `.ai/features/` names that feature, even when the sentence reads on from it: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question); naming a closed feature with problems found using it — it does not do what its spec says, another review's findings — and nothing new to build → §3d. A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). A description that names no feature is new work, even when it extends the active feature or a closed one: only a feature named in the arguments is changed or reopened. Otherwise classify the description:
 
 | Kind | Signal | What runs |
 |---|---|---|
@@ -62,6 +62,10 @@ Launch `sdd:auditor` (§5, `Feature:` omitted, `Run file: .ai/.runs/audit/audito
 ### 3c. Maintenance
 
 Launch `sdd:backlog` or `sdd:memory` (§5, `Feature:` omitted, `Run file: .ai/.runs/maintenance/{agent}.md` — `mkdir -p` it, and write `*` to `.ai/.runs/.gitignore` when missing) with the user's request as the job. Relay its questions, then report (§6) and delete `.ai/.runs/maintenance/`. Nothing else runs.
+
+### 3d. Problems reported on a closed feature
+
+No spec, no plan. `{flow} step --reported` prints a review whose job names `.ai/.runs/{feature}/reported.md`: write the problems there in the user's words (a file they name: its content), then launch it (§5). `reported: ignored` → the feature is not closed: §3 on it. The reviewer checks those problems alone. `feature reopened` → `.ai/.current-feature` moves to it (`{plugin}/_shared/active-feature.md`), the branch `{plugin}/_shared/git-conventions.md` § Feature branch calls for, then §4: fixes, review, close. None holds → the report (§6), delete `.ai/.runs/{feature}/`, stop. A problem it lists as `needs the spec` changes what the feature must do: report it with the others, and that `/sdd:go {feature} {the change}` takes it to the spec.
 
 ## 4. The loop
 
@@ -115,15 +119,21 @@ Never answer an agent's question yourself — except under `decide`, where agent
 Read the run files of this feature (`.ai/.runs/{feature}/*.md`, the ones written since the last report), and write, in plain words:
 
 ```
-**Outcome** — {where the feature stands: closed, waiting on your answer, stopped and why}
-**What changes** — {for whoever uses the product, 2–5 sentences}
-**Verified** — {what ran green: tests, gates, live checks}
-**Not verified** — {what was not checked, and why}
-**To do by hand** — {migrations, variables, deploy steps — omitted when none}
-**Decisions** — {taken with you, and those taken alone, marked}
+**Outcome** — {one line: closed, waiting on your answer, stopped and why}
+**What changes**
+- {for whoever uses the product, 2–5 lines}
+**Verified**
+- {what ran green: tests, gates, live checks}
+**Not verified**
+- {what was not checked, and why}
+**Decisions**
+- {taken with you}
+**Waiting on you**
+1. Do: {a step only you can take — a migration, a variable, a deploy step}
+2. Judge: {a decision taken alone and what it changes; behavior never tried against the real thing; a problem that needs the spec}
 ```
 
-Never a section about how the work went. Then the stop's question, if any.
+A list under every label, one fact per line, never a paragraph; a label with nothing under it is left out. What the user must do or judge appears only under **Waiting on you**, numbered, the report's last block: never inside another section. Never a section about how the work went. Then the stop's question, if any.
 
 ## 7. Close
 

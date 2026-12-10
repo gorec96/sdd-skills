@@ -95,6 +95,7 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 | Controllare a fondo un'area | `/sdd:go verifica i permessi delle pagine di amministrazione` |
 | Un lavoro grande | `/sdd:go un'area clienti: ordini, resi e fatture` |
 | Cambiare una feature chiusa | `/sdd:go {feature} {la modifica}` |
+| Un problema trovato in una feature chiusa | `/sdd:go {feature} {il problema}`: niente nuova specifica, la review controlla ciò che hai segnalato |
 | Riprendere dopo una pausa | `/sdd:go` |
 | Vedere a che punto sei | `/sdd:status` |
 | Nessuna domanda, risposte consigliate | `/sdd:go --auto {cosa vuoi}` |
@@ -133,7 +134,7 @@ Più una domanda che un agente non può risolvere da solo, e quali idee rimaste 
 ✓ Correzioni — commit 5d6e7f8
 ```
 
-**Alla fine** ricevi: cosa è cambiato, cosa è stato verificato e cosa no, cosa fare a mano (migrazioni, variabili), le decisioni prese e come provare la feature nell'app avviata.
+**Alla fine** ricevi: cosa è cambiato, cosa è stato verificato e cosa no, le decisioni prese e come provare la feature nell'app avviata. Il resoconto è fatto di elenchi brevi e si chiude con un blocco numerato di ciò che aspetta te: cosa fare a mano (migrazioni, variabili), poi cosa valutare.
 
 Chiudi la sessione quando vuoi: lo stato sta in `.ai/` e `/sdd:go` riparte dal passo successivo.
 

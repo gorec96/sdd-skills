@@ -44,6 +44,7 @@ go reads your request and picks the path. When it cannot tell, it asks you once.
 |---|---|---|
 | **A feature** | "customers can save items to a wishlist" | Interview, spec, then plan, tasks and review. |
 | **A bug** | "the order total ignores the discount" | go looks for the cause in the code first, then writes a spec for the fix with you. |
+| **A problem in a closed feature** | "wishlist: the counter stays at zero after I add an item" | No new spec and no new plan. The reviewer checks what you reported; what holds is fixed on a new branch and reviewed again, then the feature closes as usual. A request that changes what the feature must do goes to its spec instead. |
 | **An audit** | "check permissions on the admin pages" | The auditor states the rules of that area and checks every entry point against them. You choose which findings to fix; those become the spec. |
 | **Large work** | "a customer area: orders, returns and invoices" | go plans it as three or more features, each usable on its own, in order. You approve the plan; then each feature goes through its own spec and cycle. |
 | **Maintenance** | "tidy up the backlog", "set up the project memory" | The matching agent does the job and reports. No spec, no review. |
@@ -103,9 +104,13 @@ Outcome         where the feature stands
 What changes    for whoever uses the product
 Verified        what ran green: tests, checks, the live app
 Not verified    what was not checked, and why
-To do by hand   migrations, variables, deploy steps
-Decisions       taken with you, and those taken alone
+Decisions       taken with you
+Waiting on you  numbered: what you must do by hand, then what you must
+                judge (a choice go took alone, something never tried
+                for real)
 ```
+
+Every part is a list, one fact per line. What is yours to do or to judge is always in the last block, never in the middle of the text.
 
 ## The close
 
@@ -114,7 +119,7 @@ When the review approves, go:
 1. sums up what the feature changes, in plain words;
 2. shows, word for word, the lines the agents added to or removed from the project memory;
 3. asks which leftover ideas go into the backlog: nothing enters without your yes;
-4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it;
+4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it. The question opens with what was never tried against the real thing, for example a service the tests replace with a stand-in;
 5. commits the close and carries out your choice;
 6. ends with how to try the feature: the commands that start the app, the pages to open and what to check on each.
 

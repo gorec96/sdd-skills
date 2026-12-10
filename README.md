@@ -95,6 +95,7 @@ sdd builds features on a codebase; it does not choose your stack.
 | An area checked in depth | `/sdd:go check permissions on the admin pages` |
 | A large piece of work | `/sdd:go a customer area: orders, returns and invoices` |
 | A change to a closed feature | `/sdd:go {feature} {the change}` |
+| A problem found in a closed feature | `/sdd:go {feature} {the problem}`: no new spec, the review checks what you reported |
 | To resume after a break | `/sdd:go` |
 | To see where things stand | `/sdd:status` |
 | No questions, recommended answers | `/sdd:go --auto {what you want}` |
@@ -133,7 +134,7 @@ Plus a question an agent cannot settle on its own, and which leftover ideas go i
 ✓ Fixes — commit 5d6e7f8
 ```
 
-**At the end** you get: what changed, what was verified and what was not, what to do by hand (migrations, variables), the decisions taken, and how to try the feature in the running app.
+**At the end** you get: what changed, what was verified and what was not, the decisions taken, and how to try the feature in the running app. The report is made of short lists and closes with a numbered block of what waits on you: what to do by hand (migrations, variables), then what to judge.
 
 Close the session whenever you want: the state is in `.ai/`, and `/sdd:go` resumes from the next step.
 

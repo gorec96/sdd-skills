@@ -44,6 +44,7 @@ go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo ch
 |---|---|---|
 | **Una feature** | "i clienti possono salvare i prodotti in una lista dei desideri" | Intervista, specifica, poi piano, task e review. |
 | **Un bug** | "il totale dell'ordine ignora lo sconto" | go cerca prima la causa nel codice, poi scrive con te la specifica della correzione. |
+| **Un problema in una feature chiusa** | "lista dei desideri: il contatore resta a zero dopo che aggiungo un prodotto" | Niente nuova specifica e niente nuovo piano. Il revisore controlla quello che hai segnalato; ciò che regge viene corretto su un ramo nuovo e rivisto, poi la feature si chiude come sempre. Una richiesta che cambia cosa la feature deve fare va invece alla sua specifica. |
 | **Un controllo approfondito** | "verifica i permessi delle pagine di amministrazione" | L'auditor fissa le regole di quell'area e controlla ogni punto d'ingresso. Tu scegli quali problemi correggere; diventano la specifica. |
 | **Un lavoro grande** | "un'area clienti: ordini, resi e fatture" | go lo pianifica come tre o più feature, ognuna utile da sola, in ordine. Approvi il piano; poi ogni feature fa la sua specifica e il suo ciclo. |
 | **Manutenzione** | "sistema il backlog", "prepara la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
@@ -103,9 +104,13 @@ Esito                a che punto è la feature
 Cosa cambia          per chi usa il prodotto
 Verificato           cosa è passato: test, controlli, app accesa
 Non verificato       cosa non è stato controllato, e perché
-Da fare a mano       migrazioni, variabili, passi di rilascio
-Decisioni            prese con te, e quelle prese da solo
+Decisioni            prese con te
+Aspettano te         numerato: cosa devi fare a mano, poi cosa devi
+                     valutare (una scelta presa da go da solo, qualcosa
+                     mai provato sul vero)
 ```
+
+Ogni parte è un elenco, un fatto per riga. Ciò che tocca a te fare o valutare sta sempre nell'ultimo blocco, mai in mezzo al testo.
 
 ## La chiusura
 
@@ -114,7 +119,7 @@ Quando la review approva, go:
 1. riassume cosa cambia con la feature, in parole semplici;
 2. mostra, parola per parola, le righe che gli agenti hanno aggiunto o tolto dalla memoria del progetto;
 3. chiede quali idee rimaste mettere nel backlog: non entra niente senza il tuo sì;
-4. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così;
+4. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così. La domanda si apre con ciò che non è mai stato provato sul vero, per esempio un servizio che i test sostituiscono con uno finto;
 5. fa il commit di chiusura ed esegue la tua scelta;
 6. chiude con come provare la feature: i comandi che avviano l'app, le pagine da aprire e cosa controllare in ognuna.
 

@@ -65,6 +65,8 @@ Headings in English, prose in the brief's language — the Outcome lines your in
 - {work outside this feature found on the way, ≤ 2 sentences — written nowhere: go asks the user once, at the end}
 ```
 
+An exchange with another system — an index, a queue, a third-party API — that ran only against a stand-in (a mock, an intercepted call, a local fake) goes under Not verified as never tried against the real one, with what could differ there (a field it refuses, a format it expects). Never write that the tests cover or verify it: they check what is sent, not that the other side accepts it.
+
 ## Advisor
 
 When your session has an `advisor` tool, these moments replace its own (before starting, before declaring done). It reads your whole conversation, so a late call costs the most and repeats what a later check does anyway:
