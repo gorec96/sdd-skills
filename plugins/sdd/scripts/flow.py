@@ -27,7 +27,11 @@ step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, r
          `.current-feature` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
          agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the
          foreground). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
-         on — its own `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it.
+         on — its own `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it; an
+         `umbrella: next PROJECT · ROOT` line when the feature is one part of work across projects and another
+         project's part is still open: go goes on there, with --root ROOT. On any other step, `umbrella: waits on PROJECT · ROOT`
+         when this part depends on another project's part that is not built yet: go asks which one first, and
+         --alone records that the user goes on here (the line is not printed again until the close).
          --peek prints the same and writes nothing (go's load-time context). Every answer but done carries a `mode:`
          line, `decide` once a step got --auto (recorded in .ai/.runs/{feature}/mode, so a resume keeps it), else
          `ask`. A question an agent asked and the user has not answered yet (`pending`) makes it `step: question`, with
@@ -102,7 +106,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from state import (contract, depends_on, disputed, facts, frontmatter, git, git_head, match, next_task, open_findings,  # noqa: E402
+from state import (contract, next_part, depends_on, disputed, facts, frontmatter, git, git_head, match, next_task, open_findings,  # noqa: E402
                    progress_counts, progress_lines, read, unreadable_findings)
 
 MAX_FILES = 150
@@ -451,7 +455,7 @@ def stalled(root, feature, verb, arg):
     return False
 
 
-def step(root, feature, cont=False, peek=False, auto=False, reported=False):
+def step(root, feature, cont=False, peek=False, auto=False, reported=False, alone=False):
     """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
     `reported`: problems found using a closed feature — a review of those alone instead of done."""
     f = facts(root, feature)
@@ -463,7 +467,19 @@ def step(root, feature, cont=False, peek=False, auto=False, reported=False):
     if verb == "done":
         refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
         moved = contract(root, f)  # state.py's test: closed on a contract the hub has revised since
-        return ["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
+        part = next_part(root, f)  # one part of a feature across projects: the next one, in another project
+        return (["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
+                + ([f"umbrella: next {part[0]} · {part[1]}"] if part else []))
+    # this part needs another project's part, not built yet: go asks which first — once: `step --alone` records the answer
+    alone = os.path.join(runs_dir(root, feature), "alone")
+    if alone and not peek:
+        open(os.path.join(runs_dir(root, feature, create=True), "alone"), "w").close()
+    part = None if reported or os.path.exists(alone) else next_part(root, f)
+    return step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported) + ([f"umbrella: waits on {part[0]} · {part[1]}"] if part else [])
+
+
+def step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported):
+    """step() for a feature that is not closed."""
     if auto and not peek:  # decide mode outlives the run that asked for it: a resume reads it back
         with open(os.path.join(runs_dir(root, feature, create=True), "mode"), "w", encoding="utf-8") as fh:
             fh.write("decide\n")
@@ -573,7 +589,7 @@ def mark(root, feature, ids, label, reason=None):
 
 def close(root, feature, extra=(), message=None):
     """Set SPEC.md `completed: true` and commit it with the closing REVIEW.md, the memory and the run recipe the review
-    wrote, the backlog and the `extra` paths (the memory set-up files); a pointer git still tracks leaves the index in the
+    wrote, the backlog, the list of neighbour projects and the `extra` paths (the memory set-up files); a pointer git still tracks leaves the index in the
     same commit (`.ai/.gitignore` keeps it out). Short sha, or "" when nothing was committed. A failed commit puts
     SPEC.md back as it was and deletes nothing: `step` still says close. The command line runs it only when `step` says close (main)."""
     def run(*args, **kw):  # a failure raises before any delete: the run files stay until the feature's files are committed
@@ -598,7 +614,7 @@ def close(root, feature, extra=(), message=None):
     sha = ""
     try:
         # Only the paths with a change: an ignored or unchanged one would make `git add` fail and leave the rest staged.
-        paths = [p for p in (os.path.join(".ai/features", feature), ".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md", RECIPE, *extra)
+        paths = [p for p in (os.path.join(".ai/features", feature), ".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md", ".ai/projects.yml", RECIPE, *extra)
                  if os.path.exists(os.path.join(root, p)) and run("status", "--porcelain", "--", p, timeout=60, env={**os.environ, "LC_ALL": "C"}).strip()]
         if paths or tracked:  # else clean, ignored, or not a git repo
             if paths:
@@ -740,7 +756,7 @@ def main(argv):
         else:
             args.append(argv[i])
             i += 1
-    flags = {"step": ("--continue", "--peek", "--auto", "--reported"), "scope": ("--full",)}.get(args[0] if args else "", ())
+    flags = {"step": ("--continue", "--peek", "--auto", "--reported", "--alone"), "scope": ("--full",)}.get(args[0] if args else "", ())
     opts = {a for a in args[1:] if a in flags}
     args = [a for a in args if a not in opts]
     cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse",
@@ -768,7 +784,7 @@ def main(argv):
         if verb != "close":
             print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
             return 1
-    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts),
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts, "--alone" in opts),
            "pending": lambda: pending(root, feature, rest[0], rest[1]),
            "answered": lambda: answered(root, feature),
            "scope": lambda: scope(root, feature, "--full" in opts),
@@ -1410,6 +1426,38 @@ def selftest():
                     fe + "relay-in/progress.txt": "01-a: DONE\n", fe + "relay-in/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
         assert step(root, "relay-in")[0] == "step: spec", "the feature the revision sent back starts from its spec, whatever was built"
         assert step(root, "relay-in", reported=True) == step(root, "relay-in") + ["reported: ignored — the feature is not closed"], "an open feature keeps its move"
+
+    with tempfile.TemporaryDirectory() as two:  # work across two neighbours, no hub: the closed part names the next one
+        two = os.path.realpath(two)
+        web, api = os.path.join(two, "web"), os.path.join(two, "api")
+        part = "---\nfeature: track\nstatus: approved\ncompleted: {0}\numbrella: track\numbrella-version: 1.0\numbrella-home: {1}\n---\n"
+        write(two, {"web/.ai/projects.yml": "projects:\n  web:\n    path: .\n  api:\n    path: ../api\n",
+                    "web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
+                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n",
+                    "web/.ai/features/track/SPEC.md": part.format("false", "."),
+                    "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
+        assert step(api, "track") == ["step: done", "why: closed", f"umbrella: next web · {web}"], step(api, "track")
+        assert step(web, "track", peek=True)[0] == "step: plan", "the next part runs its own loop, from the same session"
+        write(two, {"api/.ai/features/track/SPEC.md": part.format("false", "../web")})
+        assert step(web, "track", peek=True)[-1] == f"umbrella: waits on api · {api}" and "umbrella" not in " ".join(step(api, "track", peek=True))
+        assert "umbrella" not in " ".join(step(web, "track", alone=True)) and "umbrella" not in " ".join(step(web, "track", peek=True)), "--alone: asked once"
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
+        write(two, {"api/.ai/features/track/SPEC.md": part.format("true", "../web"),  # web approved and waiting for its close, api open
+                    "web/.ai/features/track/progress.txt": "01-a: DONE\n", "web/.ai/features/track/tasks/01-a.md": "# Task 01\n## Depends on\nNone\n",
+                    "web/.ai/features/track/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
+        write(two, {"web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
+                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | web | x | x | none |\n| 2 | api | x | x | web |\n",
+                    "api/.ai/features/track/SPEC.md": part.format("false", "../web")})
+        closing = step(web, "track", peek=True)
+        assert closing[0] == "step: close" and "umbrella" not in " ".join(closing), closing  # its own close first, no question
+        write(two, {"web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
+                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n",
+                    "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
+        for gone in ("progress.txt", "tasks/01-a.md", "REVIEW.md"):
+            os.remove(os.path.join(web, ".ai/features/track", gone))
+        assert pulse(web, "track")[-1].startswith("timer:"), "pulse on a neighbour's root"
+        write(two, {"web/.ai/features/track/SPEC.md": part.format("true", ".")})
+        assert step(api, "track") == step(web, "track") == ["step: done", "why: closed"], "every part closed: nothing next"
         for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
             write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", status, "true", "epic: relay\nepic-version: 1.1\n")})
             assert step(root, "relay-in") == ["step: done", "why: closed"], step(root, "relay-in")

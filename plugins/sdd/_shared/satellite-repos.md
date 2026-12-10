@@ -1,6 +1,6 @@
 # Satellite repos — a task implemented in another repository
 
-A feature lives in one project, `{root}`, but some of its tasks can have their code in a sibling repository: the n8n agent a new endpoint calls, or the public form of a portal that consumes the API this feature changes. When that repository has **no feature of its own** — its requirements are `REQ-N` of this SPEC, and it is built, reviewed and closed with this feature — it is a **satellite**: every `.ai/` artifact stays in `{root}`, while the code, its gates and its commits happen in the satellite. A repository that needs a SPEC of its own (its own discovery, review and `completed:`) is not a satellite but a slice, and `/sdd:go` launched from a hub plans it.
+A feature lives in one project, `{root}`, but some of its tasks can have their code in a sibling repository: the n8n agent a new endpoint calls, or the public form of a portal that consumes the API this feature changes. When that repository has **no feature of its own** — its requirements are `REQ-N` of this SPEC, and it is built, reviewed and closed with this feature — it is a **satellite**: every `.ai/` artifact stays in `{root}`, while the code, its gates and its commits happen in the satellite. A repository that needs a SPEC of its own (its own discovery, review and `completed:`) is not a satellite but a slice of work across projects (`references/go/umbrella.md`).
 
 ## The marker
 

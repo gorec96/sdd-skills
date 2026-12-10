@@ -35,6 +35,16 @@ def project(d):
     return ""
 
 
+def owner(path):
+    """The nearest folder above `path` that holds `.ai/`, or "": the project a written file belongs to."""
+    d = os.path.dirname(path)
+    while not os.path.isdir(os.path.join(d, ".ai")):
+        if d == os.path.dirname(d):
+            return ""
+        d = os.path.dirname(d)
+    return d
+
+
 def pre(d):
     """The reason to block this write, or None."""
     agent, root, inp = d.get("agent_type") or "", project(d), d.get("tool_input") or {}
@@ -43,6 +53,8 @@ def pre(d):
         return None
     # a relative path is relative to where the agent is, not to the project's root
     target = os.path.abspath(os.path.join(d.get("cwd") or root, path))
+    # go builds a neighbour project's part from this session (Project: in the brief): the file's own project rules it
+    root = owner(os.path.realpath(target)) or root
     # real paths on both sides: the session may start from a link to the project, and the agent write the real path
     real, ai = os.path.realpath(target), os.path.realpath(os.path.join(root, ".ai"))
     if real.startswith(ai + os.sep):  # .ai may link to another checkout: its real path is still the project's .ai/
@@ -156,6 +168,16 @@ def selftest():
         os.environ["CLAUDE_PROJECT_DIR"] = os.path.join(root, "nope")
         assert w("sdd:reviewer", "src/a.js"), "CLAUDE_PROJECT_DIR without .ai/: the cwd is used"
         os.environ.pop("CLAUDE_PROJECT_DIR")
+
+        with tempfile.TemporaryDirectory() as two:  # a neighbour project with its own .ai/, built from this session
+            os.makedirs(os.path.join(two, "a/.ai"))
+            os.makedirs(os.path.join(two, "b/.ai/features/f"))
+            n = lambda agent, rel: pre({"agent_type": agent, "cwd": os.path.join(two, "a"),
+                                        "tool_input": {"file_path": os.path.join(two, "b", rel), "content": "x"}})
+            assert n("sdd:reviewer", ".ai/features/f/REVIEW.md") is None, "the neighbour's REVIEW.md"
+            assert n("sdd:reviewer", "src/a.js"), "the neighbour's code: the reviewer stays read-only"
+            assert n("sdd:developer", ".ai/features/f/progress.txt"), "the neighbour's progress.txt"
+            assert n("sdd:developer", "src/a.js") is None
 
         with tempfile.TemporaryDirectory() as linked:  # .ai linked to another checkout's folder
             os.makedirs(os.path.join(linked, "real-ai/features/f"))

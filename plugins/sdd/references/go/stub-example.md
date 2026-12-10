@@ -1,6 +1,7 @@
 ---
 umbrella: return-photo-sync
 umbrella-version: 1.0
+umbrella-home: ../storefront
 feature: return-photo-sync
 status: stub
 project: shop-backend
@@ -23,7 +24,7 @@ None — first in topological order: this slice exposes the endpoint the other s
 
 ## Inherited Context
 
-This slice is part of the **`return-photo-sync`** cross-project umbrella. Before the interview, read the hub umbrella at `/Users/dev/workspace/hub/.ai/features/return-photo-sync/UMBRELLA.md` (absolute path — go substitutes the real hub location at seed time) for:
+This slice is part of the **`return-photo-sync`** cross-project umbrella. Before the interview, read the umbrella at `../storefront/.ai/features/return-photo-sync/UMBRELLA.md` (relative to this project — the project the work started from) for:
 
 - Vision and actors (the customer and the warehouse operator).
 - Boundaries — note that image resizing and long-term archival are out of scope.

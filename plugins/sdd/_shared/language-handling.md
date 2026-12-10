@@ -1,14 +1,14 @@
 # Language handling
 
-Every skill and agent that produces written artifacts in this workflow (`/sdd:go` for the spec, the large-work plan and, from a hub, the umbrella; the planner, developer, reviewer and auditor agents; the `/sdd:docs` skill) localizes the **prose** of those artifacts to a single project-wide target language. The choice persists in `.ai/.language` (one line, ISO 639-1 code — e.g. `it`, `en`, `es`) so downstream skills inherit it without re-asking.
+Every skill and agent that produces written artifacts in this workflow (`/sdd:go` for the spec, the large-work plan and the umbrella of work across projects; the planner, developer, reviewer and auditor agents; the `/sdd:docs` skill) localizes the **prose** of those artifacts to a single project-wide target language. The choice persists in `.ai/.language` (one line, ISO 639-1 code — e.g. `it`, `en`, `es`) so downstream skills inherit it without re-asking.
 
 ## Resolution protocol
 
-Before reading any other file or writing anything, go runs this protocol; agents receive the result as the brief's `Language:`. `.ai/` below is the project's — from a hub, go localizes the umbrella and stubs from the hub's own `.ai/.language`, each project's spec later following that project's.
+Before reading any other file or writing anything, go runs this protocol; agents receive the result as the brief's `Language:`. `.ai/` below is the project's — for work across projects, go localizes the umbrella and stubs from the `.ai/.language` of the project it started in, each part's spec later following its own project's.
 
 1. If `.ai/.language` exists, read it and use that code for all prose written below.
 2. If absent, ask the user **once** via `AskUserQuestion`. Follow `./asking-questions-guide.md` for the question shape (stakes sentence inline, `header` chip, per-option `description` with "what happens + trade-off"). The recommended option mirrors the language of the user's most recent message. Save the answer to `.ai/.language` so downstream skills inherit it.
-3. Mention the active language **once** at the start of the run (`"Conducting interview and writing SPEC.md in Italian."` or the equivalent line for the current skill) so the user can correct before any file is written.
+3. Mention the active language **once** at the start of the run (`"Conducting the interview and writing the spec in Italian."` or the equivalent line for the current skill) so the user can correct before any file is written.
 
 ## What gets translated (prose)
 

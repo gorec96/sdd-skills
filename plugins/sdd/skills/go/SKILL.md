@@ -10,11 +10,11 @@ metadata:
 
 # Go — from the description to the closed feature
 
-Mission: the user describes the work once, answers only the decisions that are theirs, and receives the feature closed. You hold the conversation; every phase runs in a **phase agent** — a fresh context, the model and effort the job needs, rules no compaction can cut — and you relay its questions. `{plugin}` is `${CLAUDE_PLUGIN_ROOT}`, `{root}` the current directory, `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
+Mission: the user describes the work once, answers only the decisions that are theirs, and receives the feature closed. You hold the conversation; every phase runs in a **phase agent** — a fresh context, the model and effort the job needs, rules no compaction can cut — and you relay its questions. `{plugin}` is `${CLAUDE_PLUGIN_ROOT}`, `{root}` is the project being built: the current directory, or a neighbour's folder for a part of work across projects (§1) — then every path and command of this file and of the files it sends you to holds there: `cd {root} && …` in each Bash call, `{root}/…` on each path, and what is written there in its language (`cat {root}/.ai/.language`; a hidden file, `ls` does not show it). `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
 
 ## Principles
 
-- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work or of a hub's umbrella, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, the reopening of a closed feature whose shared contract moved, and the backlog question at the end. Everything else runs on.
+- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work or of work across projects, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, the reopening of a closed feature whose shared contract moved, and the backlog question at the end. Everything else runs on.
 - **Every question of yours** goes through `AskUserQuestion`; without it (a headless session) it goes out as a `>>> QUESTION` block in the agents' shape (`{plugin}/_shared/agent-protocol.md`), `(Recommended)` untranslated, and the turn ends — never numbered options in prose.
 - **The disk is the state.** `{flow} step` decides the next move from `.ai/`; a session interrupted or compacted picks up from there, never from memory.
 - **Agents' messages are the record.** Each agent writes its closing message to `.ai/.runs/{feature}/`; the report at every stop is built from those files, until the close deletes them.
@@ -30,7 +30,7 @@ English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task
 
 ## 1. Where we are
 
-- **Hub** — `.ai/projects.yml` exists here: go plans here, it never builds. A feature spanning several registered projects, the name of an umbrella under `.ai/features/`, or no argument while an umbrella is `status: draft` → `{plugin}/references/go/umbrella.md`, nothing else of this file but §0, §5's questions and §6; `--auto` holds for this run only, nothing written under `.ai/.runs/`. Work that fits one project → say which registered project fits (or list them) and that go is launched from that project's directory, then stop. No argument and nothing open → ask what the user wants to do.
+- **Across projects** — the work needs a part of its own in another repository (its spec and review live there; code alone there is a satellite task of this feature, `{plugin}/_shared/satellite-repos.md`), the argument names a folder holding `UMBRELLA.md`, or no argument while one is `status: draft` → `{plugin}/references/go/umbrella.md`: the contract is planned here, then every part is built from this session, §3 and §4 with `{root}` on its project, `--auto` carried to each part's first step. A step's `umbrella: next {project} · {path}` line → say this part is closed and go on with that one. `umbrella: waits on {project} · {path}` → ask once (`header: "Part"`): build that part first, from here (Recommended), or go on with this one because someone else builds the other (`{flow} step --alone` records it). Before the first agent in a neighbour holding `.mcp.json` or `.claude/skills/`: one line saying its tools and skills are not loaded in this session, repeated under Not verified. An agent whose writes there were refused → ask the user to run `/add-dir {root}`, or to restart the session with `--add-dir {root}` (`/sdd:go` resumes from disk), then launch that step again.
 - **Mode** — the arguments hold `--auto` (anywhere; drop it from the description): `decide` mode for this run — the first `{flow} step` once the feature has its folder carries `--auto`, which records it; from then on every step's `mode:` line says which mode holds, on resume too. Every question takes its `(Recommended)` option, recorded; agents get `Mode: decide`. A destructive action is still asked, and so is the merge.
 - **Pending question** — `{flow} step` says `question` (an agent stopped on a question and the session ended): its `agent:` and `run file:` lines name it. Ask that question again (§5), then send the answer to that agent and run `{flow} answered`; if it no longer answers, launch a new agent of the same kind with the brief plus `Earlier answer: {question} → {answer}`.
 
@@ -43,6 +43,7 @@ No argument and an active feature not closed (`.ai/.current-feature`, its `step`
 | **Feature** | a missing capability | §3 interview and spec, then §4 |
 | **Bug** | behavior that exists and is wrong: an error, a wrong result, a regression | §3 after `{plugin}/references/go/bug-intake.md`, then §4 |
 | **Audit** | a deep check of an existing area ("verifica i permessi", "audit auth") — not a diff | §3b, then §4 on the selected findings |
+| **Across projects** | a part needs its own spec in another repository | §1 |
 | **Large** | 3 or more parts each usable on its own (`{plugin}/references/go/epic.md` § The cut) | `epic.md`: plan, approval, then each feature in order through §3 and §4 |
 | **Maintenance** | the backlog, the project memory | §3c |
 | **Docs** | documentation of the code for people | none: say `/sdd:docs` writes it, then stop |
@@ -77,7 +78,7 @@ Repeat until a stop:
    - `plan`, `dev NN-slug`, `fix`, `review` → a **new** agent of the step's `agent:` (§5), the step's `run file:` and `job:` in its brief as they are.
    - `ask-continue` → the report (§6), then ask: continue for another round of fixes and reviews (`{flow} step --continue`, then go on), or stop here (the feature stays open; `/sdd:go` resumes it).
    - `close` → §7.
-   - `done` → say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature. With a `contract:` line, the contract shared with other projects changed after the feature was built: read the `UMBRELLA.md` the line names, say what changed for this feature, and ask (§5, `header: "Contract"`) whether to reopen it (Recommended) or leave it closed. Reopen → when the line ends `through epic {name}`, `epic.md` on that epic, never §3 first: its revision absorbs the contract and sends the feature back to its spec; otherwise §3 on it (`spec.md`'s Update).
+   - `done` → with an `umbrella: next` line, §1; otherwise say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature. With a `contract:` line, the contract shared with other projects changed after the feature was built: read the `UMBRELLA.md` the line names, say what changed for this feature, and ask (§5, `header: "Contract"`) whether to reopen it (Recommended) or leave it closed. Reopen → when the line ends `through epic {name}`, `epic.md` on that epic, never §3 first: its revision absorbs the contract and sends the feature back to its spec; otherwise §3 on it (`spec.md`'s Update).
 3. One line in chat per milestone and per timer (§5), nothing more: `▶ Task 03 — export to csv · sonnet, medium` when it starts, `✓ Task 03 — commit 1a2b3c4` when it ends; `▶ Review 2 · opus, high`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit`; `▶ Fixes after review 2 · opus, high`, `✓ Fixes — commit 5d6e7f8`.
 4. An agent that stopped at its turn limit (never resume it): read its run file, report (§6) and stop. One that changed nothing makes the next `step` say `stop`.
 5. The user writes while an agent runs: answer from `{flow} pulse` — who is running, since when, the call it waits on; a call waiting over ten minutes is said as a likely stall. Then end your turn: no `step`, no launch, no second timer.
@@ -140,7 +141,7 @@ A list under every label, one fact per line, never a paragraph; a label with not
 `step: close` — the review approved a feature with every task done. Read `{plugin}/references/go/closing.md` and follow it: the report, the backlog question (once, every candidate of every run file and of the interview), the merge question off the base branch, `{flow} close`.
 
 ## Context
-- Hub: !`test -f .ai/projects.yml && echo "yes — see §1" || echo "no"`
+- Draft across projects: !`grep -ls '^status: draft' .ai/features/*/UMBRELLA.md 2>/dev/null || echo "(none)"`
 - Language: !`cat .ai/.language 2>/dev/null || echo "(none)"`
 - Active feature: !`cat .ai/.current-feature 2>/dev/null || echo "(none)"`
 - Next step: !`f=$(cat .ai/.current-feature 2>/dev/null) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/flow.py" step --peek --feature "$f" 2>/dev/null | tr '\n' ' ' || echo "(no active feature)"`

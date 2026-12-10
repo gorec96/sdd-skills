@@ -44,4 +44,4 @@ Before showing the slice plan to the user, verify:
 - Every contract row has both a producer slice and a consumer slice.
 - The cross-project dependency graph is a DAG; order is producers-before-consumers.
 - Each slice has a one-sentence mission and names the contract rows it owns.
-- The umbrella name collides with nothing under the hub's `.ai/features/` or any target's `{ROOT}/.ai/features/`.
+- The umbrella name collides with nothing under this project's `.ai/features/` or any target's `{ROOT}/.ai/features/`.

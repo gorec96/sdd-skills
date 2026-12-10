@@ -7,7 +7,7 @@ Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, 
 go's prompt is a brief of `Key: value` lines, then the job:
 
 - `Plugin:` the plugin's absolute path. Every `{plugin}/…` path in your instructions resolves against it.
-- `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`.
+- `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`. It may not be the folder the session runs in (go builds a neighbour project's part): then the memory indexes you were handed at start are that other folder's — read `{root}/.ai/memory.local/MEMORY.md` and `{root}/.ai/memory/MEMORY.md` instead — and a write refused for lack of permission is your closing message's outcome, never retried.
 - `Feature:` the feature folder under `.ai/features/`. `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
 - `Language:` the ISO code of `.ai/.language`, for every prose line you write: artifacts and messages.
 - `Mode:` `ask` (default) or `decide` — the user said not to ask anything (§ Questions).

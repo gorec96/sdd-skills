@@ -94,6 +94,7 @@ sdd builds features on a codebase; it does not choose your stack.
 | A bug fixed | `/sdd:go the order total ignores the discount` |
 | An area checked in depth | `/sdd:go check permissions on the admin pages` |
 | A large piece of work | `/sdd:go a customer area: orders, returns and invoices` |
+| A feature that needs another repository | `/sdd:go the site shows the tracking number the backend in ../shop-api sends`: go asks whether that repository only receives code or needs its own spec and review, then builds every part from this session |
 | A change to a closed feature | `/sdd:go {feature} {the change}` |
 | A problem found in a closed feature | `/sdd:go {feature} {the problem}`: no new spec, the review checks what you reported |
 | To resume after a break | `/sdd:go` |

@@ -349,6 +349,9 @@ def report(root, feature, project=None):
         after = epic(root, f["head"]["epic"])[2]
         if after:
             nxt = f"/sdd:go {after}  (next feature of epic {f['head']['epic']})"
+    part = next_part(root, f) if verb == "done" else None
+    if part:  # one part of a feature across projects closed: the next one is built from this same session
+        nxt = f"/sdd:go  (next part of {f['umbrella'] or f['head'].get('epic')}: {part[0]}, in {part[1]})"
     if moved and verb == "done":  # closed is not settled: never "describe the next feature" over a contract that moved
         nxt = f"/sdd:go {moved[1] or feature}  (absorbs the contract that changed after this feature closed)"
     out += epic_block(root) + ["", f"Next:    {nxt}"]
@@ -421,6 +424,15 @@ def older(built_on, current):
     return bool(version(built_on) and version(current) and version(built_on) < version(current))
 
 
+def home(root, head):
+    """The folder whose `.ai/features/` holds the UMBRELLA.md a slice (its SPEC, STUB or EPIC frontmatter) builds on:
+    its `umbrella-home`, a path relative to `root`; without the key, the hub that registers `root`. None when neither."""
+    if not head.get("umbrella"):
+        return None
+    rel = head.get("umbrella-home")
+    return os.path.normpath(os.path.join(os.path.realpath(root), rel)) if rel else hub_of(root)
+
+
 def contract(root, f):
     """(`contract vX, umbrella vY in {UMBRELLA.md}`, the epic it goes through or None) once the hub's contract moved past the
     version `f` builds on: its own `umbrella-version`, or the one of the EPIC.md its `epic:` names. None otherwise.
@@ -429,12 +441,36 @@ def contract(root, f):
     if not head.get("umbrella") and head.get("epic"):
         via = head["epic"]
         head = frontmatter(read(os.path.join(root, ".ai/features", via, "EPIC.md")))
-    hub = hub_of(root) if head.get("umbrella") else None
+    hub = home(root, head)
     if not hub:
         return None
     path = os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md")
     sv, uv = head.get("umbrella-version"), frontmatter(read(path)).get("version")
     return (f"contract v{sv}, umbrella v{uv} in {path}", via) if older(sv, uv) else None
+
+
+def next_part(root, f):
+    """(project, its root) of another project's part of the same umbrella that comes before going on here: for a closed
+    feature, the umbrella's first part still open (go builds them one after the other from one session); for an open
+    one, the first part it depends on that is not built yet. None otherwise."""
+    head = f["head"]
+    if not head.get("umbrella") and head.get("epic"):
+        head = frontmatter(read(os.path.join(root, ".ai/features", head["epic"], "EPIC.md")))
+    hub = home(root, head)
+    text = read(os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md")) if hub else None
+    if not text or frontmatter(text).get("status") in ("draft", "done"):
+        return None
+    roots = {n: p for n, p, _ in registry(hub)}
+    found = slices(head["umbrella"], text, roots)
+    if not found:
+        return None
+    rows, state, notes = found
+    if f["phase"] == "done":  # not on close: its own close comes first
+        nxt = rollup(head["umbrella"], rows, state, notes, "slices")[1]
+    else:  # still open: the first part this one depends on that is not built yet
+        mine = [deps for name, deps in rows if name in roots and os.path.realpath(roots[name]) == os.path.realpath(root)]
+        nxt = next((d for d in (mine[0] if mine else []) if state.get(d) and not dev_complete(state[d])), None)
+    return (nxt, roots[nxt]) if nxt and os.path.realpath(roots[nxt]) != os.path.realpath(root) else None
 
 
 def table(text, title, deps_col, names=None):
@@ -477,21 +513,77 @@ def rollup(slug, rows, state, notes, unit):
     return line, nxt
 
 
+def slices(slug, text, roots):
+    """(rows of the umbrella's Slices table, {project: facts or None when anomalous}, notes), or None without the table."""
+    version_now = frontmatter(text).get("version")
+    rows = table(text, "Slices", 4, list(roots))
+    if not rows:
+        return None
+    state, notes = {}, []
+    for proj, _ in rows:
+        if proj not in roots:
+            state[proj] = None
+            notes.append(f"{proj}: unregistered")
+            continue
+        sd = os.path.join(roots[proj], ".ai/features", slug)
+        if not os.path.isdir(sd):
+            state[proj] = None
+            notes.append(f"{proj}: missing")
+            continue
+        f = facts(roots[proj], slug)
+        head = f["head"]
+        if head.get("umbrella") != slug:
+            state[proj] = None
+            notes.append(f"{proj}: name-collision")
+            continue
+        state[proj] = f
+        planned = os.path.exists(os.path.join(sd, "EPIC.md"))  # the slice is an epic: open as long as its plan is
+        if planned:
+            f["phase"] = "epic" if epic(roots[proj], slug)[1] else "done"
+        # A slice built on an older contract: its spec, or its plan, has to absorb the umbrella's changes.
+        if older(head.get("umbrella-version"), version_now):
+            notes.append(f"{proj}: contract v{head['umbrella-version']}, umbrella v{version_now} — /sdd:go {slug + ' ' if planned else ''}in {proj}")
+    return rows, state, notes
+
+
+def umbrella_block(hub):
+    """Every `.ai/features/{slug}/UMBRELLA.md` of this folder still open: not every slice closed on the umbrella's
+    current version (a `status: done` written by hand closes it too)."""
+    roots = {n: p for n, p, _ in registry(hub)}
+    fdir = os.path.join(hub, ".ai/features")
+    umb = []
+    for slug in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
+        text = read(os.path.join(fdir, slug, "UMBRELLA.md"))
+        if text is None:
+            continue
+        status = frontmatter(text).get("status", "")
+        if status == "done":
+            continue
+        if status == "draft":
+            umb.append(f"  {slug} → draft — resume with /sdd:go")
+            continue
+        found = slices(slug, text, roots)
+        if not found:
+            umb.append(f"  {slug} → slices: unknown (no Slices table)")
+            continue
+        line = rollup(slug, found[0], found[1], found[2], "slices")[0]
+        if line:
+            umb.append(line)
+    return ["", f"Umbrellas ({len(umb)} open):"] + umb if umb else []
+
+
 def overview(hub):
     reg = registry(hub)
     names = [n for n, _, _ in reg]
     roots = {n: p for n, p, _ in reg}
-    current = (read(os.path.join(hub, ".ai/.current-project")) or "").strip() or "none"
-    out = [f"Hub: {len(reg)} project(s) · current: {current}", ""]
+    out = [f"Projects: {len(reg)}", ""]
     w = max((len(n) for n in names), default=0)
-    project_facts = {}
     for n, p, _ in reg:
         cf = (read(os.path.join(p, ".ai/.current-feature")) or "").strip()
         f = facts(p, cf) if cf else None
         if f is None:
             out.append(f"  {n.ljust(w)}  → (no active feature)")
             continue
-        project_facts[n] = f
         pr = f["progress"]
         tasks = f"{pr['DONE']}/{sum(pr.values())} tasks" if sum(pr.values()) else "no tasks"
         rev = f"{f['open']['must-fix']} must-fix open" if f["review"] is not None and f["open"]["must-fix"] else ("REVIEW: " + (f["review"].get("status", "?") if f["review"] is not None else "none"))
@@ -506,55 +598,8 @@ def overview(hub):
         if b:
             line += f" · backlog: {b}"
         out.append(line)
-    # Umbrella rollup — every hub `.ai/features/{slug}/UMBRELLA.md` still open: not every slice closed
-    # on the umbrella's current version (a `status: done` written by hand closes it too).
-    fdir = os.path.join(hub, ".ai/features")
-    umb = []
-    for slug in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
-        text = read(os.path.join(fdir, slug, "UMBRELLA.md"))
-        if text is None:
-            continue
-        head_fm = frontmatter(text)
-        status = head_fm.get("status", "")
-        if status == "done":
-            continue
-        if status == "draft":
-            umb.append(f"  {slug} → draft — resume with /sdd:go")
-            continue
-        rows = table(text, "Slices", 4, names)
-        if not rows:
-            umb.append(f"  {slug} → slices: unknown (no Slices table)")
-            continue
-        state, notes = {}, []
-        for proj, _ in rows:
-            if proj not in roots:
-                state[proj] = None
-                notes.append(f"{proj}: unregistered")
-                continue
-            sd = os.path.join(roots[proj], ".ai/features", slug)
-            if not os.path.isdir(sd):
-                state[proj] = None
-                notes.append(f"{proj}: missing")
-                continue
-            f = facts(roots[proj], slug)
-            head = f["head"]
-            if head.get("umbrella") != slug:
-                state[proj] = None
-                notes.append(f"{proj}: name-collision")
-                continue
-            state[proj] = f
-            planned = os.path.exists(os.path.join(sd, "EPIC.md"))  # the slice is an epic: open as long as its plan is
-            if planned:
-                f["phase"] = "epic" if epic(roots[proj], slug)[1] else "done"
-            # A slice built on an older contract: its spec, or its plan, has to absorb the umbrella's changes.
-            if older(head.get("umbrella-version"), head_fm.get("version")):
-                notes.append(f"{proj}: contract v{head['umbrella-version']}, umbrella v{head_fm['version']} — /sdd:go {slug + ' ' if planned else ''}in {proj}")
-        line = rollup(slug, rows, state, notes, "slices")[0]
-        if line:
-            umb.append(line)
-    if umb:
-        out += ["", f"Umbrellas ({len(umb)} open):"] + umb
-    out += ["", "Next: /sdd:status <project> for detail · /sdd:go inside a project to start or extend a feature · /sdd:go here for a cross-project feature"]
+    out += umbrella_block(hub)
+    out += ["", "Next: /sdd:status <project> for detail · /sdd:go for a feature across these projects, or to go on with an open one"]
     return "\n".join(out)
 
 
@@ -570,14 +615,22 @@ def main(argv):
         return selftest()
     if os.path.exists(os.path.join(cwd, ".ai/projects.yml")):
         reg = registry(cwd)
-        if not args:
+        own = (read(os.path.join(cwd, ".ai/.current-feature")) or "").strip()
+        match = [p for n, p, _ in reg if args and n == args[0]]
+        if match:
+            root, project, args = match[0], args[0], args[1:]
+        elif (args and facts(cwd, args[0])) or (own and not args and not flags):
+            # a project that lists its neighbours: its own report, then the features it shares with them
+            print("\n".join([report(cwd, args[0] if args else own)] + umbrella_block(cwd)))
+            return 0
+        elif not args and not (flags and feature_names(cwd)):  # --all in a project with features of its own lists them
             print(overview(cwd))
             return 0
-        match = [p for n, p, _ in reg if n == args[0]]
-        if not match:
-            print(f"'{args[0]}' is not a registered project. Registry: {', '.join(n for n, _, _ in reg) or '(empty)'}")
+        elif not args:
+            root, project = cwd, None
+        else:
+            print(f"'{args[0]}' is neither a registered project nor a feature here. Registry: {', '.join(n for n, _, _ in reg) or '(empty)'}")
             return 1
-        root, project, args = match[0], args[0], args[1:]
     else:
         root, project = cwd, None
     if any(f.startswith("--all") or f == "-a" for f in flags):
@@ -605,7 +658,7 @@ def selftest():
     assert "Phase:   done" in r and "completed: true" in r and "Next:    /sdd:go  (describe" in r, r
     o = overview(os.path.join(here, "hub-cross-project-overview/hub"))
     a = next(l for l in o.splitlines() if l.strip().startswith("app-a"))
-    assert "Hub: 2 project(s) · current: app-a" in o and "plan" in a and "billing" in a and "app-b  → (no active feature)" in o and "Umbrellas" not in o, o
+    assert "Projects: 2" in o and "plan" in a and "billing" in a and "app-b  → (no active feature)" in o and "Umbrellas" not in o, o
     with tempfile.TemporaryDirectory() as tmp:  # umbrella closes by itself; an older contract keeps it open
         def put(path, text):
             os.makedirs(os.path.dirname(os.path.join(tmp, path)), exist_ok=True)
@@ -658,6 +711,43 @@ def selftest():
         assert "relay → 1/2 slices · next: a (epic)" in overview(h2) and "contract" not in overview(h2), overview(h2)
         put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "true", "1.1"))
         assert "Umbrellas" not in overview(h2) and "Epics" not in report(a2, "relay-in"), overview(h2)  # the epic closed: so did its slice
+        # No hub: the contract lives in the project the work started from (web), which lists itself and its neighbour.
+        put("web/.ai/projects.yml", "projects:\n  web:\n    path: .\n  api:\n    path: ../api\n")
+        track = "## Slices\n| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n"
+        put("web/.ai/features/track/UMBRELLA.md", "---\numbrella: track\nversion: 1.1\nstatus: approved\n---\n" + track)
+        part = "---\nfeature: track\nstatus: approved\ncompleted: {0}\numbrella: track\numbrella-version: {1}\numbrella-home: {2}\n---\n- REQ-1: x\n"
+        put("web/.ai/features/track/SPEC.md", part.format("false", "1.1", "."))  # the starting project's part: same folder as the contract
+        put("api/.ai/features/track/SPEC.md", part.format("true", "1.0", "../web"))
+        web, api = os.path.realpath(os.path.join(tmp, "web")), os.path.realpath(os.path.join(tmp, "api"))
+        r = report(api, "track")
+        assert f"Umbrella: contract v1.0, umbrella v1.1 in {web}/.ai/features/track/UMBRELLA.md" in r, r  # found through umbrella-home
+        put("api/.ai/features/track/SPEC.md", part.format("true", "1.1", "../web"))
+        r = report(api, "track")
+        assert next_part(api, facts(api, "track")) == ("web", web) and r.endswith(f"Next:    /sdd:go  (next part of track: web, in {web})"), r
+        assert "  track → 1/2 slices · next: web (plan)" in "\n".join(umbrella_block(web)), umbrella_block(web)
+        put("web/.ai/features/track/SPEC.md", part.format("true", "1.1", "."))
+        assert next_part(web, facts(web, "track")) is None and next_part(api, facts(api, "track")) is None and umbrella_block(web) == []
+        put("api/.ai/features/track/SPEC.md", part.format("false", "1.1", "../web"))
+        assert next_part(web, facts(web, "track")) == ("api", api), "the other way round"
+        put("web/.ai/features/track/SPEC.md", part.format("false", "1.1", "."))
+        assert next_part(web, facts(web, "track")) == ("api", api) and next_part(api, facts(api, "track")) is None, "open: web waits on api, api on nobody"
+        put("web/.ai/.current-feature", "track\n")
+        import contextlib, io
+        def run(*argv):
+            buf, here = io.StringIO(), os.getcwd()
+            os.chdir(web)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    main(list(argv))
+            finally:
+                os.chdir(here)
+            return buf.getvalue()
+        assert run().startswith("Feature: track") and "Umbrellas (1 open):" in run(), run()  # its own report, then the shared features
+        assert run("api", "track").startswith("Feature: track") and "Phase:   plan" in run("api", "track"), run("api", "track")  # a neighbour by name
+        assert run("track").startswith("Feature: track") and "neither a registered project" in run("nope")
+        assert "track" in run("--all") and "Projects: 2" not in run("--all"), "--all lists this project's features, not the overview"
+        os.remove(os.path.join(web, ".ai/.current-feature"))
+        assert run().startswith("Projects: 2"), run()  # nothing of its own open: the overview
         for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
             put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", status, "true", "1.1"))
             assert "Phase:   done" in report(a2, "relay-in"), report(a2, "relay-in")

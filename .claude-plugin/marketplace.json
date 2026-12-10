@@ -9,7 +9,7 @@
     {
       "name": "sdd",
       "source": "./plugins/sdd",
-      "description": "Spec-driven development with one entry point, /sdd:go: spec with you, then planner, developer and reviewer agents until the feature is closed; from a hub it plans features across projects; plus /sdd:status."
+      "description": "Spec-driven development with one entry point, /sdd:go: spec with you, then planner, developer and reviewer agents until the feature is closed; it plans and builds features across several repositories from one session; plus /sdd:status."
     }
   ],
   "renames": {

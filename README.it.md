@@ -94,6 +94,7 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 | Correggere un bug | `/sdd:go il totale dell'ordine ignora lo sconto` |
 | Controllare a fondo un'area | `/sdd:go verifica i permessi delle pagine di amministrazione` |
 | Un lavoro grande | `/sdd:go un'area clienti: ordini, resi e fatture` |
+| Una feature che ha bisogno di un altro repository | `/sdd:go il sito mostra il numero di tracciamento che manda il backend in ../shop-api`: go chiede se quel repository riceve solo codice o se gli servono una sua specifica e una sua review, poi costruisce ogni parte da questa sessione |
 | Cambiare una feature chiusa | `/sdd:go {feature} {la modifica}` |
 | Un problema trovato in una feature chiusa | `/sdd:go {feature} {il problema}`: niente nuova specifica, la review controlla ciò che hai segnalato |
 | Riprendere dopo una pausa | `/sdd:go` |

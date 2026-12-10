@@ -1,6 +1,6 @@
 # Moving the active feature
 
-**Consult this file when**: go is about to point a project's `.ai/.current-feature` at another feature: before a new feature's first file (spec save, audit launch, epic save), before the fixes of a closed feature that reported problems reopened (go §3d), and from a hub before seeding an umbrella's stubs (`references/go/umbrella.md`); nothing copies it.
+**Consult this file when**: go is about to point a project's `.ai/.current-feature` at another feature: before a new feature's first file (spec save, audit launch, epic save), before the fixes of a closed feature that reported problems reopened (go §3d), and before seeding an umbrella's stubs in each target project (`references/go/umbrella.md`); nothing copies it.
 
 ## No question
 
@@ -15,7 +15,7 @@ Write the new name without asking when the pointer is:
 
 Only go, only in `decide` mode, only when the pointer is on a feature the review approved and go has not closed (its `{flow} step` says `close`). No question: the recommended answer below would park that close with nobody there to point back. Before the new work's first file, run `{plugin}/references/go/closing.md` on **that** feature — `{flow}` with its name, and every message naming it: the user launched go for something else. Its integration question is still asked, as under any `decide` run. Its last line means "come back here", not "the epic's next feature". `close failed` → the run ends there, nothing of the new work written. Once it is closed the pointer is on a closed feature: write the new name, and list the close under Decisions as taken alone.
 
-From a hub go never closes a project's feature: it asks, as below.
+Seeding a stub in another project, go never closes that project's feature first: it asks, as below.
 
 ## One question otherwise
 

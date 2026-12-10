@@ -79,8 +79,9 @@ def subagent_context(root):
     mem = memory(root)
     if not mem:
         return ""
-    text = "\n".join(["Before you start, open the area files of the areas your job touches and keep to their "
-                      "Decisions and Gotchas; an entry the code disproves is fixed per AGENTS.md."] + mem)
+    text = "\n".join([f"Memory of {root} — your brief's `Project:` is another folder → read that project's indexes instead "
+                      "(agent-protocol.md § The brief). Before you start, open the area files of the areas your job touches "
+                      "and keep to their Decisions and Gotchas; an entry the code disproves is fixed per AGENTS.md."] + mem)
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n… (truncated — read .ai/memory/MEMORY.md)"
     return text
