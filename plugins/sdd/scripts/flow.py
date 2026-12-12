@@ -122,7 +122,7 @@ MAX_FILES = 150
 SHA = re.compile(r"[0-9a-f]{7,40}")  # base: and head: reach git only in this shape: never an option, never a revision expression
 FEATURE = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?")  # a folder under .ai/features: never `..`, never absolute
 OPUS, SONNET = "opus", "sonnet"
-EFFORT = {OPUS: "high", SONNET: "medium"}  # ponytail: effort follows the model; xhigh only once an eval measures a gain
+EFFORT = {OPUS: "high", SONNET: "medium"}  # effort follows the model; xhigh only once an eval measures a gain
 
 
 def launch(model):
