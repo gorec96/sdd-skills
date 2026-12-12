@@ -2,15 +2,15 @@
 
 **Consult this file when**: `reviewer.md` §3b — every review pass, first or `DRAFT`.
 
-The live check starts the app in the background, tries the acceptance criteria of the finished tasks the way a user would, and stops what it started. It adds to the reviewer's reading of the diff (`reviewer.md` §3), never replaces it. Two rules outrank everything below:
+The live check starts the app in the background, tries the acceptance criteria and edge cases of the finished tasks the way a user would, and stops what it started. It adds to the reviewer's reading of the diff (`reviewer.md` §3), never replaces it. Two rules outrank everything below:
 
 - **The project's files stay untouched**: no edit, no format, no commit; only the recipe (`run-recipe.md`) is written. The local app's data is fair game: create and change test data freely.
 - **Every obstacle is one line with its reason, never a question**, and the review continues in full: the reviewer never asks, nobody is there to answer, and a denied permission (starting the app, downloading the browser) is an obstacle like any other.
 
 ## 1. What to try
 
-- **First pass**, or a `DRAFT` pass that fell back to a full one: every acceptance criterion of the tasks `DONE` in `progress.txt`. `TODO` and `IN_PROGRESS` tasks are not tried. No task `DONE` → `"Live check skipped: no finished task."`
-- **`DRAFT` pass**: the criteria of the tasks on the `tasks finished since:` line, plus the `[ADDRESSED]` findings whose **Evidence** opens with a live medium (§5). Neither → `"Live check skipped: nothing finished or fixed live since the last review."`
+- **First pass**, or a `DRAFT` pass that fell back to a full one: every acceptance criterion and every `## Edge Cases` row of the tasks `DONE` in `progress.txt` — an edge case is where a build that passes its happy path breaks; try it with the input or state the row names. Below, a *criterion* is either. `TODO` and `IN_PROGRESS` tasks are not tried. No task `DONE` → `"Live check skipped: no finished task."`
+- **`DRAFT` pass**: the criteria and edge cases of the tasks on the `tasks finished since:` line, plus the `[ADDRESSED]` findings whose **Evidence** opens with a live medium (§5). Neither → `"Live check skipped: nothing finished or fixed live since the last review."`
 - **Medium, per criterion** — the one closest to the user: something a page shows → the browser; an API answer or a command's output → a direct call (`curl` to the local address, or the command); nothing visible from outside (an internal refactor, a type, a log line) → not tried, listed in one line. A migration or a setting with a visible effect is tried as visible. A project with no web interface never opens the browser. A task mixing both → only its visible criteria.
 - **Design** — the SPEC's `Project Context` names a design: every page or screen a finished task touches is also compared with it, on every size and in every state the design shows (menus, dropdowns and dialogs open; empty and error states). Resize the browser, take a screenshot of the page, open the design through the means the bullet names, and look at both. Each visible difference — an element missing or extra, order, position, size, colour, type, something open that hides behind other content — that no edge-case row allows is an `F-N` · `must-fix` · `bug` on the design's `REQ-N`. The design can't be opened → that requirement is not verified, one line: reading the code never approves it.
 

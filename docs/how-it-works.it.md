@@ -85,6 +85,8 @@ Se in Claude Code hai acceso l'advisor, gli agenti lo consultano solo dove c'è 
 
 Ogni problema trovato, anche minore, si corregge prima del task successivo e prima della review successiva. La feature si chiude solo quando la review approva e tutti i task sono fatti.
 
+Il reviewer giudica il lavoro del developer, quindi non prende come prova niente di quello che il developer scrive sul proprio lavoro. Un requisito cambiato dal developer conta come concordato solo se la tua risposta alla domanda è registrata; un test nuovo conta solo se fallirebbe quando il comportamento che copre si rompe; dopo le correzioni, il reviewer controlla che ogni problema sia sparito, non che sia stata applicata la correzione che aveva suggerito. Una feature chiusa con una versione precedente del plugin non ha la registrazione delle tue risposte: se la riapri, le scelte concordate allora tornano come problemi trovati, che puoi confermare o far correggere.
+
 ## Mentre gli agenti lavorano
 
 L'agente lavora in background. go scrive una riga per ogni tappa e, ogni 10 minuti, una riga su chi sta lavorando e cosa sta aspettando, così un comando bloccato si vede:
@@ -139,6 +141,7 @@ Tutto sta in `.ai/` dentro il progetto, in testo semplice che puoi leggere e mod
     ├── ARCHITECTURE.md     la mappa tecnica di ogni task
     ├── tasks/NN-name.md    un file per task
     ├── progress.txt        lo stato di ogni task
+    ├── ANSWERS.md          le tue risposte alle domande degli agenti, parola per parola
     └── REVIEW.md           i problemi trovati e il verdetto
 ```
 

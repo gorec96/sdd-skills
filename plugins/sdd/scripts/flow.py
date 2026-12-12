@@ -92,8 +92,11 @@ pulse    where things stand while an agent works, for go to answer "a che punto 
          launched is said so, not counted as a waiting call. A run cut short (the session killed) is never
          marked finished: it stays listed, its wait growing, for 12 hours. No transcript folder for the session at all
          prints `agents running: unknown`, never `none`.
-pending  records the question an agent stopped on (its id and run file), for `step` to bring it back after an
-         interruption; answered deletes the record once go sent the answer to that agent.
+pending  records the question an agent stopped on (its id and run file, and the question block itself in
+         question.md: the agent's next message overwrites its run file), for `step` to bring it back after an
+         interruption; answered deletes the record once go sent the answer to that agent, after appending the question
+         and the answer go wrote to .ai/.runs/{feature}/answer.md to the feature's ANSWERS.md (A-N, versioned): the
+         record the reviewer checks a note's "agreed with the user" against. An empty answer.md records nothing.
 
 --root is the project ({ROOT} in hub mode; default: cwd), --feature defaults to .ai/.current-feature. A feature name
 that is not lowercase kebab-case with at most one category prefix (backend/user-auth) exits 1 before anything is read.
@@ -508,6 +511,11 @@ def pending(root, feature, agent=None, run_file=None):
     if agent:
         with open(os.path.join(runs_dir(root, feature, create=True), "pending"), "w", encoding="utf-8") as fh:
             fh.write(f"agent: {agent}\nrun file: {run_file}\n")
+        # the question block is kept now: the agent's next message, once answered, overwrites its run file
+        text = read(run_file if os.path.isabs(run_file) else os.path.join(root, run_file)) or ""
+        block = text[text.find(">>> QUESTION"):].strip() if ">>> QUESTION" in text else f"(no question block in {run_file})"
+        with open(os.path.join(runs_dir(root, feature), "question.md"), "w", encoding="utf-8") as fh:
+            fh.write(block + "\n")
         return [f"pending: {agent} · {run_file}"] + resume(root, feature, agent)
     asked = [l for l in (read(path) or "").splitlines() if l.startswith(("agent: ", "run file: "))]
     return asked + resume(root, feature, asked[0].split(": ", 1)[1] if asked and asked[0].startswith("agent: ") else "")
@@ -526,11 +534,35 @@ def resume(root, feature, sid):
 
 
 def answered(root, feature):
-    path = os.path.join(runs_dir(root, feature), "pending")
-    if os.path.exists(path):
-        os.remove(path)
-        return ["answered: pending question cleared"]
-    return ["answered: no pending question"]
+    """Clear the pending question, and append it — as `pending` kept it in question.md — with the user's answer (go
+    writes it whole to answer.md) to the feature's ANSWERS.md: the only proof the reviewer accepts that a divergence a
+    note records was agreed with the user. Written here, never by an agent, so the agent the review judges cannot
+    write its own licence. The record is written before anything is cleared: a failure in between loses nothing."""
+    runs = runs_dir(root, feature)
+    path, qpath, apath = (os.path.join(runs, n) for n in ("pending", "question.md", "answer.md"))
+    if not os.path.exists(path):
+        return ["answered: no pending question"]
+    rec = dict(l.split(": ", 1) for l in (read(path) or "").splitlines() if ": " in l)
+    run_file = rec.get("run file", "")
+    block = (read(qpath) or "").strip() or f"(no question kept for {run_file})"
+    answer = (read(apath) or "").strip()
+    out = ["answered: pending question cleared"]
+    if answer:
+        log = os.path.join(root, ".ai/features", feature, "ANSWERS.md")
+        old = read(log) or (f"# Answers — {feature}\n\nThe user's answers to the agents' questions, appended by `flow.py answered` "
+                            "only. A divergence a task note records as agreed holds only when its answer is here.\n")
+        n = 1 + max([int(m) for m in re.findall(r"^## A-(\d+)\b", old, re.M)] or [0])
+        quote = lambda t: "\n".join("> " + l if l else ">" for l in t.splitlines())
+        entry = (f"\n## A-{n} · {datetime.date.today().isoformat()} · {os.path.basename(run_file)}\n\n"
+                 f"**Question**\n\n{quote(block)}\n\n**Answer**\n\n{quote(answer)}\n")
+        write(log, old.rstrip("\n") + "\n" + entry)
+        out.append(f"recorded: A-{n} in .ai/features/{feature}/ANSWERS.md")
+    else:
+        out.append("not recorded: answer.md is empty — write the answer there before `answered`")
+    for p in (path, qpath, apath):
+        if os.path.exists(p):
+            os.remove(p)
+    return out
 
 
 def stalled(root, feature, verb, arg):
@@ -1266,11 +1298,27 @@ def selftest():
         assert step(root, "k", peek=True)[-5:-3] == ["run file: .ai/.runs/k/review-2.md", "job: Review pass 2."]
         assert "mode: ask" in step(root, "k", peek=True) and "mode: decide" not in step(root, "k", peek=True, auto=True), "--peek records nothing"
         assert "mode: decide" in step(root, "k", auto=True) and "mode: decide" in step(root, "k", peek=True), "--auto holds on resume"
+        write(root, {".ai/.runs/k/review-2.md": "## Outcome\nStopped.\n\n>>> QUESTION\nThe spec says X.\n1. Keep X (Recommended) — a\n2. Drop X — b\n"})
         assert pending(root, "k", "a1b2", ".ai/.runs/k/review-2.md") == ["pending: a1b2 · .ai/.runs/k/review-2.md"]
         assert step(root, "k", peek=True) == ["step: question", "why: an agent stopped on a question the user has not answered",
                                               "agent: a1b2", "run file: .ai/.runs/k/review-2.md", "mode: decide"], step(root, "k", peek=True)
-        assert answered(root, "k") == ["answered: pending question cleared"] and step(root, "k", peek=True)[0] == "step: review"
+        write(root, {".ai/.runs/k/review-2.md": "## Outcome\nReview 2 done.\n",  # the resumed agent's next message overwrote it
+                     ".ai/.runs/k/answer.md": "Answer: Drop X — b\n"})
+        assert answered(root, "k") == ["answered: pending question cleared", "recorded: A-1 in .ai/features/k/ANSWERS.md"]
+        assert step(root, "k", peek=True)[0] == "step: review"
+        log = read(os.path.join(root, ".ai/features/k/ANSWERS.md"))
+        assert "## A-1 · " in log and "> >>> QUESTION\n> The spec says X." in log and "**Answer**\n\n> Answer: Drop X — b" in log, log
+        assert not os.path.exists(os.path.join(root, ".ai/.runs/k/answer.md")), "an answer is recorded once"
         assert answered(root, "k") == ["answered: no pending question"]
+        assert not os.path.exists(os.path.join(root, ".ai/.runs/k/question.md")), "the kept question goes with the record"
+        pending(root, "k", "c3d4", ".ai/.runs/k/review-2.md")
+        assert answered(root, "k")[1].startswith("not recorded: answer.md is empty"), "no answer written: nothing recorded"
+        write(root, {".ai/.runs/k/review-2.md": ">>> QUESTION\nSecond question.\n1. A (Recommended) — a\n2. B — b\n",
+                     ".ai/.runs/k/answer.md": "the user's own words"})
+        pending(root, "k", "e5f6", os.path.join(root, ".ai/.runs/k/review-2.md"))
+        assert answered(root, "k")[1].startswith("recorded: A-2"), "an absolute run file, the numbering goes on"
+        assert "> Second question." in read(os.path.join(root, ".ai/features/k/ANSWERS.md")).split("## A-2")[1]
+        assert read(os.path.join(root, ".ai/features/k/ANSWERS.md")).count("# Answers") == 1
         assert ".current-feature" in read(os.path.join(root, ".ai/.gitignore")).split()
         assert close(root, "k")
         assert not git(root, "ls-files", ".ai/.current-feature").strip(), "the close takes the pointer out of git"

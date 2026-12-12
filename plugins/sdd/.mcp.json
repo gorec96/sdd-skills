@@ -2,7 +2,7 @@
   "mcpServers": {
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated", "--browser", "chromium", "--output-dir", "${CLAUDE_PLUGIN_DATA}/playwright"],
+      "args": ["-y", "@playwright/mcp@0.0.87", "--headless", "--isolated", "--browser", "chromium", "--output-dir", "${CLAUDE_PLUGIN_DATA}/playwright"],
       "timeout": 90000
     }
   }

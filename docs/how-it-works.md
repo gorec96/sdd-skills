@@ -85,6 +85,8 @@ With Claude Code's advisor turned on, the agents consult it only where a decisio
 
 Every finding, nits included, is fixed before the next task and before the next review. The feature closes only when the review approves and every task is done.
 
+The reviewer judges the developer's work, so it takes nothing the developer writes about it as proof. A requirement the developer changed counts as agreed only when your answer to its question is on record; a new test counts only if it would fail when the behaviour it covers breaks; after the fixes, the reviewer checks that each problem is gone, not that its own suggested fix was applied. A feature closed with an earlier version of the plugin has no record of your answers: if you reopen it, the choices agreed back then come back as findings, for you to confirm or have fixed.
+
 ## While the agents work
 
 The agent runs in the background. go writes one line per milestone and, every 10 minutes, one line on who is running and what it is waiting for, so a stalled command shows up:
@@ -139,6 +141,7 @@ Everything lives under `.ai/` in your project, in plain text you can read and ed
     ├── ARCHITECTURE.md     the technical map of each task
     ├── tasks/NN-name.md    one file per task
     ├── progress.txt        the status of each task
+    ├── ANSWERS.md          your answers to the agents' questions, word for word
     └── REVIEW.md           the findings and the verdict
 ```
 

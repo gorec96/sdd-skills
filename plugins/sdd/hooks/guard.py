@@ -2,7 +2,8 @@
 """Hooks that turn the phase agents' mechanical prohibitions into checks (hooks/hooks.json).
 
     guard.py pre    PreToolUse on Write|Edit|NotebookEdit: blocks (exit 2, the reason on stderr for the agent) a
-                    write the agent's role forbids — the developer editing progress.txt by hand (it goes through
+                    write the agent's role forbids — any phase agent writing a feature's ANSWERS.md (the user's
+                    answers, appended only by `flow.py answered`), the developer editing progress.txt by hand (it goes through
                     `flow.py set`), the reviewer writing outside REVIEW.md, the memory, the run recipe and its run
                     file — outside the project too, satellite repositories included —, or setting REVIEW.md to
                     DRAFT (the developer's `flow.py address` does).
@@ -23,6 +24,7 @@ import sys
 
 REVIEWER_WRITES = re.compile(r"^(\.ai/features/.+/REVIEW\.md|\.ai/memory(\.local)?/.+|\.ai/\.runs/.+|\.claude/skills/verify/SKILL\.md)$")
 PROGRESS = re.compile(r"^\.ai/features/.+/progress\.txt$")
+ANSWERS = re.compile(r"^\.ai/features/.+/ANSWERS\.md$")
 DRAFT = re.compile(r"^status:\s*DRAFT\s*$", re.M)
 
 
@@ -66,6 +68,9 @@ def pre(d):
             return (f"The reviewer is read-only outside the project too, satellite repositories included: not {target} "
                     f"(reviewer.md § Principles). Report the problem as a finding instead.")
         return None  # the developer writes a satellite task's code in its own repository
+    if ANSWERS.match(rel):
+        return (f"{rel} records the user's own answers and is appended only by go's `flow.py answered`: an agent never "
+                f"writes it. Record the outcome in the task's ## Notes from implementation instead.")
     if agent == "sdd:developer" and PROGRESS.match(rel):
         return f"{rel} changes only through `flow.py set NN STATUS` (developer.md §1): run it instead of editing the file."
     if agent == "sdd:reviewer":
@@ -150,6 +155,9 @@ def selftest():
         assert w("sdd:planner", ".ai/features/f/progress.txt") is None, "the planner writes it"
         assert w(None, ".ai/features/f/progress.txt") is None, "go, the main session"
         assert w("sdd:developer", "src/a.js") is None
+        for agent in ("sdd:developer", "sdd:planner", "sdd:reviewer"):
+            assert w(agent, ".ai/features/f/ANSWERS.md", content="x"), f"{agent} writing the user's answers"
+        assert w(None, ".ai/features/f/ANSWERS.md") is None, "go, the main session"
         assert w("sdd:reviewer", "src/a.js"), "reviewer on code"
         for ok in (".ai/features/f/REVIEW.md", ".ai/memory/dates.md", ".ai/memory.local/x.md", ".ai/.runs/f/review-1.md",
                    ".claude/skills/verify/SKILL.md"):

@@ -1,6 +1,6 @@
 # Re-verification pass (`REVIEW.md` in `DRAFT`)
 
-**Consult this file when**: the reviewer finds `REVIEW.md` with `status: DRAFT` (`reviewer.md` §1) — the developer's Fix mode left nothing to fix (every finding addressed, or disputed) and handed back. This is usually the pass that closes the feature, so it checks exactly what changed since the previous verdict: the fixes, any other file they touched, and every task finished in the meantime (go runs the fixes, then any task still `TODO`, before the next review). Files the verdict already covered and nothing has touched since are not read again.
+**Consult this file when**: the reviewer finds `REVIEW.md` with `status: DRAFT` (`reviewer.md` §1) — the developer's Fix mode left nothing to fix (every finding addressed, or disputed) and handed back. It checks what changed since the previous verdict with the same bar as a first review: the fixes, any other file they touched, and every task finished in the meantime (go runs the fixes, then any task still `TODO`, before the next review). Files the verdict already covered and nothing has touched since are not read again.
 
 ## 1. Anchor and scope
 
@@ -22,10 +22,11 @@ The script's `tasks finished since:` line names every task finished after the re
 ## 4. Gates, scan, findings
 
 - **`reviewer.md` §3c runs in full**, project-wide as on a first review, its command list read from the SPEC's `base:` (`grep -m1 '^base:'` on SPEC.md) as then: the fixes have never been gated project-wide, and this pass can approve the feature. Also re-run the `**Evidence**` command of any `[ADDRESSED]` gate finding that the `reviewer.md` §3c list doesn't already cover — re-running it *is* its verification.
-- **`reviewer.md` §4** on the scope files, its scanner fan-out above 1,500 changed lines included.
+- **`reviewer.md` §4 and §4b** on the scope files, its scanner fan-out above 1,500 changed lines included: a fix is new code, and its own way to fail.
 - **The previous findings**, reconciled in the new file:
-  - `[ADDRESSED]`, and the prescribed Change is in the code → kept verbatim, marker included: closed, not counted by the verdict (`reviewer.md` §6).
-  - `[ADDRESSED]`, but regressed or never applied → reopened: same `F-N`, marker removed, its **File** line moved to where the issue is now.
+  - `[ADDRESSED]` — judge the **Issue**, not the **Change**: follow the case the Issue describes through the code as it is now (and re-run its **Evidence**, if any). A different change from the one prescribed that removes it is a fix. Your own prescription applied is no proof either: it may miss the case, or move the defect next door.
+  - The Issue no longer holds → kept verbatim, marker included: closed, not counted by the verdict (`reviewer.md` §6).
+  - The Issue still holds — never applied, regressed, or the prescribed Change applied without removing it → reopened: same `F-N`, marker removed, its **File** line moved to where the issue is now, its **Issue** and **Change** rewritten to what the code shows now when they no longer fit (the old example now passes, the prescription fell short).
   - `[DISPUTED]` — the developer refused it with the `**Dispute**` line's evidence. Check that evidence in the code yourself. It holds → `[WITHDRAWN]` replaces the marker: closed, not counted. It doesn't → marker removed and a `**Reply**` line added — what the code shows, `file:line` — and the **File** line moved to that `file:line`, so the developer applies it; that finding cannot be disputed again.
   - Not addressed (a `should-fix` or `nit` left open) → carried over verbatim and still counted. When its file is in scope and the issue is gone from the code, close it like an addressed one (append `[ADDRESSED]`).
 - **New findings** continue the numbering from the previous maximum.
