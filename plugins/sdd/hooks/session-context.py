@@ -72,7 +72,7 @@ def memory(root):
     return out
 
 
-MEMORY_AGENTS = ("sdd:planner", "sdd:developer", "sdd:reviewer")
+MEMORY_AGENTS = ("sdd:planner", "sdd:developer", "sdd:reviewer", "sdd:integrator")
 
 
 def subagent_context(root):
@@ -119,6 +119,7 @@ def selftest():
             f.write("# Memory index\n\n- [Dates](dates.md): due dates · terms: Due date\n")
         out = json.loads(start("sdd:developer"))["hookSpecificOutput"]
         assert out["hookEventName"] == "SubagentStart" and "- [Dates](dates.md)" in out["additionalContext"]
+        assert "- [Dates](dates.md)" in json.loads(start("sdd:integrator"))["hookSpecificOutput"]["additionalContext"], "the umbrella's live check"
         assert start("sdd:scanner") == "" and start("Explore") == "" and start(None) == "", "only the phase agents in MEMORY_AGENTS"
         assert subagent("not json") == ""
         os.makedirs(os.path.join(bare, "src"))

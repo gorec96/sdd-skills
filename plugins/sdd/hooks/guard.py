@@ -5,7 +5,8 @@
                     write the agent's role forbids — any phase agent writing a feature's ANSWERS.md (the user's
                     answers, appended only by `flow.py answered`), the developer editing progress.txt by hand (it goes through
                     `flow.py set`), the reviewer writing outside REVIEW.md, the memory, the run recipe and its run
-                    file — outside the project too, satellite repositories included —, or setting REVIEW.md to
+                    file — outside the project too, satellite repositories included, except scratch files in the
+                    system's temporary folder outside any project or git repository —, or setting REVIEW.md to
                     DRAFT (the developer's `flow.py address` does).
     guard.py stop   SubagentStop: sends a phase agent back once when its brief names a `Run file:` that it did
                     not write during this run (agent-protocol.md § Closing message) — since go's last message to
@@ -21,6 +22,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 REVIEWER_WRITES = re.compile(r"^(\.ai/features/.+/REVIEW\.md|\.ai/memory(\.local)?/.+|\.ai/\.runs/.+|\.claude/skills/verify/SKILL\.md)$")
 PROGRESS = re.compile(r"^\.ai/features/.+/progress\.txt$")
@@ -37,10 +39,11 @@ def project(d):
     return ""
 
 
-def owner(path):
-    """The nearest folder above `path` that holds `.ai/`, or "": the project a written file belongs to."""
+def owner(path, mark=".ai"):
+    """The nearest folder above `path` that holds `mark`, or "": with `.ai`, the project a written file belongs to;
+    with `.git` (a folder, or a file in a worktree), its repository."""
     d = os.path.dirname(path)
-    while not os.path.isdir(os.path.join(d, ".ai")):
+    while not os.path.exists(os.path.join(d, mark)):
         if d == os.path.dirname(d):
             return ""
         d = os.path.dirname(d)
@@ -65,7 +68,11 @@ def pre(d):
         rel = os.path.relpath(real, os.path.realpath(root))
     if rel == ".." or rel.startswith(".." + os.sep):
         if agent == "sdd:reviewer":
-            return (f"The reviewer is read-only outside the project too, satellite repositories included: not {target} "
+            # scratch files: the temporary folder at its real path, outside every project (owner() above) and repository
+            if real.startswith(os.path.realpath(tempfile.gettempdir()) + os.sep) and not owner(real, ".git"):
+                return None
+            return (f"The reviewer is read-only outside the project too, satellite repositories included: not {target}. "
+                    f"Its scratch files go in the system's temporary folder, outside any project or repository "
                     f"(reviewer.md § Principles). Report the problem as a finding instead.")
         return None  # the developer writes a satellite task's code in its own repository
     if ANSWERS.match(rel):
@@ -144,8 +151,8 @@ def stop(d):
 
 
 def selftest():
-    import tempfile
     os.environ.pop("CLAUDE_PROJECT_DIR", None)  # the session running the selftest may set it
+    tmp = os.path.realpath(tempfile.gettempdir())
     with tempfile.TemporaryDirectory() as root:
         os.makedirs(os.path.join(root, ".ai/features/f"))
         os.makedirs(os.path.join(root, "src"))
@@ -162,8 +169,12 @@ def selftest():
         for ok in (".ai/features/f/REVIEW.md", ".ai/memory/dates.md", ".ai/memory.local/x.md", ".ai/.runs/f/review-1.md",
                    ".claude/skills/verify/SKILL.md"):
             assert w("sdd:reviewer", ok, content="x") is None, ok
-        assert w("sdd:reviewer", "../sibling/x.js", content="x"), "reviewer outside the project: a satellite repository"
-        assert w("sdd:reviewer", "/tmp/x.js", content="x"), "reviewer outside the project: anywhere"
+        assert w("sdd:reviewer", os.path.join(tmp, "x.js"), content="x") is None, "reviewer: the temporary folder, outside every project"
+        assert w("sdd:reviewer", "../sibling/x.js", content="x") is None, "reviewer: a folder beside the project, in the temporary folder"
+        outside = os.path.join(os.path.dirname(tmp), "x.js")
+        assert w("sdd:reviewer", outside, content="x"), "reviewer outside the project and the temporary folder"
+        for agent in ("sdd:developer", "sdd:planner"):
+            assert w(agent, os.path.join(tmp, "x.js")) is None and w(agent, outside) is None, f"{agent}: unchanged outside"
         assert w("sdd:developer", "../sibling/x.js") is None, "the developer writes a satellite task's code"
         assert w("sdd:reviewer", ".ai/features/f/REVIEW.md", content="---\nfeature: f\nstatus: DRAFT\n---\n"), "DRAFT"
         assert w("sdd:reviewer", ".ai/features/f/REVIEW.md", content="---\nstatus: APPROVED\n---\nstatus: DRAFT\n") is None, "body"
@@ -192,6 +203,11 @@ def selftest():
             assert n("sdd:reviewer", "src/a.js"), "the neighbour's code: the reviewer stays read-only"
             assert n("sdd:developer", ".ai/features/f/progress.txt"), "the neighbour's progress.txt"
             assert n("sdd:developer", "src/a.js") is None
+            os.makedirs(os.path.join(two, "sat/.git"))  # a satellite repository without .ai/, in the temporary folder
+            assert n("sdd:reviewer", "../sat/x.js"), "a git repository in the temporary folder: the reviewer stays read-only"
+            assert n("sdd:developer", "../sat/x.js") is None, "the developer writes a satellite task's code"
+            os.symlink(os.path.join(root, "src"), os.path.join(two, "to-project"))
+            assert n("sdd:reviewer", "../to-project/a.js"), "a link in the temporary folder into a project: its real path rules"
 
         with tempfile.TemporaryDirectory() as linked:  # .ai linked to another checkout's folder
             os.makedirs(os.path.join(linked, "real-ai/features/f"))
@@ -200,15 +216,24 @@ def selftest():
                                            "tool_input": {"file_path": os.path.join(linked, "real-ai", rel), "content": "x"}})
             assert real("sdd:reviewer", "features/f/REVIEW.md") is None, "REVIEW.md through .ai's real path"
             assert real("sdd:developer", "features/f/progress.txt"), "progress.txt through .ai's real path"
-        with tempfile.TemporaryDirectory() as tmp:  # the session started from a link to the project
-            os.makedirs(os.path.join(tmp, "real/.ai/features/f"))
-            os.symlink(os.path.join(tmp, "real"), os.path.join(tmp, "link"))
-            via = lambda agent, path: pre({"agent_type": agent, "cwd": os.path.join(tmp, "link"),
+        with tempfile.TemporaryDirectory() as lnk:  # the session started from a link to the project
+            os.makedirs(os.path.join(lnk, "real/.ai/features/f"))
+            os.symlink(os.path.join(lnk, "real"), os.path.join(lnk, "link"))
+            via = lambda agent, path: pre({"agent_type": agent, "cwd": os.path.join(lnk, "link"),
                                            "tool_input": {"file_path": path, "content": "x"}})
-            assert via("sdd:reviewer", os.path.join(tmp, "real/.claude/skills/verify/SKILL.md")) is None, "recipe, real path"
-            assert via("sdd:reviewer", os.path.join(tmp, "link/.claude/skills/verify/SKILL.md")) is None, "recipe, link path"
-            assert via("sdd:reviewer", os.path.join(tmp, "real/src/a.js")), "code, real path"
-            assert via("sdd:developer", os.path.join(tmp, "real/.ai/features/f/progress.txt")), "progress.txt, real path"
+            assert via("sdd:reviewer", os.path.join(lnk, "real/.claude/skills/verify/SKILL.md")) is None, "recipe, real path"
+            assert via("sdd:reviewer", os.path.join(lnk, "link/.claude/skills/verify/SKILL.md")) is None, "recipe, link path"
+            assert via("sdd:reviewer", os.path.join(lnk, "real/src/a.js")), "code, real path"
+            assert via("sdd:developer", os.path.join(lnk, "real/.ai/features/f/progress.txt")), "progress.txt, real path"
+        with tempfile.TemporaryDirectory() as alias:  # the temporary folder is a link to another folder (macOS: /var → /private/var)
+            os.makedirs(os.path.join(alias, "real"))
+            os.symlink(os.path.join(alias, "real"), os.path.join(alias, "tmp"))
+            saved, tempfile.tempdir = tempfile.tempdir, os.path.join(alias, "tmp")
+            try:
+                for path in ("tmp/x.js", "real/x.js"):
+                    assert w("sdd:reviewer", os.path.join(alias, path), content="x") is None, f"aliased temporary folder: {path}"
+            finally:
+                tempfile.tempdir = saved
 
         tr = os.path.join(root, "agent.jsonl")
         now = datetime.datetime.now(datetime.timezone.utc)

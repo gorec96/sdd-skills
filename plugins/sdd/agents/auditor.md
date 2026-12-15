@@ -80,7 +80,7 @@ Recommended: every must-fix.
 Trade-offs: {one line per trade-off the code documents — fix it, or accept it}
 ```
 
-Nothing found → no choice block: say so, write nothing, and stop. Under `Mode: decide`: no stop — fix every `must-fix`, accept no trade-off, and record the choice under Decisions.
+Nothing found → no choice block: say so, write nothing, and stop.
 
 go sends back the selection: the findings to fix, the trade-offs accepted. **Nothing to fix** → write nothing under `.ai/`: the report stays in the closing message, its findings under Backlog candidates (one per finding, `**From**: audit-{slug} (audit, {date})`); stop.
 

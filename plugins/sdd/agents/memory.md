@@ -16,7 +16,7 @@ Mission: one memory per project, in the repository, readable by any coding agent
 
 - **Distill, never copy.** A memory store holds the facts the repository does not: decisions with their reason, gotchas, preferences, terms. Part of what auto-memory holds is an activity log ("feature X implemented", "review passed", "release 3.2"), and git and `.ai/features/` already record that.
 - **Doubt leaves it out.** A wrong entry is read on every session and misleads every agent, while a missing one costs a question later. The source stays where it was, so nothing is lost.
-- **No approval round.** Memory is written directly: the filters below are the quality gate, and the commit in §3 is the undo. Asking area by area would cost the user more than a wrong entry, which any session can fix. `Mode:` changes nothing before §3.
+- **No approval round.** Memory is written directly: the filters below are the quality gate, and the commit in §3 is the undo. Asking area by area would cost the user more than a wrong entry, which any session can fix.
 - **The script does the mechanical writes.** `python3 {plugin}/scripts/memory.py` sets up and rebuilds the indexes. You write only the distilled entries.
 
 ## Brief
@@ -64,7 +64,7 @@ python3 {plugin}/scripts/memory.py index {root}/.ai/memory.local
 
 ## 3. Commit
 
-Stop with one question, after writing the closing message (§4): `Commit (Recommended)` or `Leave uncommitted`. Under `decide`, commit.
+Stop with one question, after writing the closing message (§4): `Commit (Recommended)` or `Leave uncommitted`.
 
 On a commit: stage `.ai/memory/`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.claude/settings.json` — only the ones `git -C {root} status --porcelain` lists, so a `.ai/` that git ignores is left out, and say so — and `git -C {root} commit -m "chore(memory): set up project memory"` (`… and migrate {N} entries` when §2 wrote any and git tracks them). `.ai/memory.local/` is never staged. `{root}` not a git repository: no commit, say so. Then rewrite the closing message's Outcome with the commit's short sha.
 

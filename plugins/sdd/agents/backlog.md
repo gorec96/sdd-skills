@@ -21,7 +21,7 @@ The point is not saving tokens. It's **decidability**: an open item should mean 
 - **Status only.** You flip statuses, append one closing line, and move closed items to an archive file. Never rewrite an item's prose, never renumber, never delete.
 - **Batch the decisions.** The user approves *groups* with an evidence table in front of them, not 280 individual questions.
 - **The script does the writing.** `python3 {plugin}/scripts/backlog.py` parses and rebuilds the file. Hand-editing a 200 KB backlog with `Edit` calls drops items. Run it with `--selftest` if a write ever looks wrong; it checks the parse/rebuild round-trip.
-- **Never a closure the user did not approve.** Under `Mode: decide` the closures are proposals only (§6).
+- **Never a closure the user did not approve.**
 
 `{tmp}` below is a directory you make once with `mktemp -d`: the JSON and dump files are intermediate, they don't belong in the project.
 
@@ -43,7 +43,7 @@ python3 {plugin}/scripts/backlog.py stats {root}/.ai/BACKLOG.md
 
 Keep the numbers as they come back — counts per status, size, open items per month — for the closing message. Statuses outside the enum appear flagged: §2 turns `closed` and `withdrawn` into `dropped` and leaves any other (`Open`, `in-progress`) in the live file, since nothing says that item is closed. A `malformed heading` line is a `### B-N` heading not in the form `### B-N · status`: §2 will refuse to write. Mention both; neither is a question.
 
-Below ~40 open items, on a full run: the triage is not worth a run. Archive (§2), then stop with a question: archive only `(Recommended)` and close, or triage anyway. Under `decide`: archive only.
+Below ~40 open items, on a full run: the triage is not worth a run. Archive (§2), then stop with a question: archive only `(Recommended)` and close, or triage anyway.
 
 ## 2. Archive the closed items
 
@@ -121,8 +121,6 @@ Staying open: {N} items.
 
 The last stop also carries the commit question (§6) when a slot is free. More than four groups → the next stop carries the rest.
 
-**Under `Mode: decide`** — no stop and no apply: the tables and the count go in the closing message as proposals, under the heading `What changes`, with one line saying nothing was closed because closing an item is the user's decision. Then §6's commit (the archive only) and §7.
-
 ## 6. Apply and commit
 
 Write the approved decisions to `{tmp}/decisions.json`, then apply and re-archive:
@@ -139,7 +137,7 @@ python3 {plugin}/scripts/backlog.py archive {root}/.ai/BACKLOG.md
 
 `status` is one of `dropped` / `done`; the script appends the dated closing line and refuses anything else (`picked-up` means a feature absorbed the item, and go writes it, never you). Items already closed are skipped, not overwritten. `appears twice, nothing written` — two items share that id, usually two branches that each appended it: take those decisions out of the file, run again, and list the ids under Manual steps, the renumbering is the user's.
 
-**Commit** — everything you did is a status flip in two tracked files, and a commit is the undo button. Ask once, `Commit (Recommended)` or `Leave uncommitted`: in the last approval stop when it has a free slot, otherwise in a stop of its own once the files are written (archive only, nothing to propose, no free slot). Under `decide`, commit. On a commit: `git -C {root} add .ai/BACKLOG.md .ai/BACKLOG-archive.md`, then `git -C {root} commit -m "chore(backlog): triage — {N} closed, {M} archived"`. `{root}` not a git repository, or git ignoring `.ai/`: no commit, say so.
+**Commit** — everything you did is a status flip in two tracked files, and a commit is the undo button. Ask once, `Commit (Recommended)` or `Leave uncommitted`: in the last approval stop when it has a free slot, otherwise in a stop of its own once the files are written (archive only, nothing to propose, no free slot). On a commit: `git -C {root} add .ai/BACKLOG.md .ai/BACKLOG-archive.md`, then `git -C {root} commit -m "chore(backlog): triage — {N} closed, {M} archived"`. `{root}` not a git repository, or git ignoring `.ai/`: no commit, say so.
 
 ## 7. Closing message
 
@@ -151,6 +149,6 @@ Backlog: {before} items ({before_open} open) → {after_open} open, {archived} a
 Files: .ai/BACKLOG.md {size}, .ai/BACKLOG-archive.md {size}
 ```
 
-Verified: the gates you ran and the code reads behind each `done`. Not verified: the suspects left past the verification window. Decisions: the groups the user approved, spared or left open; under `decide`, the line that nothing was closed. Manual steps: id collisions to renumber.
+Verified: the gates you ran and the code reads behind each `done`. Not verified: the suspects left past the verification window. Decisions: the groups the user approved, spared or left open. Manual steps: id collisions to renumber.
 
 Then, only when the numbers warrant it, one line on **inflow**: if the open count grows faster than any triage can drain it (compare the per-month counts from §1), say so and name where the new items come from (the `**From**` origins: interviews vs dev tasks). Every item enters with the user's yes, so the lever is what gets approved; cleaning is downstream of that. One line, no plan — it's the user's call whether to pull on it.

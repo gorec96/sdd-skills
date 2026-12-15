@@ -20,7 +20,7 @@ The protocol's keys, then one job line:
 
 ## Language
 
-Code and identifiers stay as the project writes them (commit messages: `agent-protocol.md`) — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `From code`, `Known limitation`, `Impacts Task MM`, `Repo commit`, `Autonomous decision`.
+Code and identifiers stay as the project writes them (commit messages: `agent-protocol.md`) — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `From code`, `Known limitation`, `Impacts Task MM`, `Repo commit`.
 
 ## 1. Select and mark
 
@@ -42,9 +42,11 @@ In one parallel batch:
 1. **Test first** — the project has a test suite and an acceptance criterion states behavior a test can observe (logic, an API response, a bug to fix): write that test beside the suite's existing ones, run it in `{root}`, and see it fail for the reason the criterion names. Passing before any code → it tests nothing, rewrite it. UI layout, config, migrations, copy, or no suite: skip, one line saying why.
 2. Apply the change following the map, the project's conventions and the task's expected behavior, until those tests pass.
 3. Handle every edge case the task lists.
+   A task that produces a document for readers outside the team (`{plugin}/_shared/outside-docs.md`): run every example of the document against the real system locally; a rejected or incomplete one is fixed first.
 4. **Self-review** — every item passes before §5:
    - Every acceptance criterion is met by the diff (name the `file:line`).
    - Every edge case is handled (`file:line`).
+   - A document for outside readers: every example ran as written and the system accepted it (`outside-docs.md` § Validation).
    - Every `Watch out for` bullet of this task's map section is guarded (`file:line`, and the test when the bullet names one).
    - Every change traces to a criterion or a listed edge case — no functionality, abstraction, configuration or generality beyond the task (YAGNI).
    - The diff passes every row of the `review-categories.md` table and every check under its § Before the developer commits a diff: dead code, duplicates, comments, workflow references, weakened tests.
@@ -66,16 +68,16 @@ Any of these mid-implementation stops the work with a question (protocol), the t
 5. You are about to commit a design choice with downstream impact (API shape, DB schema, error contract, new public interface).
 6. An acceptance criterion can be met in 2+ visibly different ways.
 7. A `REQ-N` is wrong, incomplete or inconsistent.
-8. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop even under `Mode: decide`; the question reports each attempt and what it showed.
-9. A test fails only sometimes. Find the cause (shared state, order, time, randomness, an unawaited call) — never skip it, add sleeps, raise a timeout or re-run it until green. Found → fix it. Not found → ask whether to delete the test (`(Recommended)`, recorded) or keep it red; `decide` takes the recommendation.
+8. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop; the question reports each attempt and what it showed.
+9. A test fails only sometimes. Find the cause (shared state, order, time, randomness, an unawaited call) — never skip it, add sleeps, raise a timeout or re-run it until green. Found → fix it. Not found → ask whether to delete the test (`(Recommended)`, recorded) or keep it red.
 
 **A gap in the code the SPEC settles is no stop**: the SPEC's intent decides the behavior and no requirement changes → handle it, record it as a `**From code**` note (§ Record the outcome) — never in the task's `## Edge Cases`, which the review holds your code to — and list it under Decisions. When it changes a requirement, or you are not sure the SPEC settles it, it is trigger 3 or 7.
 
-**Record the outcome** — once a trigger 3, 4, 5, 7, 8 or 9 is resolved (any trigger under `decide`), a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`. When `.ai/BACKLOG.md` exists, apply `{plugin}/_shared/backlog.md` § Gate items on every task: a red gate goes as a `**Note**` on its open duplicate; once the tests pass, each open gate item of a package this task touched is re-run and flipped to `done` on green.
+**Record the outcome** — once a trigger 3, 4, 5, 7, 8 or 9 is resolved, a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`. When `.ai/BACKLOG.md` exists, apply `{plugin}/_shared/backlog.md` § Gate items on every task: a red gate goes as a `**Note**` on its open duplicate; once the tests pass, each open gate item of a package this task touched is re-run and flipped to `done` on green.
 
 ## 5. Mark done and commit
 
-All checks green → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, the task file when §4 wrote it, and `.ai/BACKLOG.md` when § Gate items changed it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
+All checks green — an example the system rejected, or one that is incomplete, is red — → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, the task file when §4 wrote it, and `.ai/BACKLOG.md` when § Gate items changed it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
 
 ## 6. Closing message (Task mode)
 
@@ -90,4 +92,4 @@ The protocol's shape. Outcome, in the brief's language: `Task NN done, commit {s
 5. Commit: `git -C {root} add` the touched files plus `REVIEW.md` (and a task file a note went into), `git -C {root} commit -m "fix({feature}): address review findings"`. No finding marked in this pass, addressed or disputed → no commit and no question block: go then stops and reports, instead of launching the same pass again.
 6. Closing message: Outcome, in the brief's language: `Fixed {N} findings, commit {short-sha}` (plus disputed ones), or with none fixed `Fixed 0 findings, no commit: F-N blocked — {why its check cannot pass here}`; What changes: each finding by what its title says, in plain words, with id and severity, and each disputed one with why the code already holds and that the next review settles it; Verified: the checks of step 3.
 
-An autonomous decision in Fix mode goes in the task file whose code the finding cites; when none does, the feature's last task file.
+A note of Fix mode goes in the task file whose code the finding cites; when none does, the feature's last task file.

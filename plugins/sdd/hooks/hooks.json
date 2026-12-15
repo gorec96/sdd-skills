@@ -14,7 +14,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^sdd:(planner|developer|reviewer)$",
+        "matcher": "^sdd:(planner|developer|reviewer|integrator)$",
         "hooks": [
           {
             "type": "command",

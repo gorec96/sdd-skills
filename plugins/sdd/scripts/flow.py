@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mechanical steps of /sdd:go and its phase agents, done by code instead of prose.
 
-    flow.py step     [--root DIR] [--feature NAME] [--home DIR] [--continue] [--peek] [--auto] [--reported] [--alone]
+    flow.py step     [--root DIR] [--feature NAME] [--home DIR] [--continue] [--peek] [--reported] [--alone]
     flow.py scope    [--root DIR] [--feature NAME] [--full]
     flow.py verdict  [--root DIR] [--feature NAME]
     flow.py next     [TASK] [--root DIR] [--feature NAME]
@@ -14,16 +14,25 @@
     flow.py pulse    [--root DIR] [--feature NAME]
     flow.py pending  AGENT_ID RUN_FILE [--root DIR] [--feature NAME]
     flow.py answered [--root DIR] [--feature NAME]
+    flow.py session  SESSION_ID [--answer TEXT | --wait] [--root DIR] [--feature NAME]
     flow.py --selftest
 
-step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, review, close, done or stop — plus
+step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, verify, review, close, done or stop — plus
          ask-continue after three reviews in a row without APPROVED (until --continue records the user's go-ahead),
          the model and effort of the agent (high on Opus, medium on Sonnet), and for a launch the `agent:`, `run file:`
-         and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. A launch that would
+         and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. verify is the light pass on
+         the fixes of a review that left only nits (REVIEW.md `nits-only: true`, back in DRAFT) when nothing beyond the
+         files of its findings changed since its `head:` and no task was finished since: the reviewer on Sonnet, `verify-P.md` after review P (the review
+         count does not move), the launch recorded in .ai/.runs/{feature}/verifying for verdict. A launch that would
          repeat the last one on the same state (same move, commit, tasks and findings: the agent before changed nothing)
          is `step: stop` instead, once. Close comes once the review approved every task at the current commit; a
          commit after the approval sends it back to review. A close cut short (completed: true on disk, not in the last
-         commit, review APPROVED, every task DONE) is close again, not done. It creates .ai/.runs/{feature}/ (git-ignored) and puts
+         commit, review APPROVED, every task DONE) is close again, not done. The close of an umbrella's last part (every
+         other part closed on its current version, two or more registered projects: state.py's umbrella_check()) first
+         launches sdd:integrator on Opus, run file umbrella-check.md, its job naming the UMBRELLA.md and every part's
+         root: the live check of every part together. Once that run file exists, close alone — as long as every part is
+         on the commit it was on when the check was launched (.ai/.runs/{feature}/umbrella-check.heads): a part the check
+         reopened and closed again is a new commit, and the check runs again. It creates .ai/.runs/{feature}/ (git-ignored) and puts
          `.current-feature` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
          agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the
          foreground). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
@@ -36,16 +45,18 @@ step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, r
          the agent as a Claude Code session of its own inside ROOT (its brief written to .ai/.runs/{feature}/NAME.brief,
          its output to NAME.out), so it gets that project's MCP servers, skills, settings and memory; a pending question of
          such an agent adds the `resume:` command, which sends .ai/.runs/{feature}/answer.md back into the same session.
-         --peek prints the same and writes nothing (go's load-time context). Every answer but done carries a `mode:`
-         line, `decide` once a step got --auto (recorded in .ai/.runs/{feature}/mode, so a resume keeps it), else
-         `ask`. A question an agent asked and the user has not answered yet (`pending`) makes it `step: question`, with
+         In a terminal of the Herdr app (HC_TERMINAL_ID set, herdr-core's `hc` found) the `command:` is `flow.py session ID`
+         and the `resume:` its --answer, in any permission mode; elsewhere only in auto or bypassPermissions.
+         --peek prints the same and writes nothing (go's load-time context). A question an agent asked and the user has
+         not answered yet (`pending`) makes it `step: question`, with
          the agent and its run file, before any launch. A REVIEW.md finding heading the parser
          cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with `step: stop` and the headings, before
          any write: go reports it instead of reviewing or closing. --reported is for problems someone found using a
-         closed feature: instead of done it prints a review whose job names `.ai/.runs/{feature}/reported.md`, where go
-         then writes them — the reviewer checks those alone, and a verdict that does not approve reopens the feature, so
-         the next plain step is fix: no spec, no plan. The same report twice is never a stall. On a feature that is not
-         closed it changes nothing and adds the line `reported: ignored — the feature is not closed`.
+         closed feature, or that the umbrella's live check found on a part, closed or at its close: instead of done or
+         close it prints a review whose job names `.ai/.runs/{feature}/reported.md`, where go then writes them — the
+         reviewer checks those alone, and a verdict that does not approve reopens the feature, so the next plain step is
+         fix: no spec, no plan. The same report twice is never a stall. On any other move it changes nothing and adds the
+         line `reported: ignored — the feature is not closed`.
 scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:` (plus the
          files of [ADDRESSED] findings and the tasks finished since), otherwise the diff since the
          SPEC's `base:` (branch diff when absent), then the feature-window commits when that diff is
@@ -58,7 +69,9 @@ scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:
          non-git fallbacks of references/reviewer/scope-cascade.md.
 verdict  after REVIEW.md is written: counts the open findings, sets `status:`, `reviewed:`, `head:`
          and the `**Findings**:` line; on APPROVED with every task DONE it says the feature is approved (step then
-         says close); any other status reopens a completed feature. A rerun on the REVIEW.md it wrote, at the
+         says close); any other status reopens a completed feature. Only nits open with every task DONE sets
+         `nits-only: true` and says so (the light pass that follows records no memory) — never after a light verification, so
+         whatever that pass leaves open goes to the fixes and then a full review. A rerun on the REVIEW.md it wrote, at the
          same commit, is not counted again in the streak. An unreadable finding heading exits 1, nothing written.
 next     the developer's task selection, read-only: tasks/ and progress.txt must agree, then TASK (number or
          slug), else the IN_PROGRESS task(s) to resume, else the first TODO; a `Depends on` task not
@@ -97,6 +110,17 @@ pending  records the question an agent stopped on (its id and run file, and the 
          interruption; answered deletes the record once go sent the answer to that agent, after appending the question
          and the answer go wrote to .ai/.runs/{feature}/answer.md to the feature's ANSWERS.md (A-N, versioned): the
          record the reviewer checks a note's "agreed with the user" against. An empty answer.md records nothing.
+session  the agent step launched as a session of its own when go runs in a terminal of the Herdr app: starts it as an
+         interactive Claude Code session in a terminal of its own under go's (herdr-core's `hc run`, its brief as the first
+         message), or with --answer TEXT types the answer into that same session (in a new terminal, resumed, when its
+         terminal ended with go's session), or with --wait (what a `then:` adds) first holds while the dialog it reported
+         is still open and only waits again — or answers then, with --answer; then waits until `session: done · RUN_FILE`
+         (its turn over with the run file written anew; the terminal is closed unless the file holds a question or a
+         choice), `session: waits for you in herdr — WHAT` with that `then:` (a permission prompt, an error on its screen,
+         or the folder's trust question on its first start), or `session: closed — WHY` (its terminal ended, or it never
+         started its first step). herdr-core's waits also return on the session's start and on check-ins: only a turn
+         over with the run file written anew ends one. A session idle for about a minute without it is `session: done ·
+         RUN_FILE not written`.
 
 --root is the project ({ROOT} in hub mode; default: cwd), --feature defaults to .ai/.current-feature. A feature name
 that is not lowercase kebab-case with at most one category prefix (backend/user-auth) exits 1 before anything is read.
@@ -112,17 +136,19 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from state import (contract, next_part, depends_on, disputed, facts, frontmatter, git, git_head, match, next_task, open_findings,  # noqa: E402
-                   progress_counts, progress_lines, read, unreadable_findings)
+from state import (NITS_DONE, RECIPE, SHA, addressed_files, contract, done_since, next_part, umbrella_check, depends_on, disputed, facts, frontmatter, git, git_head,  # noqa: E402
+                   match, next_task, open_findings, progress_counts, progress_lines, read, unreadable_findings)
 
 MAX_FILES = 150
-SHA = re.compile(r"[0-9a-f]{7,40}")  # base: and head: reach git only in this shape: never an option, never a revision expression
 FEATURE = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?")  # a folder under .ai/features: never `..`, never absolute
 OPUS, SONNET = "opus", "sonnet"
 EFFORT = {OPUS: "high", SONNET: "medium"}  # effort follows the model; xhigh only once an eval measures a gain
+CHECK = "umbrella-check.md"  # the run file of the umbrella's live check
+CHECKED = "umbrella-check.heads"  # every part's commit when it was launched
 
 
 def launch(model):
@@ -187,9 +213,6 @@ def diff_files(root, anchor):
     return None if out is None else lines(out) + lines(git(root, "ls-files", "--others", "--exclude-standard"))
 
 
-RECIPE = ".claude/skills/verify"  # the live check's run recipe: the review's own file, never the feature's code
-
-
 def keep(root, paths):
     """Drops .ai/, the run recipe and paths gone from disk; returns (kept, excluded_ai, gone)."""
     paths = sorted(set(paths))
@@ -217,17 +240,6 @@ def outside(root, anchor):
     if not (git(root, "rev-parse", "--show-prefix") or "").strip():
         return 0
     return len(lines(git(root, "diff", "--name-only", anchor))) - len(lines(git(root, "diff", "--name-only", "--relative", anchor)))
-
-
-def addressed_files(review):
-    """Paths in the **File** line of every [ADDRESSED] or [DISPUTED] finding."""
-    out, on = [], False
-    for line in (review or "").splitlines():
-        if line.startswith("### "):
-            on = line.startswith("### F-") and ("[ADDRESSED]" in line or "[DISPUTED]" in line)
-        elif on and line.startswith("**File**:"):
-            out += [p.split(":")[0] for p in re.findall(r"`([^`]+)`", line) if not p.startswith(":")]  # `:117` is a line of the path before it
-    return out
 
 
 def satellites(d):
@@ -286,12 +298,8 @@ def scope(root, feature, full=False):
 def delta(root, d, review, head):
     kept, ai, gone = keep(root, diff_files(root, head) or [])
     fixed = [p for p in addressed_files(review) if p not in kept and os.path.exists(os.path.join(root, p))]
-    prog = os.path.relpath(os.path.join(d, "progress.txt"), root)
-    if git(root, "ls-files", "--error-unmatch", prog) is None:
-        done = "progress.txt not tracked by git: check every DONE task"
-    else:
-        added = re.findall(r"^\+([\w./-]+):\s*DONE\b", git(root, "diff", head, "--", prog) or "", re.M)
-        done = ", ".join(added) or "none"
+    added = done_since(root, d, head)
+    done = "progress.txt not tracked by git: check every DONE task" if added is None else ", ".join(added) or "none"
     n_addr = sum(1 for l in (review or "").splitlines() if l.startswith("### F-") and "[ADDRESSED]" in l)
     n_disp = len(disputed(review))
     head_lines = [f"addressed findings: {n_addr}" + (f", disputed: {n_disp}" if n_disp else "")
@@ -369,23 +377,43 @@ def verdict(root, feature):
     status = ("NEEDS-CHANGES" if by["must-fix"] else
               "APPROVED-WITH-NITS" if by["should-fix"] or by["nit"] else "APPROVED")
     head = (git(root, "rev-parse", "HEAD") or "").strip() or None
-    text = set_keys(review, [("status", status), ("reviewed", datetime.date.today().isoformat()), ("head", head)])
+    # The same REVIEW.md at the same commit is the review already counted, not one more in the streak.
+    seen = os.path.join(runs_dir(root, feature, create=True), "last-verdict")
+    again = read(seen) == f"{head} {digest(review)}"
+    # Only nits open after a full review: their fixes get a light verification. Never after one (step recorded its launch):
+    # whatever it leaves open goes back to the fixes and a full review. A rerun keeps the mark it wrote.
+    light = os.path.join(runs_dir(root, feature), "verifying")
+    p, _ = progress_counts(read(os.path.join(d, "progress.txt")))
+    left = p["TODO"] + p["IN_PROGRESS"]
+    if again:
+        nits_only = frontmatter(review).get("nits-only") == "true"
+    else:
+        # a task still to do: its code needs the full review, so no mark (its files could be the nits' own)
+        nits_only = (bool(by["nit"]) and not by["must-fix"] and not by["should-fix"] and not os.path.exists(light)
+                     and not left and bool(p["DONE"]))
+    if os.path.exists(light):
+        os.remove(light)
+    done_list = os.path.join(runs_dir(root, feature), NITS_DONE)
+    if nits_only and not again:  # beyond_nits reads it when git cannot diff progress.txt (.ai/ ignored)
+        with open(done_list, "w", encoding="utf-8") as f:
+            f.write("\n".join(t for t, s in progress_lines(d) if s == "DONE") + "\n")
+    elif not nits_only and os.path.exists(done_list):
+        os.remove(done_list)
+    text = set_keys(review, [("status", status), ("reviewed", datetime.date.today().isoformat()), ("head", head),
+                             ("nits-only", "true" if nits_only else None)])
     counts = f"{by['must-fix']} must-fix · {by['should-fix']} should-fix · {by['nit']} nit"
     text = re.sub(r"^\*\*Findings\*\*:[^\n]*", f"**Findings**: {counts}", text, count=1, flags=re.M)
     write(path, text)
     out = [f"status: {status} · {counts} open"]
-    # The same REVIEW.md at the same commit is the review already counted, not one more in the streak.
-    seen = os.path.join(runs_dir(root, feature, create=True), "last-verdict")
-    again = read(seen) == f"{head} {digest(review)}"
     with open(seen, "w", encoding="utf-8") as f:
         f.write(f"{head} {digest(text)}")
     if not again:
         with open(os.path.join(runs_dir(root, feature), "verdicts"), "a", encoding="utf-8") as f:
             f.write(status + "\n")
+    if nits_only:  # the feature's last full review: the light pass records no memory
+        out.append("nits only: their fixes get a light verification, not another review — record the memory on this pass")
     if status != "APPROVED":
         return reopen(d) + out  # a closed feature with open findings is not done
-    p, _ = progress_counts(read(os.path.join(d, "progress.txt")))
-    left = p["TODO"] + p["IN_PROGRESS"]
     if left or not p["DONE"]:
         return out + [f"feature stays open: {left} task(s) not DONE"]
     if frontmatter(read(os.path.join(d, "SPEC.md"))).get("completed") == "true":
@@ -421,6 +449,12 @@ def brief(root, feature, verb, arg, why, reported=False):
         p = max(passes, 1)
         name = next(n for n in (f"fix-{p}{c}.md" for c in ("", *"bcdefghij")) if not os.path.exists(os.path.join(runs, n)))
         agent, job = "sdd:developer", "Fix the open review findings."
+    elif verb == "verify":  # the light pass on the fixes of a nits-only review: named after that review, never counted as one
+        p = max(passes, 1)
+        agent, name, job = "sdd:reviewer", f"verify-{p}.md", f"Light verification of review pass {p}."
+    elif verb == "close":  # the last part of an umbrella: every part runs together before it closes (arg: umbrella_check's answer)
+        path, parts = arg
+        agent, name, job = "sdd:integrator", CHECK, f"Umbrella live check: {path}. Parts: {', '.join(f'{n} · {p}' for n, p in parts)}."
     else:
         agent, name, job = "sdd:reviewer", f"review-{passes + 1}.md", f"Review pass {passes + 1}."
         if reported:
@@ -428,22 +462,33 @@ def brief(root, feature, verb, arg, why, reported=False):
     return [f"agent: {agent}", f"run file: .ai/.runs/{feature}/{name}", f"job: {job}"]
 
 
-def mode(root, feature):
-    return "mode: decide" if (read(os.path.join(runs_dir(root, feature), "mode")) or "").strip() == "decide" else "mode: ask"
-
-
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def herdr():
+    """herdr-core's `hc` when go's session runs in a terminal of the Herdr app (HC_TERMINAL_ID set), else None. Herdr
+    TUI, the older terminal app, sets no such variable: there the agents take the `claude -p` launch."""
+    return shutil.which("hc") if os.environ.get("HC_TERMINAL_ID") else None
+
+
+def session_cmd(root, feature, sid, *extra):
+    """The flow.py command that starts, answers or waits again for an agent go runs in a terminal of the Herdr app."""
+    return " ".join([shlex.quote(sys.executable or "python3"), shlex.quote(os.path.abspath(__file__)), "session", sid,
+                     "--root", shlex.quote(root), "--feature", feature, *extra])
 
 
 def session_launch(root, feature, lines_, peek, home):
     """The launch of a phase agent as a Claude Code session of its own inside `root` — another project than the one go
     runs in: there it has that project's MCP servers, skills, settings, hooks and memory, which an agent of go's session
-    never gets. Writes the brief to a file and records the session id (for pulse and a resume); [] under peek."""
+    never gets. Writes the brief to a file and records the session id (for pulse and a resume); [] under peek. In a
+    terminal of the Herdr app the session is an interactive one in a terminal of its own under go's (`flow.py session`
+    starts it and waits): the user watches it and answers its permission prompts there, so any permission mode will do;
+    elsewhere it is `claude -p`, only in a mode that never asks."""
     binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or ""
-    perm = session_mode(home)
+    hc, perm = herdr(), session_mode(home)
     if not os.access(binary, os.X_OK):
         return ["launch: agent — no claude command to start a session of its own"]
-    if perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
+    if not hc and perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
         return [f"launch: agent — this session's permission mode is {perm or 'unknown'}: a session of its own could not ask for permissions"]
     if peek:
         return ["launch: session"] + runs_there(root)
@@ -454,15 +499,143 @@ def session_launch(root, feature, lines_, peek, home):
     language = (read(os.path.join(root, ".ai/.language")) or "en").strip() or "en"
     with open(os.path.join(runs, stem + ".brief"), "w", encoding="utf-8") as f:
         f.write(f"Plugin: {PLUGIN}\nProject: {root}\nFeature: {feature}\nLanguage: {language}\n"
-                f"Mode: {get('mode')}\n"
                 f"Run file: {run_file}\n\n{get('job')}\n")
     sid = str(uuid.uuid4())
+    term = terminal_name(stem) if hc else "-"
     with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
-        f.write(f"{sid} {agent} {model} {effort} {run_file} {perm} {now()}\n")
+        f.write(f"{sid} {agent} {model} {effort} {run_file} {perm or '-'} {now()} {term}\n")
+    if hc:
+        return [f"launch: session {sid}", f"command: {session_cmd(root, feature, sid)}"] + runs_there(root)
     rel = f".ai/.runs/{feature}/{stem}"
     cmd = (f"cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {rel}.brief)\" --agent {agent} --model {model} --effort {effort} "
            f"--permission-mode {perm} --plugin-dir {shlex.quote(PLUGIN)} --session-id {sid} --output-format json > {rel}.out 2> {rel}.err")
     return [f"launch: session {sid}", f"command: {cmd}"] + runs_there(root)
+
+
+def terminal_name(stem):
+    """A herdr-core terminal name, unique among live terminals: 1-32 of a-z 0-9 - _."""
+    return f"sdd-{re.sub(r'[^a-z0-9_-]', '-', stem.lower())[:20]}-{uuid.uuid4().hex[:6]}"
+
+
+PAUSE, LOOKS = 1.0, 60  # seconds between two looks at a session that is idle without its run file, and how many looks
+
+
+def session(root, feature, sid, answer=None, again=False):
+    """Start (or answer, or wait again for) a phase agent go runs as an interactive Claude Code session in a terminal of
+    the Herdr app, then wait until it needs go or the user: `session: done · RUN_FILE` once its turn ended with the run
+    file written since the launch or the answer (its terminal is then closed, unless the file holds a question or a
+    choice: the answer goes into the same session), `session: waits for you in herdr — WHAT` and the `then:` command
+    that waits again (with --wait, which first holds while the dialog it reported is still open), or `session: closed —
+    WHY` when its terminal ended first. herdr-core's waits also return on the session's start and on check-ins: only a
+    turn over with the run file written anew ends one."""
+    hc, rec = herdr(), launched(root, feature).get(sid)
+    if not rec or not rec[6]:
+        return [f"session: unknown — no session {sid} launched in herdr for {feature}"]
+    if not hc:
+        return ["session: unknown — this session does not run in a terminal of the Herdr app (no HC_TERMINAL_ID or no hc)"]
+    agent, model, effort, run_file, perm, _, term = rec
+    runs = runs_dir(root, feature, create=True)
+    stem = os.path.splitext(os.path.basename(run_file))[0]
+    path = run_file if os.path.isabs(run_file) else os.path.join(root, run_file)
+    since_path = os.path.join(runs, stem + ".since")
+    hc_run = lambda *a: subprocess.run([hc, *a], capture_output=True, text=True)
+
+    def start(name, *extra):  # its first message goes in the launch: a message sent to a session still starting can be lost
+        binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
+        args = [binary, "--agent", agent, "--model", model, "--effort", effort] + (["--permission-mode", perm] if perm != "-" else [])
+        return hc_run("run", "--bg", "--json", "--no-notify", "--name", name, "--cwd", root, "--", *args, "--plugin-dir", PLUGIN, *extra)
+
+    if answer is not None and not answer.strip():  # the resume command ran after `answered`, which kept answer.md aside
+        answer = (read(os.path.join(runs, "answered.md")) or "").strip()  # `pending` deletes it at the next question
+        if not answer:
+            return [f"session: unknown — no answer to send: .ai/.runs/{feature}/answer.md is empty"]
+    if answer is not None and answer.startswith("-"):  # a bulleted answer would read as a flag, to hc send and to claude
+        answer = " " + answer
+    while again and herdr_state(hc, term) == "blocked":  # sent again by a `then:`: the dialog it reported is still open
+        time.sleep(PAUSE * 2)
+    if answer is not None or not again:
+        with open(since_path, "w", encoding="utf-8") as f:  # what the run file is now: written anew means changed from this
+            f.write(json.dumps(stamp(path)) + "\n")
+        if answer is None:
+            drop_terminals(root, feature, hc, run_file, keep=term)  # an earlier session left on a question go replaced
+            r = start(term, "--session-id", sid, read(os.path.join(runs, stem + ".brief")) or "")
+        elif herdr_state(hc, term) != "gone":
+            r = hc_run("send", term, answer)
+            if r.returncode == 9:  # herdr-core refuses to type into a session blocked on a dialog
+                return [f"session: waits for you in herdr — a permission or a question on its screen; terminal {term}, under this session in the app",
+                        f"then: {session_cmd(root, feature, sid, '--answer', shlex.quote(answer), '--wait')}"]
+        else:  # its terminal ended, with go's session (a child ends with its parent): the same conversation in a new one
+            term = terminal_name(stem)
+            with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
+                f.write(f"{sid} {agent} {model} {effort} {run_file} {perm} {now()} {term}\n")
+            r = start(term, "--resume", sid, answer)
+        if r.returncode:
+            return [f"session: closed — herdr-core refused it: {(r.stderr or r.stdout).strip()[:300]}"]
+    try:
+        before = json.loads(read(since_path) or "null")
+    except ValueError:
+        before = None
+    written = lambda: os.path.isfile(path) and stamp(path) != before
+    looks = starts = 0
+    while True:
+        r = hc_run("wait", term, "--timeout", "1800", "--json")
+        try:
+            d = json.loads(r.stdout or "{}")
+        except ValueError:
+            d = {}
+        if r.returncode or d.get("reason") == "exit" or d.get("exit_code") is not None:
+            if written():
+                hc_run("rm", term)
+                return [f"session: done · {run_file}"]
+            return [f"session: closed — its terminal {term} ended before {run_file} was written"]
+        if d.get("reason") == "timeout":
+            continue
+        status = d.get("status")
+        if status in ("blocked", "error"):
+            what = ("an error on its screen" if status == "error" else "a permission or a question on its screen" if d.get("turn")
+                    else "its first start: trusting the folder, which loads its MCP servers")
+            return [f"session: waits for you in herdr — {what}; terminal {term}, under this session in the app",
+                    f"then: {session_cmd(root, feature, sid, '--wait')}"]
+        if status in ("done", "idle") and written():  # its turn ended with the run file written anew: never mid-turn
+            break
+        # still starting (turn 0), or a turn ended without the run file (the Stop hook sends it back once): look again
+        settled = status in ("done", "idle")
+        looks, starts = looks + (settled and bool(d.get("turn"))), starts + (settled and not d.get("turn"))
+        if looks > LOOKS:
+            return [f"session: done · {run_file} not written — its session stopped without it (terminal {term})"]
+        if starts > LOOKS * 10:
+            return [f"session: closed — its session never started its first step (terminal {term})"]
+        time.sleep(PAUSE)
+    if not re.search(r"^>>> (QUESTION|CHOICE)", read(path) or "", re.M):
+        hc_run("kill", term)
+        hc_run("rm", term)
+    return [f"session: done · {run_file}"]
+
+
+def drop_terminals(root, feature, hc, run_file=None, keep=None):
+    """Close and remove the terminals still open of the feature's herdr sessions (on run_file only, when given)."""
+    for rec in (launched(root, feature).values() if hc else []):
+        if rec[6] and rec[6] != keep and (run_file is None or rec[3] == run_file) and herdr_state(hc, rec[6]) != "gone":
+            for verb in ("kill", "rm"):
+                subprocess.run([hc, verb, rec[6]], capture_output=True, text=True)
+
+
+def stamp(path):
+    """[mtime in ns, digest] of a file, None when missing: a rewrite changes one or the other on any file system."""
+    try:
+        return [os.stat(path).st_mtime_ns, digest(read(path) or "")]
+    except OSError:
+        return None
+
+
+def herdr_state(hc, term):
+    """The status herdr-core reports for a terminal (working, blocked, done, idle, "" when none), "gone" once it ended."""
+    r = subprocess.run([hc, "get", term, "--json"], capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout or "{}") if not r.returncode else {}
+    except ValueError:
+        d = {}
+    return ((d.get("status") or {}).get("state") or "") if d.get("state") == "live" else "gone"
 
 
 def transcripts(sid):
@@ -496,12 +669,13 @@ def runs_there(root):
 
 
 def launched(root, feature):
-    """{session id: (agent, model, effort, run file)} of the agents go launched as sessions of their own."""
+    """{session id: (agent, model, effort, run file, permission mode, launch time, herdr terminal or "")} of the agents go
+    launched as sessions of their own; an id's last line wins (an answer that reopened it in a new terminal)."""
     out = {}
     for line in (read(os.path.join(runs_dir(root, feature), "launched")) or "").splitlines():
         parts = line.split()
         if len(parts) >= 7:
-            out[parts[0]] = tuple(parts[1:6])
+            out[parts[0]] = tuple(parts[1:7]) + ((parts[7] if len(parts) > 7 and parts[7] != "-" else ""),)
     return out
 
 
@@ -511,6 +685,8 @@ def pending(root, feature, agent=None, run_file=None):
     if agent:
         with open(os.path.join(runs_dir(root, feature, create=True), "pending"), "w", encoding="utf-8") as fh:
             fh.write(f"agent: {agent}\nrun file: {run_file}\n")
+        if os.path.exists(os.path.join(runs_dir(root, feature), "answered.md")):  # a new question: the last answer never goes to it
+            os.remove(os.path.join(runs_dir(root, feature), "answered.md"))
         # the question block is kept now: the agent's next message, once answered, overwrites its run file
         text = read(run_file if os.path.isabs(run_file) else os.path.join(root, run_file)) or ""
         block = text[text.find(">>> QUESTION"):].strip() if ">>> QUESTION" in text else f"(no question block in {run_file})"
@@ -526,10 +702,15 @@ def resume(root, feature, sid):
     session = launched(root, feature).get(sid)
     if not session:
         return []
+    if session[6] and herdr():  # the same interactive session, through herdr-core
+        answer = '"$(cat ' + shlex.quote(os.path.join(root, ".ai/.runs", feature, "answer.md")) + ' 2>/dev/null)"'
+        return [f"resume: {session_cmd(root, feature, sid, '--answer', answer)}"]
     rel = f".ai/.runs/{feature}/{os.path.splitext(os.path.basename(session[3]))[0]}"
     binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
-    return [f"resume: cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat .ai/.runs/{feature}/answer.md)\" -r {sid} --agent {session[0]} "
-            f"--model {session[1]} --effort {session[2]} --permission-mode {session[4]} --plugin-dir {shlex.quote(PLUGIN)} "
+    perm = f"--permission-mode {session[4]} " if session[4] != "-" else ""
+    kept = f".ai/.runs/{feature}/answer.md 2>/dev/null || cat .ai/.runs/{feature}/answered.md"  # run after `answered` too
+    return [f"resume: cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {kept})\" -r {sid} --agent {session[0]} "
+            f"--model {session[1]} --effort {session[2]} {perm}--plugin-dir {shlex.quote(PLUGIN)} "
             f"--output-format json > {rel}.out 2> {rel}.err"]
 
 
@@ -559,9 +740,11 @@ def answered(root, feature):
         out.append(f"recorded: A-{n} in .ai/features/{feature}/ANSWERS.md")
     else:
         out.append("not recorded: answer.md is empty — write the answer there before `answered`")
-    for p in (path, qpath, apath):
+    for p in (path, qpath):
         if os.path.exists(p):
             os.remove(p)
+    if os.path.exists(apath):  # kept aside, not deleted: a resume command run after this still finds the answer
+        os.replace(apath, os.path.join(runs, "answered.md"))
     return out
 
 
@@ -579,15 +762,16 @@ def stalled(root, feature, verb, arg):
     return False
 
 
-def step(root, feature, cont=False, peek=False, auto=False, reported=False, alone=False, home=None):
+def step(root, feature, cont=False, peek=False, reported=False, alone=False, home=None):
     """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
-    `reported`: problems found using a closed feature — a review of those alone instead of done."""
+    `reported`: problems found using a closed feature, or by the umbrella's live check — a review of those alone instead of
+    done or close."""
     f = facts(root, feature)
     verb, arg, why = f["move"]
-    if reported and verb != "done":
-        return step(root, feature, cont, peek, auto, home=home) + ["reported: ignored — the feature is not closed"]
-    if reported:
-        verb, why = "review", "problems reported on a closed feature"
+    if reported and verb not in ("done", "close"):
+        return step(root, feature, cont, peek, home=home) + ["reported: ignored — the feature is not closed"]
+    if reported:  # at its close too: the umbrella's live check reports on the part about to close as well
+        verb, why = "review", "problems reported on a closed feature" if verb == "done" else "problems reported on the feature at its close"
     if verb == "done":
         refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
         moved = contract(root, f)  # state.py's test: closed on a contract the hub has revised since
@@ -599,26 +783,32 @@ def step(root, feature, cont=False, peek=False, auto=False, reported=False, alon
     if alone and not peek:
         open(os.path.join(runs_dir(root, feature, create=True), "alone"), "w").close()
     part = None if reported or os.path.exists(alone_file) else next_part(root, f)
-    out = step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported)
+    out = step_open(root, feature, f, verb, arg, why, cont, peek, reported)
     if home and os.path.realpath(home) != os.path.realpath(root) and any(l.startswith("model: ") for l in out):  # a launch, not a question's "agent:" record
         out += session_launch(root, feature, out, peek, home)  # a part in another project: its agent runs as a session there
     return out + ([f"umbrella: waits on {part[0]} · {part[1]}"] if part else [])
 
 
-def step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported):
+def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
     """step() for a feature that is not closed."""
-    if auto and not peek:  # decide mode outlives the run that asked for it: a resume reads it back
-        with open(os.path.join(runs_dir(root, feature, create=True), "mode"), "w", encoding="utf-8") as fh:
-            fh.write("decide\n")
-    m = mode(root, feature)
     asked = pending(root, feature)
     if asked:  # the user owes an agent an answer: nothing launches before it
-        return ["step: question", "why: an agent stopped on a question the user has not answered", *asked, m]
+        return ["step: question", "why: an agent stopped on a question the user has not answered", *asked]
     if verb == "spec":
-        return ["step: spec", f"why: {why}", m]
+        return ["step: spec", f"why: {why}"]
     refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")  # before any write, any review or close
     if verb == "close":
-        return ["step: close", f"why: {why}", m]
+        check = umbrella_check(root, f)
+        # the commits the check runs on: a part it reopened and closed again moves one, and the check runs again
+        heads, seen = check and "".join(f"{n} {git_head(p)}\n" for n, p in check[1]), os.path.join(runs_dir(root, feature), CHECKED)
+        if not check or (os.path.exists(os.path.join(runs_dir(root, feature), CHECK)) and read(seen) == heads):
+            return ["step: close", f"why: {why}"]
+        if not peek:
+            runs_dir(root, feature, create=True)
+            record_session(root, feature)
+            write(seen, heads)
+        return (["step: close", *launch(OPUS), f"why: {why}; the last part of work across projects: every part runs together first"]
+                + brief(root, feature, verb, check, why) + [timer(root)])
     if not peek:
         runs_dir(root, feature, create=True)  # every move from here on launches an agent that writes its message there
         record_session(root, feature)
@@ -628,20 +818,25 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, auto, reported):
     n = streak(root, feature)
     tail = [timer(root), f"reviews not approved in a row: {n}"]
     if verb == "stop":
-        return ["step: stop", f"why: {why}", m] + tail
+        return ["step: stop", f"why: {why}"] + tail
     if n >= 3:
-        return ["step: ask-continue", f"why: {n} reviews in a row did not approve", m] + tail
+        return ["step: ask-continue", f"why: {n} reviews in a row did not approve"] + tail
     if not peek and not reported and stalled(root, feature, verb, arg):  # a second report at the same commit is new input, not a stall
         return ["step: stop", f"why: the last {verb} run changed nothing (same commit, same tasks and findings); "
-                "/sdd:go again retries it once", m] + tail
+                "/sdd:go again retries it once"] + tail
     if verb == "dev":
         model, why = task_model(f["dir"], arg)
     else:
         model = OPUS if verb in ("plan", "review") or f["fix_must"] > 0 else SONNET
+    light = os.path.join(runs_dir(root, feature), "verifying")  # verdict reads it: a light pass never marks nits-only
+    if not peek and verb == "verify":
+        open(light, "w").close()
+    elif not peek and verb == "review" and os.path.exists(light):  # a full review: a light launch that never reached its verdict
+        os.remove(light)
     head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model), f"why: {why}"]
     if verb == "fix":
         head.append(f"open: {arg}")
-    return head + brief(root, feature, verb, arg, why, reported) + [m] + tail
+    return head + brief(root, feature, verb, arg, why, reported) + tail
 
 
 def reopen(d):
@@ -759,6 +954,7 @@ def close(root, feature, extra=(), message=None):
         if pointer is not None and not os.path.exists(pointer_path):
             with open(pointer_path, "w", encoding="utf-8") as f:
                 f.write(pointer)
+    drop_terminals(root, feature, herdr())  # a session left on a question nobody went back to: its terminal goes too
     shutil.rmtree(runs_dir(root, feature), ignore_errors=True)
     return sha
 
@@ -783,7 +979,7 @@ def memory_changes(root, feature):
 
 
 def activity(path):
-    """What an agent's transcript shows: (first timestamp, last one, tool calls, {call id: (timestamp, words)} still
+    """What an agent's transcript shows: (its start, its last timestamp, tool calls, {call id: (timestamp, words)} still
     without a result, the last call's words, True when it ended on its final text). A call is its tool's short name, a
     file's name or the description of a Bash or Agent call — never its input: the live check types test passwords into
     browser calls, and an MCP tool's description can repeat them."""
@@ -798,10 +994,13 @@ def activity(path):
             ts = d.get("timestamp") or ""
             if not ts:
                 continue
-            first, last = first or ts, ts
+            last = ts
             c = (d.get("message") or {}).get("content")
             blocks = [b for b in c if isinstance(b, dict)] if isinstance(c, list) else []
             if d.get("type") in ("assistant", "user"):  # an agent that stopped ends on a text of its own, no call in it
+                # its start is its brief: a subagent's transcript opens on attachment lines copied from go's session
+                # (queued_command), each with its own older time (2.1.x)
+                first = first or ts
                 done = d["type"] == "assistant" and not any(b.get("type") == "tool_use" for b in blocks)
             for b in blocks:
                 if b.get("type") == "tool_use":
@@ -861,16 +1060,21 @@ def pulse(root, feature, clock=None):
                                                lead, first, last, n, waiting, recent)))
             except (OSError, ValueError, AttributeError):  # a transcript or a timestamp out of shape: that agent is skipped
                 continue
+    hc = herdr()
     if feature:  # agents go launched as sessions of their own in another project: their transcript is a main one
-        for s, (agent, _, _, run_file, _) in launched(root, feature).items():
+        for s, (agent, _, _, run_file, _, _, term) in launched(root, feature).items():
             stem = os.path.join(runs_dir(root, feature), os.path.splitext(os.path.basename(run_file))[0])
             if os.path.exists(stem + ".out") and os.path.getsize(stem + ".out"):
                 continue  # the session printed its result: it ended
+            state = herdr_state(hc, term) if hc and term else ""
+            if state == "gone":
+                continue  # its terminal in the Herdr app ended
             for tr in transcripts(s):
                 try:
                     first, last, n, waiting, recent, done = activity(tr)
                     if not (done or not first or mins(last) > 720):
-                        found.append((first, described(f"{agent.split(':')[-1]} · session in {os.path.basename(root)}", "", first, last, n, waiting, recent)))
+                        lines = described(f"{agent.split(':')[-1]} · session in {os.path.basename(root)}", "", first, last, n, waiting, recent)
+                        found.append((first, lines + ([f"  waits for you in herdr: a permission or a question on its screen (terminal {term})"] if state == "blocked" else [])))
                 except (OSError, ValueError, AttributeError):
                     continue
     out = [l for _, lines in sorted(found) for l in lines]  # by start: a parent before the agents it launched
@@ -899,15 +1103,16 @@ def main(argv):
         else:
             args.append(argv[i])
             i += 1
-    flags = {"step": ("--continue", "--peek", "--auto", "--reported", "--alone"), "scope": ("--full",)}.get(args[0] if args else "", ())
+    flags = {"step": ("--continue", "--peek", "--reported", "--alone"), "scope": ("--full",), "session": ("--wait",)}.get(args[0] if args else "", ())
     opts = {a for a in args[1:] if a in flags}
     args = [a for a in args if a not in opts]
     cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse",
-            "pending", "answered")
-    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1, "pending": 2}  # words a command takes after its name
+            "pending", "answered", "session")
+    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1, "pending": 2, "session": 3}  # words a command takes after its name
     if (not args or args[0] not in cmds or len(args) - 1 > free.get(args[0], 0) or (args[0] == "set" and len(args) != 3)
             or (args[0] == "address" and len(args) < 2) or (args[0] == "dispute" and len(args) < 3)
-            or (args[0] == "pending" and len(args) != 3)):
+            or (args[0] == "pending" and len(args) != 3)
+            or (args[0] == "session" and not (len(args) == 2 or (len(args) == 4 and args[2] == "--answer")))):
         print(__doc__)  # a word the command does not take (`step --contine`) is an error, never a silent plain run
         return 2
     root = os.path.abspath(given.get("--root") or os.getcwd())
@@ -927,9 +1132,10 @@ def main(argv):
         if verb != "close":
             print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
             return 1
-    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--auto" in opts, "--reported" in opts, "--alone" in opts, given.get("--home")),
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--reported" in opts, "--alone" in opts, given.get("--home")),
            "pending": lambda: pending(root, feature, rest[0], rest[1]),
            "answered": lambda: answered(root, feature),
+           "session": lambda: session(root, feature, rest[0], rest[2] if len(rest) == 3 else None, "--wait" in opts),
            "scope": lambda: scope(root, feature, "--full" in opts),
            "verdict": lambda: verdict(root, feature),
            "next": lambda: [next_task(root, feature, rest[0] if rest else None)],
@@ -951,6 +1157,7 @@ def selftest():
 
     env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
     os.environ.update(env)
+    os.environ.pop("HC_TERMINAL_ID", None)  # run from a terminal of the Herdr app: the plain launches are tested as they are elsewhere
 
     def write(root, files):
         for path, text in files.items():
@@ -1054,9 +1261,10 @@ def selftest():
         assert step(root, "f", peek=True)[:3] == ["step: review", "model: opus", "effort: high"], step(root, "f", peek=True)
         write(root, {f + "SPEC.md": "---\nfeature: f\nstatus: approved\ncompleted: true\n---\n"})
         assert verdict(root, "f")[-1] == "feature already closed (completed: true)"
-        write(root, {f + "REVIEW.md": rv})  # findings open again on a closed feature → reopened, status line last
+        write(root, {f + "REVIEW.md": rv})  # findings open again on a closed feature → reopened first, then the status line
         assert verdict(root, "f") == ["reopened: SPEC.md completed: false — the feature was closed",
-                                      "status: APPROVED-WITH-NITS · 0 must-fix · 0 should-fix · 1 nit open"]
+                                      "status: APPROVED-WITH-NITS · 0 must-fix · 0 should-fix · 1 nit open",
+                                      "nits only: their fixes get a light verification, not another review — record the memory on this pass"]
         assert set_keys("---\nfeature: f\n---\n", [("completed", "true")], after="status") == "---\ncompleted: true\nfeature: f\n---\n"
         assert set_keys("---\nhead: abc\nstatus: x\n---\n", [("head", None)]) == "---\nstatus: x\n---\n"
 
@@ -1289,19 +1497,21 @@ def selftest():
         set_status(root, "k", "01", "DONE")
         write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})
         write(root, {".ai/.runs/k/review-1.md": "r\n"})
-        assert step(root, "k")[-5:-3] == ["run file: .ai/.runs/k/fix-1.md", "job: Fix the open review findings."], step(root, "k", peek=True)
+        assert step(root, "k")[-4:-2] == ["run file: .ai/.runs/k/fix-1.md", "job: Fix the open review findings."], step(root, "k", peek=True)
         write(root, {".ai/.runs/k/fix-1.md": "x\n"})
         mark(root, "k", ["F-1"], "ADDRESSED")
         write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})  # reopened
         assert "run file: .ai/.runs/k/fix-1b.md" in step(root, "k", peek=True), "a second fix pass on the same review"
         mark(root, "k", ["F-1"], "ADDRESSED")
-        assert step(root, "k", peek=True)[-5:-3] == ["run file: .ai/.runs/k/review-2.md", "job: Review pass 2."]
-        assert "mode: ask" in step(root, "k", peek=True) and "mode: decide" not in step(root, "k", peek=True, auto=True), "--peek records nothing"
-        assert "mode: decide" in step(root, "k", auto=True) and "mode: decide" in step(root, "k", peek=True), "--auto holds on resume"
+        assert step(root, "k", peek=True)[-4:-2] == ["run file: .ai/.runs/k/review-2.md", "job: Review pass 2."]
+        plain = step(root, "k", peek=True)
+        assert not any(l.startswith("mode:") for l in plain), plain
+        write(root, {".ai/.runs/k/mode": "decide\n"})  # an older release's record: nothing reads it
+        assert step(root, "k", peek=True) == plain, step(root, "k", peek=True)
         write(root, {".ai/.runs/k/review-2.md": "## Outcome\nStopped.\n\n>>> QUESTION\nThe spec says X.\n1. Keep X (Recommended) — a\n2. Drop X — b\n"})
         assert pending(root, "k", "a1b2", ".ai/.runs/k/review-2.md") == ["pending: a1b2 · .ai/.runs/k/review-2.md"]
         assert step(root, "k", peek=True) == ["step: question", "why: an agent stopped on a question the user has not answered",
-                                              "agent: a1b2", "run file: .ai/.runs/k/review-2.md", "mode: decide"], step(root, "k", peek=True)
+                                              "agent: a1b2", "run file: .ai/.runs/k/review-2.md"], step(root, "k", peek=True)
         write(root, {".ai/.runs/k/review-2.md": "## Outcome\nReview 2 done.\n",  # the resumed agent's next message overwrote it
                      ".ai/.runs/k/answer.md": "Answer: Drop X — b\n"})
         assert answered(root, "k") == ["answered: pending question cleared", "recorded: A-1 in .ai/features/k/ANSWERS.md"]
@@ -1433,6 +1643,10 @@ def selftest():
         assert run("--root", root, "--feature", "export", "dispute", "F-1", "--dry-run is already rejected at src/cli.js:40")[0] == 0
         assert "**Dispute**: --dry-run is already rejected at src/cli.js:40" in read(os.path.join(root, f + "REVIEW.md"))
         assert run("--root", root, "--feature", "export", "step", "--contine")[0] == 2, "a mistyped option is an error, not a plain step"
+        tree = lambda: sorted(os.path.join(d, n) for d, _, names in os.walk(root) for n in names)
+        before = tree()
+        code, said = run("--root", root, "--feature", "export", "step", "--auto")
+        assert code == 2 and said.startswith("The mechanical steps") and tree() == before, "an unknown option: the usage, nothing written"
         assert run("--root", root, "--feature", "export", "step", "--continue")[0] == 0 and run("--root", root, "--feature", "export", "findings", "x")[0] == 2
         # a feature name is a folder under .ai/features: `..` would make close delete .ai/ itself
         code, said = run("--root", root, "--feature", "..", "close")
@@ -1455,7 +1669,8 @@ def selftest():
         brief = json.dumps(dict(type="user", timestamp="2000-01-02T00:00:00.000Z", message=dict(content="Plugin: /p\n\nReview pass 1.")), separators=(",", ":"))
         sub = "projects/p/s9/subagents/"
         write(cfg, {
-            sub + "agent-a.jsonl": "\n".join([brief, line("01:00", "assistant", use("t1", "Read", file_path="/x/src/a.js")), line("01:01", "user", res("t1")),
+            sub + "agent-a.jsonl": "\n".join([json.dumps(dict(type="attachment", timestamp="2000-01-01T23:00:00.000Z", attachment=dict(type="queued_command"))),  # copied from go's session, older
+                                              brief, line("01:00", "assistant", use("t1", "Read", file_path="/x/src/a.js")), line("01:01", "user", res("t1")),
                                               line("02:00", "assistant", use("t2", "mcp__plugin_sdd_playwright__browser_type", text="s3cret", description="Type s3cret into the password field")),
                                               line("03:00", "assistant", use("t3", "Bash", command="pnpm e2e", description="Run the e2e suite")),
                                               line("03:05", "user", res("t3"))]) + "\n",
@@ -1622,11 +1837,11 @@ def selftest():
         assert not any(l.startswith("runs there:") for l in out), "nothing of its own to run"
         write(web, {".mcp.json": "{}", ".claude/settings.json": '{"hooks": {}}'})
         assert step(web, "track", peek=True, home=api)[-2:] == ["launch: session", "runs there: .mcp.json (its MCP servers), .claude/settings.json (its hooks)"]
-        assert brief_text == f"Plugin: {PLUGIN}\nProject: {web}\nFeature: track\nLanguage: en\nMode: ask\nRun file: .ai/.runs/track/plan.md\n\nPlan the feature.\n", brief_text
+        assert brief_text == f"Plugin: {PLUGIN}\nProject: {web}\nFeature: track\nLanguage: en\nRun file: .ai/.runs/track/plan.md\n\nPlan the feature.\n", brief_text
         rec = pending(web, "track", sid, ".ai/.runs/track/plan.md")
         assert rec[1].startswith(f"resume: cd {web} && ") and f" -r {sid} " in rec[1], "the resume command comes with the record: go may clear it before its next step"
         q = step(web, "track", home=api)
-        assert q[0] == "step: question" and any(l.startswith(f"resume: cd {web} && {fake} -p \"$(cat .ai/.runs/track/answer.md)\" -r {sid} --agent sdd:planner --model opus --effort high --permission-mode auto") for l in q), q
+        assert q[0] == "step: question" and any(l.startswith(f"resume: cd {web} && {fake} -p \"$(cat .ai/.runs/track/answer.md 2>/dev/null || cat .ai/.runs/track/answered.md)\" -r {sid} --agent sdd:planner --model opus --effort high --permission-mode auto") for l in q), q
         answered(web, "track")
         os.makedirs(os.path.join(cfg2, "projects/api/go-session"))
         stamp = lambda m: f"2000-01-02T00:{m}:00.000Z"
@@ -1659,6 +1874,43 @@ def selftest():
         write(two, {"web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
                     "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n",
                     "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
+        live = step(web, "track", peek=True)  # web is the last part to close, api closed on the same contract: every part runs together first
+        assert live[:3] == ["step: close", "model: opus", "effort: high"] and "agent: sdd:integrator" in live, live
+        assert "run file: .ai/.runs/track/umbrella-check.md" in live and any(l.startswith("timer:") for l in live), live
+        assert f"job: Umbrella live check: {web}/.ai/features/track/UMBRELLA.md. Parts: api · {api}, web · {web}." in live, live
+        assert any(l.startswith("launch: ") for l in step(web, "track", peek=True, home=api)), "a launch like any other: a session there when it can"
+        assert step(web, "track")[2] == "effort: high" and step(web, "track", peek=True)[1] == "model: opus", "launched, not run yet: launched again"
+        write(web, {".ai/.runs/track/umbrella-check.md": "## Outcome\n"})
+        closes = ["step: close", "why: the review approved every task"]
+        assert step(web, "track") == closes, "the check ran: once per close"
+        # The check found a broken exchange: the part closing now takes the report too, and a review that finds nothing closes it.
+        rep = step(web, "track", reported=True)
+        assert rep[:2] == ["step: review", "model: opus"] and "job: Review pass 1. Reported problems: .ai/.runs/track/reported.md" in rep, rep
+        assert not any(l.startswith("reported:") for l in rep) and "why: problems reported on the feature at its close" in rep, rep
+        assert step(web, "track") == closes, "nothing held: REVIEW.md still APPROVED, the close goes on without a second check"
+        # A part the check reopened and closed again: every part's commit moved since the check, so it runs again.
+        for p in (api, web):
+            git(p, "init", "-qb", "main")
+            commit(p, "part")
+        approved = lambda: write(web, {".ai/features/track/REVIEW.md": f"---\nstatus: APPROVED\nhead: {git(web, 'rev-parse', 'HEAD').strip()}\n---\n"})
+        approved()
+        assert "agent: sdd:integrator" in step(web, "track"), "new commits since the check: it runs again"
+        assert step(web, "track") == closes, "same commits: once"
+        write(web, {".ai/features/track/REVIEW.md": "---\nstatus: x\n---\n**Findings**: ?\n\n### F-1 · must-fix · bug · wrong field sent\n**File**: `src/a.js:1`\n"})
+        assert verdict(web, "track")[0].startswith("status: NEEDS-CHANGES") and step(web, "track", peek=True)[0] == "step: fix", "a problem that holds reopens the part at its close"
+        write(web, {"src/a.js": "fixed\n"})
+        commit(web, "fix")
+        approved()
+        assert "agent: sdd:integrator" in step(web, "track"), "the reopened part approved again at a new commit: the check runs again"
+        write(web, {".ai/.runs/track/umbrella-check.md": "## Outcome\n"})
+        assert step(web, "track") == closes
+        write(api, {"src/b.js": "fixed\n"})
+        commit(api, "fix")
+        assert "agent: sdd:integrator" in step(web, "track"), "another part closed again since: the check runs again"
+        for p in (api, web):
+            shutil.rmtree(os.path.join(p, ".git"))
+        write(web, {".ai/features/track/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
         for gone in ("progress.txt", "tasks/01-a.md", "REVIEW.md"):
             os.remove(os.path.join(web, ".ai/features/track", gone))
         assert pulse(web, "track")[-1].startswith("timer:"), "pulse on a neighbour's root"
@@ -1668,8 +1920,280 @@ def selftest():
             write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", status, "true", "epic: relay\nepic-version: 1.1\n")})
             assert step(root, "relay-in") == ["step: done", "why: closed"], step(root, "relay-in")
 
+    with tempfile.TemporaryDirectory() as root:  # a review that leaves only nits: their fixes get a light verification
+        git(root, "init", "-qb", "main")
+        f = ".ai/features/v/"
+        write(root, {f + "SPEC.md": "---\nfeature: v\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                     f + "progress.txt": "# Task Progress - v\n\n01-a: DONE\n", f + "tasks/01-a.md": "# Task 01\n## Depends on\nNone\n",
+                     "src/a.js": "a\n", "src/b.js": "b\n", "src/c.js": "c\n",
+                     ".ai/.runs/v/review-1.md": "r\n", ".ai/.runs/v/review-2.md": "r\n"})
+        commit(root, "task 01")
+        nits = ("---\nfeature: v\nstatus: x\n---\n**Findings**: ?\n\n### F-1 · nit · dead · unused helper\n**File**: `src/a.js:1`\n\n"
+                "### F-2 · nit · simplify · long branch\n**File**: `src/b.js:1`\n")
+        write(root, {f + "REVIEW.md": nits})
+        r = verdict(root, "v")
+        assert r[0] == "status: APPROVED-WITH-NITS · 0 must-fix · 0 should-fix · 2 nit open" and r[-1].startswith("nits only:"), r
+        assert "nits-only: true" in read(os.path.join(root, f + "REVIEW.md")).split("\n---")[0]
+        commit(root, "review 2")
+        assert step(root, "v", peek=True)[:2] == ["step: fix", "model: sonnet"], "the nits are fixed first"
+        write(root, {"src/a.js": "a2\n"})
+        mark(root, "v", ["F-1"], "ADDRESSED")
+        assert mark(root, "v", ["F-2"], "DISPUTED", "the branch is the spec's")[-1].endswith("status: DRAFT")
+        commit(root, "fix(v): address review findings")
+        light = step(root, "v", peek=True)
+        assert light[:4] == ["step: verify", "model: sonnet", "effort: medium",
+                             "why: the review left only nits and the fixes touched only their files"], light
+        assert light[4:7] == ["agent: sdd:reviewer", "run file: .ai/.runs/v/verify-2.md", "job: Light verification of review pass 2."], light
+        assert not os.path.exists(os.path.join(root, ".ai/.runs/v/verifying")), "peek records nothing"
+        from state import report as status_report
+        shown = status_report(root, "v")
+        assert "Phase:   verify — the review left only nits" in shown and "Next:    /sdd:go  (checks the fixes of the nits" in shown, shown
+        assert step(root, "v")[0] == "step: verify" and os.path.exists(os.path.join(root, ".ai/.runs/v/verifying")), "the launch is recorded"
+        verified = read(os.path.join(root, f + "REVIEW.md")).replace("long branch   [DISPUTED]", "long branch   [WITHDRAWN]")
+        write(root, {f + "REVIEW.md": verified + "\n### F-3 · nit · dead · debug line left\n**File**: `src/a.js:2`\n",
+                     ".ai/.runs/v/verify-2.md": "r\n"})
+        r = verdict(root, "v")  # a new problem, even a nit: back to the normal cycle
+        assert r == ["status: APPROVED-WITH-NITS · 0 must-fix · 0 should-fix · 1 nit open"], r
+        assert "nits-only" not in read(os.path.join(root, f + "REVIEW.md")), "never marked after a light verification"
+        assert not os.path.exists(os.path.join(root, ".ai/.runs/v/verifying"))
+        assert verdict(root, "v") == r and "nits-only" not in read(os.path.join(root, f + "REVIEW.md")), "a rerun keeps it unmarked"
+        commit(root, "verify 2")
+        assert "run file: .ai/.runs/v/fix-2.md" in step(root, "v", peek=True), "verify-2 moves no numbering"
+        write(root, {"src/a.js": "a3\n", ".ai/.runs/v/fix-2.md": "x\n"})
+        mark(root, "v", ["F-3"], "ADDRESSED")
+        commit(root, "fix(v): address review findings")
+        full = step(root, "v", peek=True)
+        assert full[:2] == ["step: review", "model: opus"] and "run file: .ai/.runs/v/review-3.md" in full, full
+        assert step(root, "v")[0] == "step: review"
+        write(root, {f + "REVIEW.md": nits.replace("dead · unused helper", "dead · unused helper   [ADDRESSED]")
+                     .replace("long branch", "long branch   [ADDRESSED]")})
+        r = verdict(root, "v")  # the full review that follows: nothing open → approved, no mark
+        assert r[0].startswith("status: APPROVED ·") and r[-1].startswith("feature approved"), r
+        assert "nits-only" not in read(os.path.join(root, f + "REVIEW.md"))
+        assert step(root, "v", peek=True)[0] == "step: close"
+        commit(root, "review 3")
+
+        # a should-fix among the nits: the fixes go to a full review
+        write(root, {f + "REVIEW.md": nits.replace("nit · simplify", "should-fix · simplify")})
+        r = verdict(root, "v")
+        assert "nits-only" not in read(os.path.join(root, f + "REVIEW.md")) and not r[-1].startswith("nits only"), r
+        commit(root, "review 4")
+        write(root, {"src/a.js": "a4\n", "src/b.js": "b4\n"})
+        mark(root, "v", ["F-1", "F-2"], "ADDRESSED")
+        commit(root, "fix")
+        assert step(root, "v", peek=True)[0] == "step: review", step(root, "v", peek=True)
+
+        # a file beyond the nits' own: a full review, and why says which
+        write(root, {f + "REVIEW.md": nits})
+        verdict(root, "v")
+        commit(root, "review 5")
+        write(root, {"src/a.js": "a5\n", "src/c.js": "c5\n"})
+        mark(root, "v", ["F-1", "F-2"], "ADDRESSED")
+        assert step(root, "v", peek=True)[:3] == ["step: review", "model: opus", "effort: high"], step(root, "v", peek=True)
+        assert step(root, "v", peek=True)[3] == "why: REVIEW.md is DRAFT; changed beyond the nits' files: src/c.js", step(root, "v", peek=True)
+        git(root, "checkout", "-q", "--", "src/c.js")
+        assert step(root, "v", peek=True)[0] == "step: verify", "uncommitted fixes count too"
+        os.remove(os.path.join(root, "src/b.js"))
+        assert step(root, "v", peek=True)[0] == "step: verify", "a nit's own file deleted"
+        os.remove(os.path.join(root, "src/c.js"))
+        assert step(root, "v", peek=True)[0] == "step: review", "a deleted file beyond the nits"
+        git(root, "checkout", "-q", "--", "src")
+        write(root, {"src/new.js": "n\n"})
+        assert step(root, "v", peek=True)[0] == "step: review", "an untracked file beyond the nits"
+        os.remove(os.path.join(root, "src/new.js"))
+        write(root, {f + "REVIEW.md": re.sub(r"(?m)^head: \w+", "head: deadbeef", read(os.path.join(root, f + "REVIEW.md")))})
+        assert step(root, "v", peek=True)[0] == "step: review", "a head git cannot resolve tells nothing: full review"
+
+        # only nits with a task left: no mark — the fixes first, then the task, then a full review even when the
+        # task wrote only into a nit's file
+        write(root, {".ai/.runs/v/verdicts": "",  # the streak of the cases above is not this one's
+                     f + "progress.txt": "# Task Progress - v\n\n01-a: DONE\n02-b: TODO\n", f + "tasks/02-b.md": "# Task 02\n## Depends on\nNone\n",
+                     f + "REVIEW.md": nits})
+        r = verdict(root, "v")
+        assert r[-1] == "status: APPROVED-WITH-NITS · 0 must-fix · 0 should-fix · 2 nit open", "no memory hint with a task left"
+        assert "nits-only" not in read(os.path.join(root, f + "REVIEW.md")), "never marked with a task left"
+        commit(root, "review 6")
+        mark(root, "v", ["F-1", "F-2"], "ADDRESSED")
+        assert step(root, "v", peek=True)[0] == "step: dev 02-b", step(root, "v", peek=True)
+        write(root, {"src/a.js": "task\n", f + "progress.txt": "# Task Progress - v\n\n01-a: DONE\n02-b: DONE\n"})
+        commit(root, "task 02")
+        assert step(root, "v", peek=True)[0] == "step: review", step(root, "v", peek=True)
+
+        # every task DONE at the review (marked), then a task added before the fixes and written only into a nit's
+        # file: it was never reviewed, so a full review
+        write(root, {".ai/.runs/v/verdicts": "", f + "REVIEW.md": nits})
+        assert verdict(root, "v")[-1].startswith("nits only:")
+        commit(root, "review 7")
+        write(root, {f + "progress.txt": "# Task Progress - v\n\n01-a: DONE\n02-b: DONE\n03-c: TODO\n", f + "tasks/03-c.md": "# Task 03\n## Depends on\nNone\n"})
+        commit(root, "re-plan: task 03")
+        write(root, {"src/a.js": "fix7\n"})
+        mark(root, "v", ["F-1", "F-2"], "ADDRESSED")
+        commit(root, "fix")
+        assert step(root, "v", peek=True)[0] == "step: dev 03-c", step(root, "v", peek=True)
+        write(root, {"src/a.js": "task 03\n", f + "progress.txt": "# Task Progress - v\n\n01-a: DONE\n02-b: DONE\n03-c: DONE\n"})
+        commit(root, "task 03")
+        r = step(root, "v", peek=True)
+        assert r[:2] == ["step: review", "model: opus"] and r[3] == "why: REVIEW.md is DRAFT; changed beyond the nits' files: task 03-c", r
+
+    for ft in ("v", "back/v"):  # .ai/ ignored by git: progress.txt has no diff, the list the verdict wrote stands in
+        with tempfile.TemporaryDirectory() as root:
+            git(root, "init", "-qb", "main")
+            f = f".ai/features/{ft}/"
+            write(root, {".gitignore": ".ai/\n", f + "SPEC.md": "---\nfeature: " + ft + "\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                         f + "progress.txt": "# Task Progress - " + ft + "\n\n01-a: DONE\n", f + "tasks/01-a.md": "# Task 01\n## Depends on\nNone\n",
+                         "src/a.js": "a\n"})
+            commit(root, "task 01")
+            write(root, {f + "REVIEW.md": "---\nfeature: " + ft + "\nstatus: x\n---\n**Findings**: ?\n\n### F-1 · nit · dead · unused helper\n**File**: `src/a.js:1`\n"})
+            assert verdict(root, ft)[-1].startswith("nits only:")
+            assert read(os.path.join(root, ".ai/.runs/" + ft + "/nits-done")).split() == ["01-a"]
+            write(root, {"src/a.js": "a2\n"})
+            mark(root, ft, ["F-1"], "ADDRESSED")
+            commit(root, "fix")
+            assert step(root, ft, peek=True)[0] == "step: verify", step(root, ft, peek=True)
+            write(root, {f + "progress.txt": "# Task Progress - " + ft + "\n\n01-a: DONE\n02-b: TODO\n", f + "tasks/02-b.md": "# Task 02\n## Depends on\nNone\n"})
+            write(root, {"src/a.js": "task 02\n", f + "progress.txt": "# Task Progress - " + ft + "\n\n01-a: DONE\n02-b: DONE\n"})
+            commit(root, "task 02")
+            r = step(root, ft, peek=True)
+            assert r[0] == "step: review" and r[3].endswith("task 02-b"), r
+            os.remove(os.path.join(root, ".ai/.runs/" + ft + "/nits-done"))
+            assert step(root, ft, peek=True)[0] == "step: review", "no list and no diff: git cannot tell"
+
+    with tempfile.TemporaryDirectory() as two:  # in a terminal of the Herdr app: the neighbour's agent runs in a terminal of its own
+        global PAUSE, LOOKS
+        two = os.path.realpath(two)
+        web, api, cfg, bin_ = (os.path.join(two, n) for n in ("web", "api", "cfg", "bin"))
+        hc_state = os.path.join(two, "hc.json")
+        write(two, {"web/.ai/features/track/SPEC.md": "---\nfeature: track\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                    "api/.ai/.language": "en\n", "bin/claude": "#!/bin/sh\n", "bin/hc": FAKE_HC,
+                    "cfg/projects/api/go-session.jsonl": '{"type":"permission-mode","permissionMode":"acceptEdits"}\n'})
+        for b in ("claude", "hc"):
+            os.chmod(os.path.join(bin_, b), 0o755)
+        hc_set = lambda **kw: open(hc_state, "w").write(json.dumps(kw))
+        hc_log = lambda: json.loads(read(hc_state))["log"]
+        path_was, PAUSE, LOOKS = os.environ.get("PATH", ""), 0, 3
+        os.environ.update(CLAUDE_CONFIG_DIR=cfg, CLAUDE_CODE_SESSION_ID="go-session", PATH=bin_ + os.pathsep + path_was, FAKE_HC=hc_state)
+        assert step(web, "track", peek=True, home=api)[-1].startswith("launch: agent — this session's permission mode is acceptEdits"), "outside herdr: claude -p alone"
+        os.environ["HC_TERMINAL_ID"] = "t1"
+        assert step(web, "track", peek=True, home=api)[-1] == "launch: session", "in herdr any permission mode: the user answers its prompts there"
+        out = step(web, "track", home=api)
+        sid = next(l for l in out if l.startswith("launch: session ")).split()[-1]
+        cmd = next(l for l in out if l.startswith("command: "))[9:]
+        assert cmd == f"{shlex.quote(sys.executable)} {shlex.quote(os.path.abspath(__file__))} session {sid} --root {web} --feature track", cmd
+        rec = read(os.path.join(web, ".ai/.runs/track/launched")).split()
+        term = rec[-1]
+        assert rec[5] == "acceptEdits" and re.fullmatch(r"sdd-plan-[0-9a-f]{6}", term), rec
+        assert launched(web, "track")[sid][3:] == (".ai/.runs/track/plan.md", "acceptEdits", rec[6], term)
+        run_md, brief_md = os.path.join(web, ".ai/.runs/track/plan.md"), os.path.join(web, ".ai/.runs/track/plan.brief")
+        start = {"reason": "status", "status": "idle", "turn": 0}  # herdr-core's wait returns while the session starts
+        hc_set(waits=[start, {"reason": "timeout", "turn": 0}, {"reason": "status", "status": "done", "turn": 1, "write": {run_md: "## Outcome\nplanned\n"}}])
+        assert session(web, "track", sid) == ["session: done · .ai/.runs/track/plan.md"]
+        log = hc_log()
+        assert log[0][:8] == ["run", "--bg", "--json", "--no-notify", "--name", term, "--cwd", web], log[0]
+        assert log[0][log[0].index("--") + 1:] == [os.path.join(bin_, "claude"), "--agent", "sdd:planner", "--model", "opus", "--effort", "high",
+                                                     "--permission-mode", "acceptEdits", "--plugin-dir", PLUGIN, "--session-id", sid, read(brief_md)], log[0]
+        assert [w for w in log if w[0] == "wait"] == [["wait", term, "--timeout", "1800", "--json"]] * 3 and log[-2:] == [["kill", term], ["rm", term]], log
+        hc_set(waits=[{"reason": "status", "status": "blocked", "turn": 1}])
+        blocked = session(web, "track", sid, again=True)  # its run file written, then a permission: not done
+        assert blocked == [f"session: waits for you in herdr — a permission or a question on its screen; terminal {term}, under this session in the app",
+                           f"then: {cmd} --wait"], blocked
+        hc_set(statuses=["blocked", "blocked", "working"], waits=[{"reason": "status", "status": "working", "turn": 1},
+                                                                  {"reason": "status", "status": "done", "turn": 1, "write": {run_md: "## Outcome\nafter it\n"}}])
+        assert session(web, "track", sid, again=True) == ["session: done · .ai/.runs/track/plan.md"], "never done mid-turn"
+        assert [w[0] for w in hc_log()][:5] == ["get", "get", "get", "wait", "wait"], "waiting again: held while the dialog it reported is open"
+        os.remove(run_md)
+        hc_set(waits=[{"reason": "status", "status": "blocked", "turn": 0}])
+        assert "trusting the folder" in session(web, "track", sid, again=True)[0], "its first start: the folder's trust question"
+        hc_set(waits=[{"reason": "exit", "exit_code": 0, "ended": True}])
+        assert session(web, "track", sid, again=True) == [f"session: closed — its terminal {term} ended before .ai/.runs/track/plan.md was written"]
+        hc_set(waits=[{"reason": "status", "status": "done", "turn": 1}] * (LOOKS + 1))
+        assert session(web, "track", sid, again=True)[0].startswith("session: done · .ai/.runs/track/plan.md not written"), "stopped without it"
+        hc_set(waits=[start, {"reason": "status", "status": "done", "turn": 1, "write": {run_md: "Needs you.\n>>> QUESTION\nQ1. Which? (Recommended) a\n"}}])
+        assert session(web, "track", sid, again=True) == ["session: done · .ai/.runs/track/plan.md"]
+        assert not any(w[0] == "kill" for w in hc_log()), "a question: the same session takes the answer"
+        answer = shlex.quote(os.path.join(web, ".ai/.runs/track/answer.md"))
+        assert pending(web, "track", sid, ".ai/.runs/track/plan.md")[1] == f'resume: {cmd} --answer "$(cat {answer} 2>/dev/null)"'
+        assert session(web, "track", sid, "") == ["session: unknown — no answer to send: .ai/.runs/track/answer.md is empty"], "never an empty answer"
+        write(web, {".ai/.runs/track/answer.md": "Answer: a\n"})
+        assert answered(web, "track")[1].startswith("recorded: A-") and not os.path.exists(os.path.join(web, ".ai/.runs/track/answer.md"))
+        hc_set(waits=[{"reason": "status", "status": "done", "turn": 2, "write": {run_md: "## Outcome\nanswered after the record\n"}}])
+        assert session(web, "track", sid, "") == ["session: done · .ai/.runs/track/plan.md"], "answered before the resume: the answer kept aside"
+        assert hc_log()[1] == ["send", term, "Answer: a"], hc_log()
+        write(web, {".ai/.runs/track/plan.md": "Needs you.\n>>> QUESTION\nQ1. Which? (Recommended) a\n"})
+        pending(web, "track", sid, ".ai/.runs/track/plan.md")
+        assert not os.path.exists(os.path.join(web, ".ai/.runs/track/answered.md")), "a new question: the last answer never goes to it"
+        assert session(web, "track", sid, "")[0].startswith("session: unknown — no answer to send"), "nor through the resume line"
+        hc_set(status="")
+        drop_terminals(web, "track", herdr(), ".ai/.runs/track/other.md")
+        assert not [w for w in json.loads(read(hc_state)).get("log", []) if w[0] in ("kill", "rm")], "another run file's terminal stays"
+        hc_set(status="")
+        drop_terminals(web, "track", herdr(), ".ai/.runs/track/plan.md", keep="sdd-new")
+        assert [w for w in hc_log() if w[0] in ("kill", "rm")] == [["kill", term], ["rm", term]], "an earlier session on the same run file: its terminal goes"
+        hc_set(status="done", waits=[{"reason": "status", "status": "done", "turn": 1},  # its last turn, before the answer reached it
+                                     {"reason": "status", "status": "done", "turn": 2, "write": {run_md: "## Outcome\nplanned with the answer\n"}}])
+        assert session(web, "track", sid, "Answer: a") == ["session: done · .ai/.runs/track/plan.md"]
+        log = hc_log()
+        assert log[1] == ["send", term, "Answer: a"] and log[-2:] == [["kill", term], ["rm", term]], log
+        hc_set(status="blocked")
+        held = session(web, "track", sid, "Answer: a")
+        assert held[0].startswith("session: waits for you in herdr") and held[1] == f"then: {cmd} --answer 'Answer: a' --wait", "never typed into a dialog"
+        hc_set(statuses=["blocked", "done", "done"], waits=[{"reason": "status", "status": "done", "turn": 2, "write": {run_md: "## Outcome\nheld, then answered\n"}}])
+        assert session(web, "track", sid, "Answer: a", again=True) == ["session: done · .ai/.runs/track/plan.md"]
+        assert [w[0] for w in hc_log()][:4] == ["get", "get", "get", "send"], "sent again: held while the dialog is open, then typed in"
+        hc_set(waits=[{"reason": "status", "status": "error", "turn": 2}])
+        assert session(web, "track", sid, again=True)[0].startswith("session: waits for you in herdr — an error on its screen"), "an error ends the wait"
+        hc_set(waits=[{"reason": "status", "status": "done", "turn": 3, "write": {run_md: "## Outcome\nbulleted\n"}}])
+        session(web, "track", sid, "- a")
+        assert hc_log()[1] == ["send", term, " - a"], "a bulleted answer never reads as a flag"
+        os.remove(run_md)
+        hc_set(waits=[{"reason": "status", "status": "idle", "turn": 0}] * (LOOKS * 10 + 1))
+        assert session(web, "track", sid, again=True)[0].startswith("session: closed — its session never started"), "a start that never comes"
+        hc_set(gone=True, waits=[{"reason": "status", "status": "done", "turn": 1, "write": {run_md: "## Outcome\nresumed\n"}}])
+        assert session(web, "track", sid, "Answer: b") == ["session: done · .ai/.runs/track/plan.md"]
+        again = hc_log()[1]  # its terminal ended with go's session: the same conversation, resumed in a new terminal
+        new = launched(web, "track")[sid][6]
+        assert new != term and again[again.index("--name") + 1] == new and again[-3:] == ["--resume", sid, "Answer: b"], again
+        stamp_ = lambda m: f"2000-01-02T00:{m}:00.000Z"
+        write(cfg, {f"projects/web/{sid}.jsonl": "\n".join(json.dumps(x) for x in (
+            {"type": "user", "timestamp": stamp_("00"), "message": {"content": "Plugin: /p"}},
+            {"type": "assistant", "timestamp": stamp_("05"), "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": "/x/plan.md"}}]}})) + "\n"})
+        clock = datetime.datetime(2000, 1, 2, 0, 20, tzinfo=datetime.timezone.utc)
+        hc_set(status="blocked")
+        assert f"  waits for you in herdr: a permission or a question on its screen (terminal {new})" in pulse(web, "track", clock), pulse(web, "track", clock)
+        hc_set(gone=True)
+        os.makedirs(os.path.join(cfg, "projects/api/go-session"))  # go's own transcript folder: "none" is known, not "unknown"
+        assert pulse(web, "track", clock)[0] == "agents running: none", pulse(web, "track", clock)
+        for k in ("HC_TERMINAL_ID", "FAKE_HC", "CLAUDE_CONFIG_DIR"):
+            os.environ.pop(k)
+        os.environ["PATH"], PAUSE, LOOKS = path_was, 1.0, 60
+
     print("selftest ok")
     return 0
+
+
+FAKE_HC = '''#!/usr/bin/env python3
+import json, os, sys
+path = os.environ["FAKE_HC"]
+st = json.load(open(path))
+st.setdefault("log", []).append(sys.argv[1:])
+cmd, out, code = sys.argv[1], {}, 0
+if cmd == "run":
+    out = {"address": "t9", "name": sys.argv[sys.argv.index("--name") + 1]}
+elif cmd == "get":
+    code = 3 if st.get("gone") else 0
+    now = st["statuses"].pop(0) if st.get("statuses") else st.get("status", "done")
+    out = {} if code else {"state": "live", "status": {"state": now}}
+elif cmd == "send":
+    code = 9 if st.get("status") == "blocked" else 0
+    out = {} if code else {"started": True}
+elif cmd == "wait":
+    item = st["waits"].pop(0) if st.get("waits") else {"reason": "exit", "exit_code": 0, "ended": True}
+    for name, text in item.pop("write", {}).items():
+        open(name, "w").write(text)
+    out = item
+json.dump(st, open(path, "w"))
+print(json.dumps(out))
+sys.exit(code)
+'''
 
 
 if __name__ == "__main__":

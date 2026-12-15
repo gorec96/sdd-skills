@@ -29,7 +29,7 @@ disable-model-invocation: true
 {http://localhost:{port}} · reloads on code changes: {yes | no — restart after a change}
 
 ## Test users
-- {role}: `{seed file}:{line}`
+- {role}: `{seed file}:{line}`{ · password from `{VARIABLE}`, when the seed reads it from the environment}
 (none in the seed data → say so: protected pages are not verified)
 
 ## Fake services
@@ -45,7 +45,7 @@ disable-model-invocation: true
 ```
 
 - **Address**: local or private network only (`localhost`, `127.0.0.1`, a `10.`/`172.16–31.`/`192.168.` host). A public or staging address found in the project is not written.
-- **Test users**: cite where the seed defines them (`file:line`), never copy a password into the recipe, never invent one.
+- **Test users**: cite where the seed defines them (`file:line`) and, when the seed reads a password from an environment variable, that variable's name; never copy a password into the recipe, never invent one.
 - **Fake services**: only what the project shows (a compose service, an env value such as a log mail driver). Unclear → none declared.
 - **App data**: only the files or folders the project shows the app writing (a SQLite path in `.env.example` or the config, a log or upload folder), never a source file: the live check restores exactly these.
 

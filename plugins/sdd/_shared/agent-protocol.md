@@ -1,6 +1,6 @@
 # Phase agent protocol
 
-Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:auditor`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
+Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:integrator`, `sdd:auditor`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
 
 ## The brief
 
@@ -10,7 +10,6 @@ go's prompt is a brief of `Key: value` lines, then the job:
 - `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`. It may not be the folder the session runs in (go builds a neighbour project's part): then the memory indexes you were handed at start are that other folder's — read `{root}/.ai/memory.local/MEMORY.md` and `{root}/.ai/memory/MEMORY.md` instead — and a write refused for lack of permission is your closing message's outcome, never retried.
 - `Feature:` the feature folder under `.ai/features/`. `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
 - `Language:` the ISO code of `.ai/.language`, for every prose line you write: artifacts and messages.
-- `Mode:` `ask` (default) or `decide` — the user said not to ask anything (§ Questions).
 - `Run file:` where your closing message goes (§ Closing message).
 - The job: a task, a pass number, a scope, an earlier answer — whatever your instructions say go sends.
 
@@ -33,7 +32,6 @@ You have no way to ask the user mid-run. When a decision is the user's, finish w
 
 - One question per stop, two to four options, exactly one `(Recommended)` — or up to four independent questions that are all ready, as `Q1.` … `Q4.` each with its own options. An option an earlier answer or a rule already excludes is no option: state the rule instead.
 - Plain words: the user has seen neither the code nor this session. The thing in words first, a label (`REQ-N`, a path, a symbol) in parentheses only when it helps. go relays your text as it is.
-- **`Mode: decide`** — never stop for a question: take the `(Recommended)` option, record it as an `**Autonomous decision**` where your instructions keep decisions, list it under `## Decisions` marked `(autonomous)`, and go on. Two cases still stop: an action that destroys work you did not create (deleting or overwriting files or commits, a force push, dropping data), and a state with no option to take.
 - The answer comes back as a message (`Answer: …`, an option's text, or the user's own words). Words that settle nothing — "boh", "fai tu" — take the recommended option and record it as the user's choice.
 
 ## Closing message
@@ -56,10 +54,10 @@ Headings in English, prose in the brief's language — the Outcome lines your in
 - {what was not checked, and why}
 
 ## Manual steps
-- {what the user must do by hand: a migration to run, a variable to set, a deploy step}
+- {only what this session cannot do: a deploy, a setting on a shared, cloud or production environment, an access it lacks — or a local service that would not start, with the exact command that starts it}
 
 ## Decisions
-- {a decision taken with the user, or one you took alone, marked (autonomous)}
+- {a decision taken with the user, or a gap settled from the code}
 
 ## Backlog candidates
 - {work outside this feature found on the way, ≤ 2 sentences — written nowhere: go asks the user once, at the end}
@@ -81,5 +79,6 @@ When your session has an `advisor` tool, these moments replace its own (before s
 - Never write a feature's `ANSWERS.md`, by any tool, Bash included: it holds the user's own answers, appended only by go's `flow.py answered`.
 - Commit only what your instructions say you commit, with the message they give as the default, in the project's shape: `{plugin}/_shared/git-conventions.md` § Commit messages.
 - **Gate commands** are the checks the project's `CLAUDE.md` names: lint, typecheck, format check, tests, `i18n:check` and the like.
-- A test or gate command that the project's instructions (`CLAUDE.md` and the files it imports, such as `AGENTS.md`) say needs a service first — `docker compose up -d` before the e2e suite — gets it. Note what already runs (`docker compose ps`), start the rest with the command they name, and once your runs are over stop exactly what you started (`docker compose stop {service}`; never `down`, `rm`, `prune` or a volume), then remove what those instructions say a run leaves behind. A service that won't start: the commands that need it don't run — one line under Not verified, never a red result.
+- A test or gate command that the project's instructions (`CLAUDE.md` and the files it imports, such as `AGENTS.md`) say needs a service first — `docker compose up -d` before the e2e suite — gets it. Note what already runs (`docker compose ps`), start the rest with the command they name, and once your runs are over stop exactly what you started (`docker compose stop {service}`; never `down`, `rm`, `prune` or a volume), then remove what those instructions say a run leaves behind. A service that won't start: the commands that need it don't run — one line under Not verified, never a red result — and Manual steps gives the exact command that starts it.
+- **Local steps are yours, never a manual step**: start a local service a run needs (as above), set a missing local variable or secret, prepare test data with the project's own means (its seed command, its sign-up). A secret goes only into a file git ignores (`git -C {root} check-ignore -q {file}` succeeds); the file the project reads it from is tracked → the secret stays out, and Manual steps names the value to set, never the value. A secret you create is generated inside the command that writes it (`openssl rand -hex 32` or the like), so its value is in no command, log, commit, run file, report or memory. A local file that already holds values gets only the missing ones, every other line untouched, and the closing message names each one you added — a secret by its name alone. The same value on a shared, cloud or production environment is the user's: Manual steps.
 - Subagents you launch get an explicit `model: "sonnet"` and `effort: "medium"`, `run_in_background: false`, unless your instructions say otherwise.

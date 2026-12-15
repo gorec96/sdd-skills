@@ -99,10 +99,11 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 | Un problema trovato in una feature chiusa | `/sdd:go {feature} {il problema}`: niente nuova specifica, la review controlla ciò che hai segnalato |
 | Riprendere dopo una pausa | `/sdd:go` |
 | Vedere a che punto sei | `/sdd:status` |
-| Nessuna domanda, risposte consigliate | `/sdd:go --auto {cosa vuoi}` |
 | Documentazione del codice, per persone | `/sdd:docs [cartella di destinazione] [istruzioni]` |
 
 go riconosce il tipo di lavoro dalle tue parole; quando non ci riesce, chiede una volta. Una sola feature è attiva per progetto: per lavorarne due in parallelo usa due branch o due worktree.
+
+Lavori nell'[app Herdr](https://herdr.dev)? Gli agenti che costruiscono una parte in un altro repository si aprono in terminali loro sotto la tua sessione: li vedi lavorare e rispondi lì alle loro richieste di permesso, qualunque sia la tua modalità dei permessi.
 
 ## Cosa succede dopo `/sdd:go`
 
@@ -122,7 +123,7 @@ flowchart LR
 2. **La specifica**: requisiti, casi limite, cosa resta fuori e, quando sei sul branch principale, il nuovo branch su cui verrà costruita. Nessuna riga di codice prima che tu la approvi.
 3. **Il merge**: aprire una pull request, fare il merge o lasciare il branch com'è.
 
-Più una domanda che un agente non può risolvere da solo, e quali idee rimaste entrano nel backlog. `--auto` risponde a tutte con l'opzione consigliata, tranne il merge e le azioni distruttive.
+Più una domanda che un agente non può risolvere da solo, e quali idee rimaste entrano nel backlog.
 
 **Nel frattempo** go scrive una riga per ogni tappa:
 

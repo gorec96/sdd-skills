@@ -67,7 +67,7 @@ Build SPEC.md per `spec-template.md` (`spec-filled-example.md` only if a section
 
 An item fails → fix it before showing anything (a `REQ-N` over 25 words splits in two, or its extra clause moves to the edge-case table); when the fix needs the user, name the failed item and go back to the interview.
 
-Present the full draft and ask: does it look right, any change before saving (the branch included)? Apply revisions, repeat until the user explicitly approves — **the spec stop**. Under `decide`: show the draft, save it, list the choices taken in the report.
+Present the full draft and ask: does it look right, any change before saving (the branch included)? Apply revisions, repeat until the user explicitly approves — **the spec stop**.
 
 ## 5. Save
 

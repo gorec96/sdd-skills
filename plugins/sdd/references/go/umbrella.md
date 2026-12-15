@@ -12,7 +12,6 @@ Act as a senior systems architect. Mission: take a feature that **spans multiple
 - **Same slug everywhere.** The umbrella and every project slice share one kebab-case name (≤ 3 words). Linking stays trivial: a slice's `umbrella:` equals its `feature:`.
 - **Topologically order the slices.** The producer side usually precedes the consumer side; record cross-project `Depends on`.
 - **Backward-compatible by design.** Artifacts are additive. A project that never receives a STUB is untouched.
-- **Under `decide`**: the interview takes each recommendation, the target projects are the ones the contract names, the plan is shown and saved without waiting, and every choice is listed in the report. The active-feature question of §4d is still asked (go never closes another project's open feature to make room), and so is a collision question with no recommended option (§4b, §4c).
 
 Announce once, in this project's language: `"Capturing the umbrella and seeding STUBs in {language}."` Each part's SPEC is written in its own project's `.ai/.language`.
 
@@ -153,4 +152,4 @@ This project's own slice is the umbrella's folder itself: its STUB sits beside `
 
 - Umbrella saved at `.ai/features/{name}/UMBRELLA.md` with `{E}` contract exchanges and `{N}` slices.
 - `{N}` project STUBs seeded: list each as `{project} → {ROOT}/.ai/features/{name}/STUB.md`.
-- Then build, from this session: the first slice of the table that is not closed — `{root}` is its `{ROOT}`, go §3 from its STUB (its spec approval is a stop), then go §4 until it closes. Each close's `umbrella: next` line (go §1) leads to the following slice, producers before consumers, until every slice is closed or the user stops; a later `/sdd:go`, here or in any of the projects, picks up from the same line.
+- Then build, from this session: the first slice of the table that is not closed — `{root}` is its `{ROOT}`, go §3 from its STUB (its spec approval is a stop), then go §4 until it closes. Each close's `umbrella: next` line (go §1) leads to the following slice, producers before consumers, until every slice is closed or the user stops; the close of the last one first runs every part together for a live check of the contract (`closing.md` §0); a later `/sdd:go`, here or in any of the projects, picks up from the same line.

@@ -99,10 +99,11 @@ sdd builds features on a codebase; it does not choose your stack.
 | A problem found in a closed feature | `/sdd:go {feature} {the problem}`: no new spec, the review checks what you reported |
 | To resume after a break | `/sdd:go` |
 | To see where things stand | `/sdd:status` |
-| No questions, recommended answers | `/sdd:go --auto {what you want}` |
 | Docs of the code, for people | `/sdd:docs [target directory] [instructions]` |
 
 go recognises the kind of work from your words; when it can't, it asks once. One feature is active per project: for two in parallel, use two branches or two worktrees.
+
+Working in the [Herdr app](https://herdr.dev)? The agents that build a part in another repository open in terminals of their own under your session: you watch them and answer their permission prompts there, whatever your permission mode.
 
 ## What happens after `/sdd:go`
 
@@ -122,7 +123,7 @@ flowchart LR
 2. **The spec**: requirements, edge cases, out of scope and, when you are on the main branch, the new branch it will be built on. No code is written before you approve it.
 3. **The merge**: open a pull request, merge, or leave the branch as it is.
 
-Plus a question an agent cannot settle on its own, and which leftover ideas go into the backlog. `--auto` answers all of them with the recommended option, except the merge and destructive actions.
+Plus a question an agent cannot settle on its own, and which leftover ideas go into the backlog.
 
 **In between**, go posts one line per milestone:
 

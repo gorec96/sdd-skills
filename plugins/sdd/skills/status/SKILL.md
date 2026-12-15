@@ -23,7 +23,7 @@ The report is computed by a script, not by you: every number comes from a file t
 3. Stop. One report per invocation, no questions: something missing is reported and the run ends.
 ## What the report means
 
-The phase is the move `/sdd:go` would take next, computed by the same function go's loop uses: `spec` (a stub to turn into a spec, or a SPEC not yet approved) · `plan` · `dev NN-slug` · `fix` (open review findings, fixed before any task) · `review` · `close` (the review approved every task at the current commit; go's close — report, backlog, commit — has not run) · `done` (`completed: true`) · `stop` (a task waits on one that is not done). The text after the dash says why, and the `Next:` line names the command, with the feature when a bare `/sdd:go` would start new work.
+The phase is the move `/sdd:go` would take next, computed by the same function go's loop uses: `spec` (a stub to turn into a spec, or a SPEC not yet approved) · `plan` · `dev NN-slug` · `fix` (open review findings, fixed before any task) · `verify` (a light check of the fixes of a review that left only nits, instead of another review) · `review` · `close` (the review approved every task at the current commit; go's close — report, backlog, commit — has not run) · `done` (`completed: true`) · `stop` (a task waits on one that is not done). The text after the dash says why, and the `Next:` line names the command, with the feature when a bare `/sdd:go` would start new work.
 
 Lines the script may add, and what they mean — report them, never fix them; the user picks the remediation:
 

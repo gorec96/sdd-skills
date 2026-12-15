@@ -39,6 +39,19 @@ A question sent back — rejected with a clarify request, answered in the dialog
 
 An answer typed in the dialog that asks back applies to that question only: keep the other answers.
 
+## When the user asks how something works
+
+"How does it work?", "explain option B": answer with the mechanism, not the simple explanation above.
+
+1. Say what runs, where, when and with which limits, in plain sentences and with no metaphor.
+2. A mechanism that depends on code you have not read: read it first, never answer from memory.
+3. A mixed question ("how does it work and what changes for me?"): the mechanism first, then what changes.
+4. The user asks for the technical detail after a simple explanation: give the mechanism.
+
+## A question still open
+
+A question the user has not answered appears once: in the report, among what waits on them. Progress lines and answers about something else never repeat it; it stays open until they answer it.
+
 ## When to use `AskUserQuestion`
 
 Only for a finite choice the user must explicitly own: **discrete** (2–4 mutually exclusive alternatives, `multiSelect: false`) or **additive** (2–4 toggles where any subset is valid, `multiSelect: true`). Do **not** use it for open-ended discovery (*"Walk me through the primary flow"* — plain prose) or trivial yes/no confirmations (inline sentence).

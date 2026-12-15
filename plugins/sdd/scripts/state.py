@@ -20,6 +20,8 @@ import sys
 import tempfile
 
 DONE_PHASES = {"done", "close"}  # the move once the review approved every task: close is a commit away
+SHA = re.compile(r"[0-9a-f]{7,40}")  # base: and head: reach git only in this shape: never an option, never a revision expression
+RECIPE = ".claude/skills/verify"  # the live check's run recipe: the review's own file, never the feature's code
 
 
 def read(path):
@@ -81,6 +83,51 @@ def unreadable_findings(text):
 def disputed(review):
     """Severity of each [DISPUTED] finding: open for the verdict, but waiting on the reviewer, not on the developer."""
     return [l.split("·")[1].strip() for l in (review or "").splitlines() if FINDING.fullmatch(l) and "[DISPUTED]" in l]
+
+
+def addressed_files(review):
+    """Paths in the **File** line of every [ADDRESSED] or [DISPUTED] finding."""
+    out, on = [], False
+    for line in (review or "").splitlines():
+        if line.startswith("### "):
+            on = line.startswith("### F-") and ("[ADDRESSED]" in line or "[DISPUTED]" in line)
+        elif on and line.startswith("**File**:"):
+            out += [p.split(":")[0] for p in re.findall(r"`([^`]+)`", line) if not p.startswith(":")]  # `:117` is a line of the path before it
+    return out
+
+
+NITS_DONE = "nits-done"  # in .ai/.runs/{feature}/: the tasks DONE when flow.py verdict marked a review nits-only
+
+
+def done_since(root, d, head):
+    """Tasks flipped to DONE since `head`: the `+NN-slug: DONE` lines of progress.txt's diff. None when git does not
+    track progress.txt, so it cannot tell."""
+    prog = os.path.relpath(os.path.join(d, "progress.txt"), root)
+    if git(root, "ls-files", "--error-unmatch", prog) is None:
+        return None
+    return re.findall(r"^\+([\w./-]+):\s*DONE\b", git(root, "diff", head, "--", prog) or "", re.M)
+
+
+def beyond_nits(root, d, review, head):
+    """Files changed since the review's `head:` — deleted and untracked ones included, .ai/ and the run recipe left out —
+    that no [ADDRESSED] or [DISPUTED] finding names, plus every task finished since (a task added after the review: its
+    code was never reviewed, whatever files it wrote): [] lets the fixes of a review that left only nits go to a light
+    verification. When git does not track progress.txt (.ai/ ignored), the tasks DONE when the verdict marked the review
+    (the `nits-done` list flow.py verdict wrote in .ai/.runs/{feature}/) stand in for the diff. None when git cannot tell
+    and no such list exists: then a full review."""
+    if not head or not SHA.fullmatch(head) or git(root, "cat-file", "-e", head + "^{commit}") is None:
+        return None
+    changed = git(root, "diff", "--name-only", "--relative", head)
+    new = git(root, "ls-files", "--others", "--exclude-standard")
+    done = done_since(root, d, head)
+    if done is None:
+        marked = read(os.path.join(root, ".ai/.runs", os.path.relpath(d, os.path.join(root, ".ai/features")), NITS_DONE))
+        done = None if marked is None else [t for t, s in progress_lines(d) if s == "DONE" and t not in marked.split()]
+    if changed is None or new is None or done is None:
+        return None
+    named = set(addressed_files(review))
+    files = {p for p in (changed + new).splitlines() if p.strip() and not p.startswith((".ai/", RECIPE + "/")) and p not in named}
+    return sorted(files) + [f"task {t}" for t in done]
 
 
 def backlog_open(root):
@@ -208,6 +255,10 @@ def facts(root, feature):
         f["fresh"] = head is None or f["review"].get("head") == head
     else:
         f["fresh"] = False
+    # the fixes of a review that left only nits (`nits-only: true`, written by flow.py verdict), handed back in DRAFT
+    rfm = f["review"] or {}
+    light = rfm.get("status") == "DRAFT" and rfm.get("nits-only") == "true"
+    f["beyond"] = beyond_nits(root, d, review, rfm.get("head")) if light else None
     f["unclosed"] = (f["spec"] or {}).get("completed") == "true" and close_cut_short(root, os.path.join(d, "SPEC.md"))
     f["move"] = move(f)
     f["phase"] = f["move"][0]
@@ -218,7 +269,8 @@ def move(f):
     """/sdd:go's next move on a feature, read from its files: (verb, argument, why). The only copy of the order:
     flow.py step adds the model, the streak and the stall check, /sdd:status prints it.
     spec · done (close when completed: true is on disk but not committed, with REVIEW.md APPROVED and every task DONE) · fix (open findings
-    first, before any task) · plan · dev TASK · stop · close · review."""
+    first, before any task) · plan · dev TASK · stop · close · verify (the fixes of a review that left only nits, nothing beyond
+    their files changed since) · review."""
     spec, review = f["spec"], f["review"] or {}
     if spec is None or owes_spec(spec):
         return "spec", "", ("SPEC.md not approved" if spec is not None else "a stub to write the spec from" if f["stub"] else "no SPEC.md")
@@ -243,6 +295,10 @@ def move(f):
         return "close", "", "the review approved every task"
     if status == "APPROVED":
         return "review", "", "REVIEW.md is APPROVED, but older than the last commit"
+    if f["beyond"] == []:
+        return "verify", "", "the review left only nits and the fixes touched only their files"
+    if f["beyond"]:
+        return "review", "", f"REVIEW.md is {status}; changed beyond the nits' files: {', '.join(f['beyond'])}"
     return "review", "", "first review" if f["review"] is None else f"REVIEW.md is {status}"
 
 
@@ -342,6 +398,7 @@ def report(root, feature, project=None):
            "dev": f"/sdd:go  (builds task {arg})",
            "fix": f"/sdd:go  (fixes {arg} first)",
            "review": "/sdd:go  (reviews the feature)",
+           "verify": "/sdd:go  (checks the fixes of the nits, without another full review)",
            "close": "/sdd:go  (closes the feature: report, backlog, close commit)",
            "stop": f"/sdd:go  (stops first: {why})",
            "done": "/sdd:go  (describe the next feature — this cycle is closed)"}[verb]
@@ -471,6 +528,34 @@ def next_part(root, f):
         mine = [deps for name, deps in rows if name in roots and os.path.realpath(roots[name]) == os.path.realpath(root)]
         nxt = next((d for d in (mine[0] if mine else []) if state.get(d) and not dev_complete(state[d])), None)
     return (nxt, roots[nxt]) if nxt and os.path.realpath(roots[nxt]) != os.path.realpath(root) else None
+
+
+def umbrella_check(root, f):
+    """(its UMBRELLA.md, [(project, its root)] of every part in table order) when `f` is the last part of an umbrella to
+    close: `f` owes its close (for a part planned as an epic, the plan's last open feature does), every other part is
+    closed on the umbrella's current version, and two or more registered projects hold a part. Then every part runs
+    together for a live check before that close; None otherwise. The only copy of this test: flow.py step reads it."""
+    if f["phase"] != "close":
+        return None
+    head = f["head"]
+    if not head.get("umbrella") and head.get("epic"):
+        head = frontmatter(read(os.path.join(root, ".ai/features", head["epic"], "EPIC.md")))
+    hub = home(root, head)
+    path = os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md") if hub else None
+    text = read(path) if path else None
+    if not text or frontmatter(text).get("status") != "approved":
+        return None
+    roots = {n: p for n, p, _ in registry(hub)}
+    found = slices(head["umbrella"], text, roots)
+    if not found or found[2] or len(found[0]) < 2:  # a note: a project outside the registry, a part on an older contract
+        return None
+    rows, state, _ = found
+    mine = [n for n, _ in rows if os.path.realpath(roots[n]) == os.path.realpath(root)]
+    if len(mine) != 1 or state[mine[0]]["phase"] not in DONE_PHASES:
+        return None
+    if any(state[n]["phase"] != "done" for n, _ in rows if n != mine[0]):
+        return None
+    return path, [(n, roots[n]) for n, _ in rows]
 
 
 def table(text, title, deps_col, names=None):
@@ -711,6 +796,16 @@ def selftest():
         assert "relay → 1/2 slices · next: a (epic)" in overview(h2) and "contract" not in overview(h2), overview(h2)
         put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "true", "1.1"))
         assert "Umbrellas" not in overview(h2) and "Epics" not in report(a2, "relay-in"), overview(h2)  # the epic closed: so did its slice
+        # A part planned as an epic: the live check comes with the close of the plan's last open feature.
+        put("hub2/a/.ai/features/relay-out/SPEC.md", closed.format("relay-out", "approved", "false", "1.1"))
+        put("hub2/a/.ai/features/relay-out/tasks/01-a.md", "# Task 01\n")
+        out_check = lambda: umbrella_check(a2, facts(a2, "relay-out"))
+        assert out_check() == (f"{h2}/.ai/features/relay/UMBRELLA.md", [("a", os.path.join(h2, "a")), ("b", os.path.join(h2, "b"))]), out_check()
+        put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "false", "1.1"))
+        assert out_check() is None, "another feature of the plan still open: not the part's last close"
+        put("hub2/a/.ai/features/relay-in/SPEC.md", closed.format("relay-in", "approved", "true", "1.1"))
+        put("hub2/a/.ai/features/relay-out/SPEC.md", closed.format("relay-out", "approved", "true", "1.0"))
+        os.remove(os.path.join(tmp, "hub2/a/.ai/features/relay-out/tasks/01-a.md"))
         # No hub: the contract lives in the project the work started from (web), which lists itself and its neighbour.
         put("web/.ai/projects.yml", "projects:\n  web:\n    path: .\n  api:\n    path: ../api\n")
         track = "## Slices\n| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n"
@@ -731,6 +826,25 @@ def selftest():
         assert next_part(web, facts(web, "track")) == ("api", api), "the other way round"
         put("web/.ai/features/track/SPEC.md", part.format("false", "1.1", "."))
         assert next_part(web, facts(web, "track")) == ("api", api) and next_part(api, facts(api, "track")) is None, "open: web waits on api, api on nobody"
+        # The last part reaching its close, every other part closed on the current contract: every part runs together first.
+        put("api/.ai/features/track/SPEC.md", part.format("true", "1.1", "../web"))
+        owed = {"progress.txt": "01-a: DONE\n", "tasks/01-a.md": "# Task 01\n", "REVIEW.md": "---\nstatus: APPROVED\n---\n"}
+        for n, t in owed.items():
+            put(f"web/.ai/features/track/{n}", t)
+        check = lambda p: umbrella_check(p, facts(p, "track"))
+        assert facts(web, "track")["phase"] == "close" and check(web) == (f"{web}/.ai/features/track/UMBRELLA.md", [("api", api), ("web", web)]), check(web)
+        assert check(api) is None, "a closed part: its own close already ran"
+        put("api/.ai/features/track/SPEC.md", part.format("true", "1.0", "../web"))
+        assert check(web) is None, "a part closed on an older contract: this is not the last close yet"
+        put("api/.ai/features/track/SPEC.md", part.format("false", "1.1", "../web"))
+        assert check(web) is None, "another part still open"
+        put("api/.ai/features/track/SPEC.md", part.format("true", "1.1", "../web"))
+        put("web/.ai/features/track/UMBRELLA.md", "---\numbrella: track\nversion: 1.1\nstatus: approved\n---\n" + track.replace("| 1 | api |", "| 1 | crm |"))
+        assert check(web) is None, "one registered project: the other system is outside, nothing to start together"
+        put("web/.ai/features/track/UMBRELLA.md", "---\numbrella: track\nversion: 1.1\nstatus: approved\n---\n" + track)
+        for n in owed:
+            os.remove(os.path.join(web, ".ai/features/track", n))
+        put("api/.ai/features/track/SPEC.md", part.format("false", "1.1", "../web"))
         put("web/.ai/.current-feature", "track\n")
         import contextlib, io
         def run(*argv):
@@ -819,6 +933,8 @@ def selftest():
         assert nits("---\nstatus: APPROVED\n---\n", todo)["phase"] == "dev"
         f = nits("---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · nit · dead · x\n", "01-a: DONE\n02-b: DONE\n")
         assert f["phase"] == "fix" and dev_complete(f), "every task done: complete, as before"
+        f = nits("---\nstatus: DRAFT\nnits-only: true\nhead: abc1234\n---\n### F-1 · nit · dead · x   [ADDRESSED]\n", "01-a: DONE\n02-b: DONE\n")
+        assert f["move"] == ("review", "", "REVIEW.md is DRAFT"), "no git to tell what changed since the review: a full one"
     assert disputed("### F-1 – must-fix – bug   [DISPUTED]\n### F-2 · nit · x [DISPUTED]") == ["nit"], "a heading without separators is skipped"
     print("selftest ok")
     return 0

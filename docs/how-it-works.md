@@ -61,11 +61,9 @@ go stops only for:
 - **the plan of a feature across projects**: the contract between them and each project's part;
 - **the merge**: pull request, local merge or leave the branch as it is.
 
-Beyond those, a question reaches you only when an agent hits a decision that is yours (go checks the claim against the code before asking), after three reviews in a row that did not approve (go or stop?), when you name a closed feature whose contract with other projects has changed since (reopen it or leave it?), and at the close, to choose which leftover ideas go into the backlog.
+Beyond those, a question reaches you only when an agent hits a decision that is yours (go checks the claim against the code before asking), after three reviews in a row that did not approve (go or stop?), when the project has no test suite and the feature has behavior a test can check (introduce one as the first task, or plan without? your answer is kept in the project's memory and not asked again), when you name a closed feature whose contract with other projects has changed since (reopen it or leave it?), when the check of work across projects finds an exchange that breaks the contract (reopen the parts responsible?), and at the close, to choose which leftover ideas go into the backlog.
 
-Every question states the fact it rests on, gives a concrete case and recommends an option, with the reason. If something is not clear, say so: go explains it again in plain words.
-
-**`--auto`.** `/sdd:go --auto …` takes the recommended option at every question and lists each choice in the report, marked as taken on its own, for you to check. A destructive action and the merge are still asked.
+Every question states the fact it rests on, gives a concrete case and recommends an option, with the reason. If something is not clear, say so: go explains it again in plain words. Ask how an option works and go answers with the mechanism: what runs, where, when, and its limits.
 
 ## The agents
 
@@ -75,7 +73,8 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 |---|---|---|
 | **planner** | Splits the approved spec into small ordered tasks, each with what it must do and how to check it; writes a technical map and studies the impact of risky tasks. | Opus |
 | **developer** | One task: a failing test for each criterion a test can observe, then the code, then a commit once the project's checks are green. After a review, it fixes the findings. | Sonnet; Opus for risky tasks and must-fix fixes |
-| **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. | Opus |
+| **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. | Opus; Sonnet for the light check after nit fixes |
+| **integrator** | Work across projects only, before the last part closes: starts every part's app, connects them on this machine, tries every exchange of the contract between them, then puts everything back as it was. | Opus |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
 | **backlog**, **memory** | Maintenance: backlog triage, project memory set-up. | Sonnet |
 
@@ -83,7 +82,9 @@ Name another model in the conversation and it wins.
 
 With Claude Code's advisor turned on, the agents consult it only where a decision is at stake: the planner once, before it writes the plan; the developer when a test is still red after two fixes; the reviewer on a finding it cannot settle from the code. The advisor rereads the whole conversation, so a call at the end of a long run costs the most and repeats what the review checks anyway.
 
-Every finding, nits included, is fixed before the next task and before the next review. The feature closes only when the review approves and every task is done.
+Every finding, nits included, is fixed before the next task and before the next review. The feature closes only when the review approves and every task is done. When a review leaves only nits, their fixes get a light check instead of another full review: each fix and each objection, then lint, type checks and the tests of the files touched and of the code that uses them, without the whole test suite or the running app. A new problem it finds, even a nit, goes back to fixes and a full review.
+
+A task that writes a document for readers outside the team (another team, users, operators) opens it with what to do and a complete example, with no code file names. The developer runs every example against the real system before committing, and the review runs them again: an example that does not work blocks the approval.
 
 The reviewer judges the developer's work, so it takes nothing the developer writes about it as proof. A requirement the developer changed counts as agreed only when your answer to its question is on record; a new test counts only if it would fail when the behaviour it covers breaks; after the fixes, the reviewer checks that each problem is gone, not that its own suggested fix was applied. A feature closed with an earlier version of the plugin has no record of your answers: if you reopen it, the choices agreed back then come back as findings, for you to confirm or have fixed.
 
@@ -107,12 +108,14 @@ What changes    for whoever uses the product
 Verified        what ran green: tests, checks, the live app
 Not verified    what was not checked, and why
 Decisions       taken with you
-Waiting on you  numbered: what you must do by hand, then what you must
-                judge (a choice go took alone, something never tried
-                for real)
+Waiting on you  numbered: what only you can do (a deploy, production, an
+                access go lacks), then what you must judge (a choice
+                go took alone, something never tried for real)
 ```
 
 Every part is a list, one fact per line. What is yours to do or to judge is always in the last block, never in the middle of the text.
+
+Local steps are never yours: go and its agents start the services they need, set missing local settings and secrets, and prepare test data themselves. A secret they create goes only into a file git ignores, and they name it without its value. Only a local service that will not start reaches you, with the command that starts it.
 
 ## The close
 
@@ -121,7 +124,7 @@ When the review approves, go:
 1. sums up what the feature changes, in plain words;
 2. shows, word for word, the lines the agents added to or removed from the project memory;
 3. asks which leftover ideas go into the backlog: nothing enters without your yes;
-4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it. The question opens with what was never tried against the real thing, for example a service the tests replace with a stand-in;
+4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it. When the branch carries another feature whose pull request is still open and fully contained in it, the question names that pull request and says the new one replaces it: after you choose a pull request, go closes the old one with a comment pointing to the new one. The question opens with what was never tried against the real thing, for example a service the tests replace with a stand-in;
 5. commits the close and carries out your choice;
 6. ends with how to try the feature: the commands that start the app, the pages to open and what to check on each.
 
@@ -167,8 +170,10 @@ One feature is active per project. To work on two in parallel, use two branches 
 
 ## Several projects at once
 
-When a feature spans several projects (a backend and an app, say), launch `/sdd:go` from the one you are in. It asks where the other repository is, once, and whether it only receives code (one spec, here) or needs a part of its own, with its spec and review there. For parts of their own, go interviews you on the whole feature and the contract between the projects (what each one sends, receives and owns, and what happens when an exchange fails). You approve the plan; go leaves a starting point in each project and then builds every part from that same session, producers first, each one specified, reviewed and closed in its own repository. The contract stays in the project you started from, which remembers its neighbours in `.ai/projects.yml`.
+When a feature spans several projects (a backend and an app, say), launch `/sdd:go` from the one you are in. It asks where the other repository is, once, and whether it only receives code (one spec, here) or needs a part of its own, with its spec and review there. For parts of their own, go interviews you on the whole feature and the contract between the projects (what each one sends, receives and owns, and what happens when an exchange fails). You approve the plan; go leaves a starting point in each project and then builds every part from that same session, producers first, each one specified, reviewed and closed in its own repository, with its merge question at its own close. The contract stays in the project you started from, which remembers its neighbours in `.ai/projects.yml`.
 
-The planner, developer and reviewer of another project's part run as a Claude Code session of their own inside that project, so they have its MCP servers, skills, settings, hooks and memory, as if you had opened it there. Its servers and hooks therefore run: the plan you approve names every project that has them, and the line that announces each of its agents says so (under `--auto` too, where go goes on without asking). This needs the session's permission mode to be auto, or permission checks off (a session of its own has nobody to answer a permission prompt); in any other mode the agents run inside your session, without the other project's tools, and go says so. If your permission mode then stops writes outside the folder you started in, go asks you to add the other one with `/add-dir`, or to restart with `--add-dir`. go's own steps in the other project, the interview and the close, always run in your session.
+Before the last part closes, with every other part closed on the current contract, an agent of its own starts every part's app, connects them with local addresses and secrets (only in files git ignores, never the credentials of a shared environment, even when a local file holds them) and tries every exchange of the contract. An exchange it cannot try is read in the code of both parts and named among what was never tried for real. When it ends it stops what it started and puts every local file back as it was. A local setting that was wrong goes into the project's memory and the report; an exchange that breaks the contract is reported on the part responsible, and go asks you once whether to reopen those parts. Each one's reviewer checks the problem in its code and reopens the part only when it holds, the part about to close included; with a no, the parts close as they are and the problems stay in the report for you to judge. The check runs once per close, and again when a part it reopened closes again. With a single project holding a part (the other systems outside), there is nothing to start together and no check runs.
+
+The planner, developer and reviewer of another project's part run as a Claude Code session of their own inside that project, so they have its MCP servers, skills, settings, hooks and memory, as if you had opened it there. Its servers and hooks therefore run: the plan you approve names every project that has them, and the line that announces each of its agents says so. In the [Herdr app](https://herdr.dev), which runs every terminal in herdr-core, each of those sessions opens in a terminal of its own under go's: you watch it work and answer its permission prompts there, so any permission mode will do. go tells you when one waits for you (a permission, or trusting a folder Claude Code has never opened, which also loads its MCP servers), waits, goes on as soon as the session does, and closes the terminal once its work is read. Herdr TUI, the older terminal app, is not the Herdr app: there, as everywhere else, this needs the session's permission mode to be auto, or permission checks off (a session of its own has nobody to answer a permission prompt); in any other mode the agents run inside your session, without the other project's tools, and go says so. If your permission mode then stops writes outside the folder you started in, go asks you to add the other one with `/add-dir`, or to restart with `--add-dir`. go's own steps in the other project, the interview and the close, always run in your session.
 
 When the contract is revised after a project has built on it, `/sdd:status` says so where the contract lives and inside that project, on every feature built on the older version, closed ones included. `/sdd:go` on such a closed feature tells you what changed and asks whether to reopen it. When the project's part was planned as large work, go revises that plan first: it starts from the contract's changes, names the features they touch and, once you confirm, sends those back to their spec, so the next `/sdd:go` picks them up without you having to remember them.

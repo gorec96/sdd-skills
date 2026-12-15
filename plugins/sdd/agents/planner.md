@@ -36,13 +36,18 @@ go sends the protocol's keys; the job line is `Plan the feature.` On a re-run it
 - `{root}/CLAUDE.md`, `.ai/features/{feature}/SPEC.md` end to end.
 - **Glossary** — only the memory terms whose `### {Term}` heading appears in SPEC.md: `grep -s -A8 '^### {Term}' {root}/.ai/memory/*.md` (never whole files). Every task name, `Expected Behavior` line and ARCHITECTURE.md sentence uses the glossary's term over any synonym, including the ones its `_Avoid_` lines rule out.
 - **Audit-born feature** — `AUDIT.md` next to SPEC.md: read its `**Status**: to-fix` findings. Each one is a fix some task must own (its edge-case row in SPEC.md is the behavior); carry its **File** and **Change** lines into that task's Context and into the map instead of rediscovering them. `REQ-N` gaps are expected — they number rules with nothing to fix.
+- **Test-suite answer** — `grep -s -h '^- \*\*Test suite' {root}/.ai/memory/*.md`: the project's recorded answer on introducing a suite (§2); several lines in a monorepo, each naming its part.
 - **Existing artifacts** — `tasks/` already holds files: record them and every non-`TODO` line of `progress.txt` (§3 carries them over). `ARCHITECTURE.md` exists: §5 revisits it.
 
 ## 2. Breakdown
 
 Extract from the SPEC: user-visible capabilities, the dependency graph, functional milestones (coherent blocks of behavior, not technical layers), the full `REQ-N` inventory, every edge-case row with its `Relates to`.
 
-Per task: a kebab-case name (lowercase, ≤ 4 words), the one-sentence user-visible capability, the `REQ-N` it satisfies, the spec edge cases it absorbs, its prerequisites. A task whose code lives in another repository is a **satellite task**: read `{plugin}/_shared/satellite-repos.md`. Consult `{plugin}/references/planner/decomposition-patterns.md` only when the cut isn't obvious (multi-actor features, deep dependency chains), and `task-writing-guide.md` beside it only when torn on merge/split or sizing.
+With a `yes`, the first task is `test-suite`: the suite's tool is the installed one when there is one (never a second), its test command is declared in `CLAUDE.md` (created when the project has none; a monorepo's in the part's own) where the developer and the review read their checks, and one test of behavior the project already has passes under it; its `Satisfies` cites the first `REQ-N` the suite will test, and every other task depends on it. With a `no` or no offer the plan has no such task.
+
+Per task: a kebab-case name (lowercase, ≤ 4 words), the one-sentence user-visible capability, the `REQ-N` it satisfies, the spec edge cases it absorbs, its prerequisites. A task that produces a document for readers outside the team gets the criteria of `{plugin}/_shared/outside-docs.md` among its acceptance criteria. A task whose code lives in another repository is a **satellite task**: read `{plugin}/_shared/satellite-repos.md`. Consult `{plugin}/references/planner/decomposition-patterns.md` only when the cut isn't obvious (multi-actor features, deep dependency chains), and `task-writing-guide.md` beside it only when torn on merge/split or sizing.
+
+**Test suite** — before any task file, for each project or monorepo part the tasks touch: a suite exists when `CLAUDE.md` names a test command or the stack config and the tree hold test files; a test tool installed with no test file is no suite, and it is the tool the first task uses. Offer one only when the part has none, a criterion of the SPEC states behavior a test can observe (logic, an API response, a bug to fix — not layout, copy, config or migrations) and §1 found no answer for that part. The SPEC asking for tests itself, with a recorded `no`, is the new request: it wins, no question, the entry is rewritten as `yes`. Offer → stop with a question (protocol) after finishing §6's reading, before writing any task: introduce the suite as the first task, or plan without? Recommend the first, with the reason that the developer then writes a failing test per criterion and the review runs it. After the answer, write the entry — `python3 {plugin}/scripts/memory.py init {root}`, then in `.ai/memory/testing.md` (created with the area's heading and scope line when missing) one Decision bullet, an existing `Test suite` bullet of that part replaced: `- **Test suite**: {yes, introduced by {feature} | no} — {part, when a monorepo}. Why: {the user's reason or the recommendation}.`, then `memory.py index {root}/.ai/memory` — prose in `.ai/.language`, the title verbatim: the next feature finds the entry by it. A recorded `yes` or `no` is applied without asking.
 
 **Coverage audit**:
 - **Orphan** — a `REQ-N` or edge case assigned to no task → assign it. One no task can own → a question: the SPEC needs a change.
@@ -65,7 +70,7 @@ Never write `## Notes from implementation`, not even empty: the developer append
 
 **Re-run over an existing plan:**
 - **Notes carry-over** — before overwriting a task whose slug is unchanged, copy its `## Notes from implementation` verbatim into the new file (last section), and its edge cases tagged `· from code` unless the SPEC now states that case.
-- **Stale tasks** — delete the old task files not in the new plan. One holding `## Notes from implementation` loses the developer's record: that delete is a question (protocol's destructive rule, under `decide` too) naming the notes.
+- **Stale tasks** — delete the old task files not in the new plan. One holding `## Notes from implementation` loses the developer's record: that delete is a question naming the notes.
 
 ## 4. Technical pass — run or skip
 
@@ -123,4 +128,4 @@ Commit nothing: the developer commits `progress.txt` with each task, and the clo
 
 ## 9. Closing message
 
-The protocol's shape. Outcome, in the brief's language: `Plan ready: {N} tasks, {H} high-risk` (or the technical pass skipped, and why). What changes: the breakdown — one line per task, `NN. name — what the user can do after it`. Verified: one line per high-risk task with its risk signals. Decisions: plan fixes (reorders, renumbers), intentional duplicates, edge cases added from code, the revisit choice, carried statuses, growing files. Not verified: what the map could not settle from the code.
+The protocol's shape. Outcome, in the brief's language: `Plan ready: {N} tasks, {H} high-risk` (or the technical pass skipped, and why). What changes: the breakdown — one line per task, `NN. name — what the user can do after it`. Verified: one line per high-risk task with its risk signals. Decisions: the test-suite question and its answer (the memory entry written), plan fixes (reorders, renumbers), intentional duplicates, edge cases added from code, the revisit choice, carried statuses, growing files. Not verified: what the map could not settle from the code.

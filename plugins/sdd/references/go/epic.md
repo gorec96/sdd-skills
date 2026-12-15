@@ -68,7 +68,7 @@ Features ({N}, in dependency order)
   1. {feature} — {mission} (depends on: {features | none})
 ```
 
-On a new plan, a `Branch:` line too (`{plugin}/_shared/git-conventions.md` § Feature branch). Ask whether it looks right, or what to add, remove, rename or reorder. Apply changes and present again until the user explicitly approves. On a resume or revision, add what the save does to each folder: stubs written or rewritten, stubs deleted because their feature left the plan, features with a SPEC left untouched — and, on a contract revision, the features sent back to their spec, named one by one: a closed one reopens. Under `decide`: present it and save.
+On a new plan, a `Branch:` line too (`{plugin}/_shared/git-conventions.md` § Feature branch). Ask whether it looks right, or what to add, remove, rename or reorder. Apply changes and present again until the user explicitly approves. On a resume or revision, add what the save does to each folder: stubs written or rewritten, stubs deleted because their feature left the plan, features with a SPEC left untouched — and, on a contract revision, the features sent back to their spec, named one by one: a closed one reopens.
 
 ## 6. Save
 
