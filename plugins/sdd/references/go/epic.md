@@ -2,7 +2,7 @@
 
 **Consult this file when**: go §2 classified the request as large work — 3 or more parts each usable on its own — or the user named a folder holding `EPIC.md`. It runs in go's own session.
 
-Act as a senior product lead. Mission: turn work too large for one spec into (1) one plan, `.ai/features/{epic}/EPIC.md` — vision, boundaries, the parts the features share, the cut into features and their order — and (2) one primed `STUB.md` per feature, so each feature's spec starts from settled context. Then build the features one after the other. The single-project counterpart of `umbrella.md`, which splits work between projects from a hub.
+Act as a senior product lead. Mission: turn work too large for one spec into (1) one plan, `.ai/features/{epic}/EPIC.md` — vision, boundaries, the parts the features share, the cut into features and their order — and (2) one primed `STUB.md` per feature, so each feature's spec starts from settled context. Then build the features one after the other. The single-project counterpart of `umbrella.md`, which splits work between projects.
 
 ## Principles
 
@@ -30,8 +30,6 @@ Start from what the conversation already settled — the description, the answer
 4. **Shared parts** — data, rules, roles or screens several features use, settled once here so no feature's spec redefines them.
 5. **The cut** — features, order and dependencies (§3): draft it yourself from the answers so far, present it and collect corrections in one pass.
 
-Technique: `vision-interview-guide.md` (beside this file) § What to cover (its contract question bank is for work across projects: skip it). A vague answer: `{plugin}/_shared/vague-answers.md`.
-
 **Terms** — the user's word contradicts a settled term, one word does two jobs, or the user and the code name a thing differently → ask right there which word holds, and queue it for §6.
 
 **Interrupted interview** — offer to save the settled part as `EPIC.md` with `status: draft`, once the §4 checks pass on its name; no stub, the active feature untouched. An interrupted revision saves nothing.
@@ -48,7 +46,7 @@ Each feature has a name (kebab-case, lowercase, ≤ 3 words), a mission (one sen
 
 ## 4. Name check
 
-Propose the epic name: kebab-case, lowercase, ≤ 3 words. Refuse, with the reason, a category prefix (`backend/…` — an epic sits at the top of `.ai/features/`), a name starting with `audit-` (it marks audit features), or a name equal to a feature of its own plan. Folders are never overwritten — each collision is one question (`header: "Name"`), **Rename** or **Abort** (nothing written): `.ai/features/{epic}/` existing when this run did not open it as an existing epic and it is not the umbrella's stub (`STUB.md` with `umbrella:`) this work started from — the plan then keeps that folder's name, by which the hub finds the slice; `.ai/features/{feature}/` existing for a feature of the plan and holding no stub or SPEC with `epic: {epic}`. Run these checks before every presentation.
+Propose the epic name: kebab-case, lowercase, ≤ 3 words. Refuse, with the reason, a category prefix (`backend/…` — an epic sits at the top of `.ai/features/`), a name starting with `audit-` (it marks audit features), or a name equal to a feature of its own plan. Folders are never overwritten — each collision is one question (`header: "Name"`), **Rename** or **Abort** (nothing written): `.ai/features/{epic}/` existing when this run did not open it as an existing epic and it is not the umbrella's stub (`STUB.md` with `umbrella:`) this work started from — the plan then keeps that folder's name, by which the umbrella finds the slice; `.ai/features/{feature}/` existing for a feature of the plan and holding no stub or SPEC with `epic: {epic}`. Run these checks before every presentation.
 
 ## 5. Approval — the plan stop
 

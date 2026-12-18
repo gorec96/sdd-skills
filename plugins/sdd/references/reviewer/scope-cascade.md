@@ -17,7 +17,7 @@
 
 ## Empty cascade
 
-Only when every source came up empty (no usable branch diff, no feature-window commits, no ARCHITECTURE.md file list, no branch commits) and step 5 found genuinely nothing, the Outcome of the closing message (`reviewer.md` §8) is:
+Only when every source came up empty (no usable branch diff, no feature-window commits, no ARCHITECTURE.md file list, no branch commits) and step 5 found genuinely nothing, the Outcome of the closing message (`reviewer.md` §7) is:
 
 ```
 No changes detected against {default-branch} and no fallback scope available. Nothing to review.

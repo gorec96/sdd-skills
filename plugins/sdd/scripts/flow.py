@@ -19,6 +19,7 @@
 
 step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, verify, review, close, done or stop — plus
          ask-continue after three reviews in a row without APPROVED (until --continue records the user's go-ahead),
+         branch before the fixes of a closed feature reported problems reopened on a long-lived branch,
          the model and effort of the agent (high on Opus, medium on Sonnet), and for a launch the `agent:`, `run file:`
          and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. verify is the light pass on
          the fixes of a review that left only nits (REVIEW.md `nits-only: true`, back in DRAFT) when nothing beyond the
@@ -34,8 +35,7 @@ step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, v
          on the commit it was on when the check was launched (.ai/.runs/{feature}/umbrella-check.heads): a part the check
          reopened and closed again is a new commit, and the check runs again. It creates .ai/.runs/{feature}/ (git-ignored) and puts
          `.current-feature` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
-         agent works: the minutes in .ai/.pulse (missing or unreadable: 10; over 30: 30; 0: off, the agents run in the
-         foreground). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
+         agent works: the minutes in .ai/.pulse (over 30: 30; missing, 0 or not a number: off). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
          on — its own `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it; an
          `umbrella: next PROJECT · ROOT` line when the feature is one part of work across projects and another
          project's part is still open: go goes on there, with --root ROOT. On any other step, `umbrella: waits on PROJECT · ROOT`
@@ -292,7 +292,7 @@ def scope(root, feature, full=False):
         if kept and len(kept) <= MAX_FILES:
             return out + report(root, "feature-window commits (fallback A)", kept, ai, gone, since[0], d)
         out.append(f"fallback A rejected: feature-window commits have {len(kept)} files" + (" (over 150)" if kept else ""))
-    return out + ["source: none from git — continue the cascade at fallback B (references/scope-cascade.md)"]
+    return out + ["source: none from git — continue the cascade at fallback B (references/reviewer/scope-cascade.md)"]
 
 
 def delta(root, d, review, head):
@@ -484,9 +484,9 @@ def session_launch(root, feature, lines_, peek, home):
     terminal of the Herdr app the session is an interactive one in a terminal of its own under go's (`flow.py session`
     starts it and waits): the user watches it and answers its permission prompts there, so any permission mode will do;
     elsewhere it is `claude -p`, only in a mode that never asks."""
-    binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or ""
+    binary = claude_bin()
     hc, perm = herdr(), session_mode(home)
-    if not os.access(binary, os.X_OK):
+    if not shutil.which(binary):
         return ["launch: agent — no claude command to start a session of its own"]
     if not hc and perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
         return [f"launch: agent — this session's permission mode is {perm or 'unknown'}: a session of its own could not ask for permissions"]
@@ -541,8 +541,7 @@ def session(root, feature, sid, answer=None, again=False):
     hc_run = lambda *a: subprocess.run([hc, *a], capture_output=True, text=True)
 
     def start(name, *extra):  # its first message goes in the launch: a message sent to a session still starting can be lost
-        binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
-        args = [binary, "--agent", agent, "--model", model, "--effort", effort] + (["--permission-mode", perm] if perm != "-" else [])
+        args = [claude_bin(), "--agent", agent, "--model", model, "--effort", effort] + (["--permission-mode", perm] if perm != "-" else [])
         return hc_run("run", "--bg", "--json", "--no-notify", "--name", name, "--cwd", root, "--", *args, "--plugin-dir", PLUGIN, *extra)
 
     if answer is not None and not answer.strip():  # the resume command ran after `answered`, which kept answer.md aside
@@ -638,17 +637,25 @@ def herdr_state(hc, term):
     return ((d.get("status") or {}).get("state") or "") if d.get("state") == "live" else "gone"
 
 
+def claude_home(*parts):
+    """A path under Claude Code's config folder (CLAUDE_CONFIG_DIR, else ~/.claude)."""
+    return os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), *parts)
+
+
+def claude_bin():
+    """The claude command: on PATH, else the one running this session, else the bare name."""
+    return shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
+
+
 def transcripts(sid):
-    base = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
-    return glob.glob(os.path.join(base, "*", sid + ".jsonl")) if sid else []
+    return glob.glob(claude_home("projects", "*", sid + ".jsonl")) if sid else []
 
 
 def session_mode(home):
     """The permission mode go's session runs in: the last one its transcript records — Claude Code writes one only when
     it differs from the settings (measured on 2.1.341) —, else the settings' `defaultMode`; "" when unknown."""
     mode = ""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    for path in (os.path.join(config, "settings.json"), os.path.join(home, ".claude/settings.json"), os.path.join(home, ".claude/settings.local.json")):
+    for path in (claude_home("settings.json"), os.path.join(home, ".claude/settings.json"), os.path.join(home, ".claude/settings.local.json")):
         try:
             mode = (json.loads(read(path) or "{}").get("permissions") or {}).get("defaultMode") or mode
         except (ValueError, AttributeError):
@@ -706,7 +713,7 @@ def resume(root, feature, sid):
         answer = '"$(cat ' + shlex.quote(os.path.join(root, ".ai/.runs", feature, "answer.md")) + ' 2>/dev/null)"'
         return [f"resume: {session_cmd(root, feature, sid, '--answer', answer)}"]
     rel = f".ai/.runs/{feature}/{os.path.splitext(os.path.basename(session[3]))[0]}"
-    binary = shutil.which("claude") or os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
+    binary = claude_bin()
     perm = f"--permission-mode {session[4]} " if session[4] != "-" else ""
     kept = f".ai/.runs/{feature}/answer.md 2>/dev/null || cat .ai/.runs/{feature}/answered.md"  # run after `answered` too
     return [f"resume: cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {kept})\" -r {sid} --agent {session[0]} "
@@ -762,6 +769,16 @@ def stalled(root, feature, verb, arg):
     return False
 
 
+REOPENED = "reopened-closed"  # step --reported on a closed feature: its fixes wait for a branch of their own
+
+
+def long_lived(root):
+    """The current branch when it is long-lived (_shared/git-conventions.md § Long-lived branches), else None."""
+    cur = (git(root, "branch", "--show-current") or "").strip()
+    origin = (git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "").strip().removeprefix("origin/")
+    return cur if cur and cur in {"main", "master", "develop", "dev", origin} else None
+
+
 def step(root, feature, cont=False, peek=False, reported=False, alone=False, home=None):
     """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
     `reported`: problems found using a closed feature, or by the umbrella's live check — a review of those alone instead of
@@ -771,6 +788,8 @@ def step(root, feature, cont=False, peek=False, reported=False, alone=False, hom
     if reported and verb not in ("done", "close"):
         return step(root, feature, cont, peek, home=home) + ["reported: ignored — the feature is not closed"]
     if reported:  # at its close too: the umbrella's live check reports on the part about to close as well
+        if verb == "done" and not peek:  # a closed feature: if the review reopens it, its fixes need a branch of their own
+            open(os.path.join(runs_dir(root, feature, create=True), REOPENED), "w").close()
         verb, why = "review", "problems reported on a closed feature" if verb == "done" else "problems reported on the feature at its close"
     if verb == "done":
         refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
@@ -809,6 +828,10 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
             write(seen, heads)
         return (["step: close", *launch(OPUS), f"why: {why}; the last part of work across projects: every part runs together first"]
                 + brief(root, feature, verb, check, why) + [timer(root)])
+    lived = verb == "fix" and os.path.exists(os.path.join(runs_dir(root, feature), REOPENED)) and long_lived(root)
+    if lived:  # go once skipped the branch and committed the fix and the close on main (2026-12-18)
+        return ["step: branch", f"why: reported problems reopened the closed feature on {lived}, a long-lived branch",
+                "then: create the fix branch as _shared/git-conventions.md § Feature branch says, then step again"]
     if not peek:
         runs_dir(root, feature, create=True)  # every move from here on launches an agent that writes its message there
         record_session(root, feature)
@@ -1016,10 +1039,12 @@ def activity(path):
 
 
 def timer(root):
-    """How often go writes where things stand while an agent works: `.ai/.pulse` in minutes, 0 to turn it off."""
+    """How often go writes where things stand while an agent works: `.ai/.pulse` in minutes; missing, 0 or not a number: off."""
     raw = (read(os.path.join(root, ".ai/.pulse")) or "").strip()
-    n = int(raw) if raw.isdigit() else 10  # every 10 minutes costs one go turn: on API billing about $0.85 each, so it can go off
+    n = int(raw) if raw.isdigit() else 0  # each tick is one go turn on its cached context
     n = min(n, 30)  # go's timer is a Monitor, which waits 30 minutes at most
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":  # claude -p: a background agent is cut off at ten minutes
+        return "timer: off · headless: every agent in the foreground"
     return f"timer: {n} min" if n else "timer: off"
 
 
@@ -1031,7 +1056,7 @@ def pulse(root, feature, clock=None):
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if sid and sid not in sids:  # no feature yet (an audit, a maintenance agent), or a session `step` has not seen
         sids.append(sid)
-    base = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
+    base = claude_home("projects")
     found = []
 
     def described(title, lead, first, last, n, waiting, recent):
@@ -1113,7 +1138,7 @@ def main(argv):
             or (args[0] == "address" and len(args) < 2) or (args[0] == "dispute" and len(args) < 3)
             or (args[0] == "pending" and len(args) != 3)
             or (args[0] == "session" and not (len(args) == 2 or (len(args) == 4 and args[2] == "--answer")))):
-        print(__doc__)  # a word the command does not take (`step --contine`) is an error, never a silent plain run
+        print("\n\n".join(__doc__.split("\n\n")[:2]))  # the synopsis: a word the command does not take (`step --contine`) is an error, never a silent plain run
         return 2
     root = os.path.abspath(given.get("--root") or os.getcwd())
     feature = given.get("--feature") or (read(os.path.join(root, ".ai/.current-feature")) or "").strip()
@@ -1478,6 +1503,13 @@ def selftest():
             assert rep[0] == "step: review" and "model: opus" in rep and "why: problems reported on a closed feature" in rep, rep
             assert "agent: sdd:reviewer" in rep and "job: Review pass 1. Reported problems: .ai/.runs/g/reported.md" in rep, rep
         assert first() == "step: done" and "completed: true" in read(os.path.join(root, f + "SPEC.md")), "the report alone reopens nothing"
+        write(root, {f + "REVIEW.md": "---\nfeature: g\nstatus: NEEDS-CHANGES\n---\n### F-1 · must-fix · bug · a\n"})
+        verdict(root, "g")  # the reported problem holds: reopened on main, so the fix waits for its branch
+        assert step(root, "g")[:2] == ["step: branch", "why: reported problems reopened the closed feature on main, a long-lived branch"], step(root, "g")
+        git(root, "switch", "-qc", "fix/g")
+        assert first() == "step: fix", step(root, "g", peek=True)
+        git(root, "switch", "-q", "main")
+        git(root, "checkout", "--", ".")
         shutil.rmtree(os.path.join(root, ".ai/.runs/g"))
 
     with tempfile.TemporaryDirectory() as root:  # the brief step prints, the stall check, --peek, the pointer leaving git
@@ -1646,7 +1678,7 @@ def selftest():
         tree = lambda: sorted(os.path.join(d, n) for d, _, names in os.walk(root) for n in names)
         before = tree()
         code, said = run("--root", root, "--feature", "export", "step", "--auto")
-        assert code == 2 and said.startswith("The mechanical steps") and tree() == before, "an unknown option: the usage, nothing written"
+        assert code == 2 and said.startswith("The mechanical steps") and "flow.py --selftest" in said and len(said) < 1500 and tree() == before, "an unknown option: the synopsis, nothing written"
         assert run("--root", root, "--feature", "export", "step", "--continue")[0] == 0 and run("--root", root, "--feature", "export", "findings", "x")[0] == 2
         # a feature name is a folder under .ai/features: `..` would make close delete .ai/ itself
         code, said = run("--root", root, "--feature", "..", "close")
@@ -1688,7 +1720,7 @@ def selftest():
         assert out == ["agents running:", "reviewer · Review pass 1 · running 30 min · 3 tool call(s)",
                        "  waiting on 1 call(s), the oldest for 28 min: browser_type",
                        "  ↳ scanner · group 1 · running 26 min · 1 tool call(s)", "  ↳   last line 24 min ago, after: Bash: List files",
-                       "timer: 10 min"], out
+                       "timer: off"], out
         with open(os.path.join(cfg, sub + "agent-a.jsonl"), "a") as f:  # the type call returns, the reviewer launches its scanner and waits for it
             f.write(line("03:30", "user", res("t2")) + "\n" + line("04:00", "assistant", use("t4", "Agent", description="group 1", prompt="x")) + "\n")
         assert pulse(root, "", clock)[2] == "  waiting on 1 agent(s) it launched", "a wait on its own agent is no stalled call"
@@ -1696,10 +1728,14 @@ def selftest():
         write(root, {".ai/features/f/progress.txt": "# Task Progress - f\n\n01-a: DONE\n02-b: IN_PROGRESS\n03-c: TODO\n"})
         assert pulse(root, "f", clock)[-2] == "tasks: 1/3 done · in progress: 02-b" and not os.path.exists(os.path.join(root, ".ai/.runs"))
         os.environ["CLAUDE_CODE_SESSION_ID"] = "other"  # no transcript folder at all: unknown, never "none"
-        assert pulse(root, "", clock) == ["agents running: unknown (no Claude Code transcript found for this session)", "timer: 10 min"]
+        assert pulse(root, "", clock) == ["agents running: unknown (no Claude Code transcript found for this session)", "timer: off"]
         os.makedirs(os.path.join(cfg, "projects/p/other"))
-        assert pulse(root, "", clock) == ["agents running: none", "timer: 10 min"]
-        for raw, want in (("0\n", "timer: off"), ("15", "timer: 15 min"), ("ogni 5", "timer: 10 min"), ("-3", "timer: 10 min"), ("45", "timer: 30 min")):
+        assert pulse(root, "", clock) == ["agents running: none", "timer: off"]
+        os.environ["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+        write(root, {".ai/.pulse": "15"})
+        assert timer(root) == "timer: off · headless: every agent in the foreground", timer(root)
+        os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
+        for raw, want in (("0\n", "timer: off"), ("15", "timer: 15 min"), ("ogni 5", "timer: off"), ("-3", "timer: off"), ("45", "timer: 30 min")):
             write(root, {".ai/.pulse": raw})
             assert timer(root) == want, (raw, timer(root))
 

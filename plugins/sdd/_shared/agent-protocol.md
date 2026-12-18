@@ -17,7 +17,7 @@ A brief missing `Plugin:`, `Project:` or `Run file:` → stop with one line sayi
 
 ## Language
 
-English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task NN` labels, the workflow's nouns task, spec, review, commit and backlog (chat included), status enums, canonical headings, slugs, code identifiers and the `(Recommended)` suffix — full list in `{plugin}/_shared/language-handling.md`.
+English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task NN` labels, the workflow's nouns task, spec, review, commit and backlog (chat included), status enums, canonical headings, slugs, code identifiers and the `(Recommended)` suffix.
 
 ## Questions
 
@@ -65,14 +65,6 @@ Headings in English, prose in the brief's language — the Outcome lines your in
 
 An exchange with another system — an index, a queue, a third-party API — that ran only against a stand-in (a mock, an intercepted call, a local fake) goes under Not verified as never tried against the real one, with what could differ there (a field it refuses, a format it expects). Never write that the tests cover or verify it: they check what is sent, not that the other side accepts it.
 
-## Advisor
-
-When your session has an `advisor` tool, these moments replace its own (before starting, before declaring done). It reads your whole conversation, so a late call costs the most and repeats what a later check does anyway:
-
-- `sdd:planner`: once, after reading the code and before the first file you write — the plan decides everything after it.
-- `sdd:developer`: only when a test this task needs is still red after 2 different fixes, before the third — the one that stops the work (developer § 4, trigger 8). Not before starting: the plan fixed the approach and the risks. Not before closing: a review follows.
-- `sdd:reviewer`: only on a finding you cannot settle from the code and its evidence. Not before the verdict.
-
 ## Boundaries
 
 - Never invoke a skill (`/sdd:*` or any other); go is the only entry point.
@@ -81,4 +73,3 @@ When your session has an `advisor` tool, these moments replace its own (before s
 - **Gate commands** are the checks the project's `CLAUDE.md` names: lint, typecheck, format check, tests, `i18n:check` and the like.
 - A test or gate command that the project's instructions (`CLAUDE.md` and the files it imports, such as `AGENTS.md`) say needs a service first — `docker compose up -d` before the e2e suite — gets it. Note what already runs (`docker compose ps`), start the rest with the command they name, and once your runs are over stop exactly what you started (`docker compose stop {service}`; never `down`, `rm`, `prune` or a volume), then remove what those instructions say a run leaves behind. A service that won't start: the commands that need it don't run — one line under Not verified, never a red result — and Manual steps gives the exact command that starts it.
 - **Local steps are yours, never a manual step**: start a local service a run needs (as above), set a missing local variable or secret, prepare test data with the project's own means (its seed command, its sign-up). A secret goes only into a file git ignores (`git -C {root} check-ignore -q {file}` succeeds); the file the project reads it from is tracked → the secret stays out, and Manual steps names the value to set, never the value. A secret you create is generated inside the command that writes it (`openssl rand -hex 32` or the like), so its value is in no command, log, commit, run file, report or memory. A local file that already holds values gets only the missing ones, every other line untouched, and the closing message names each one you added — a secret by its name alone. The same value on a shared, cloud or production environment is the user's: Manual steps.
-- Subagents you launch get an explicit `model: "sonnet"` and `effort: "medium"`, `run_in_background: false`, unless your instructions say otherwise.

@@ -1,7 +1,5 @@
 # Project memory: `.ai/memory/`
 
-Cross-feature memory for **everything an agent learns**: the project's vocabulary, the decisions and their reasons, the traps, the user's preferences. `BACKLOG.md` carries deferred work and `.ai/features/` carries the history of each feature. What's left (the words that caused a question, the reason behind a choice, the thing that bit once) needs a home that every session sees, whichever agent runs it. That home is this folder: plain files in the repository, with no tool-specific database.
-
 ## Layout
 
 ```
@@ -11,10 +9,8 @@ Cross-feature memory for **everything an agent learns**: the project's vocabular
 .ai/memory.local/    git-ignored: this user's preferences, same layout
 ```
 
-- **One file per area, never one per fact.** A big project has hundreds of facts. One per file makes the index too long to load on every session, whereas a dozen areas fit in a few lines.
 - **The protocol lives in the project's `AGENTS.md`**, between `<!-- sdd:memory -->` markers, copied verbatim from `memory-protocol.md`. `AGENTS.md` is the instruction file every coding agent reads, and Claude Code reads it through an `@AGENTS.md` line in `CLAUDE.md`. `memory.py init` writes all of it idempotently: both folders, both indexes, the `AGENTS.md` block, the `@AGENTS.md` import and the `.gitignore` line. Every writer runs it before its first write.
 - **The index is derived.** `memory.py index {dir}` rebuilds `MEMORY.md` from the area files: the title, the scope line and the `### ` term headings. Run it after any change to an area file. It also resolves a merge conflict on the index.
-- **Loading.** The sdd `SessionStart` hook prints both indexes into every Claude Code session, compaction included. Its output never reaches a subagent, so the `SubagentStart` hook (`session-context.py --subagent`) hands the same indexes to the planner, the developer, the reviewer and the integrator, with the instruction to open the areas their job touches. Other agents follow the `AGENTS.md` protocol and read the indexes themselves.
 
 Format of an area file and the rules for writing entries: `memory-protocol.md`. That file is the single source; this one adds only what the skills need.
 

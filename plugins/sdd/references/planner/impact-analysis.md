@@ -28,8 +28,6 @@ Then ask, per high-risk task: *if the developer implements exactly this section 
 - **A gap** (`planner.md` §7, Gaps) — the code needs behavior the task file never states: an entry point the spec does not mention, stored data the new rule rejects, a current behavior a `REQ-N` contradicts.
 - **Nothing** — an AC, an edge case or another bullet already covers it.
 
-A suspicion the code disproves is dropped — it never becomes a bullet "just in case".
-
 ## Output shapes
 
 - **Bullet** (≤ 40 words): `{what breaks, in which scenario} — path:line → {guard}; test: {the case that proves it}`. The path is the existing line that shows the risk, or the file the change lands in when the risk lives in new code. Drop `test:` only when no test can show it (deploy order, a config value).

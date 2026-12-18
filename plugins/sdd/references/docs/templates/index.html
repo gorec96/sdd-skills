@@ -352,13 +352,6 @@
       margin: 0;
     }
 
-    /* Loader */
-    .loader {
-      text-align: center;
-      padding: 80px 0;
-      color: var(--text-muted);
-    }
-
     /* Banner: error messages */
     .banner {
       background: #fff8c5;
@@ -417,9 +410,7 @@
         </button>
       </div>
 
-      <div class="content" id="content">
-        <div class="loader">__LOADING_MESSAGE__</div>
-      </div>
+      <div class="content" id="content"></div>
     </main>
   </div>
 
@@ -480,7 +471,6 @@
 
     async function showDoc(name, push = true) {
       const content = document.getElementById('content');
-      content.innerHTML = '<div class="loader">__LOADING_SHORT__</div>';
       try {
         const md = await loadDoc(name);
         let html = marked.parse(md);

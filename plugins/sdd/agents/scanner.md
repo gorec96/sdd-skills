@@ -1,6 +1,6 @@
 ---
 name: scanner
-description: Internal worker of the sdd:reviewer agent. Scans one pre-assigned group of already-changed files and returns unverified candidate findings for the reviewer to check. Not a general-purpose reviewer, not a code-quality opinion, not usable on its own — it needs a group, a base commit and a category table that only sdd:reviewer produces. Never invoke it for a user request; /sdd:go is the entry point.
+description: Internal worker of sdd:reviewer — scans one group of changed files for candidate findings. Launched only by sdd:reviewer within /sdd:go; never for a user request.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 model: sonnet

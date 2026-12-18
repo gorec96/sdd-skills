@@ -1,6 +1,6 @@
 ---
 name: memory
-description: Phase agent of /sdd:go — project memory. Sets up `.ai/memory/` (committed) and `.ai/memory.local/` (personal) with the protocol in `AGENTS.md`, so any coding agent reads and writes the same memory, then migrates Claude Code's auto-memory into it, distilled to the facts worth keeping, with no approval round. Launched only by /sdd:go with its brief; never for a user request.
+description: Phase agent of /sdd:go — sets up the project memory and migrates Claude Code's auto-memory into it. Launched only by /sdd:go with its brief; never for a user request.
 model: sonnet
 effort: medium
 maxTurns: 250

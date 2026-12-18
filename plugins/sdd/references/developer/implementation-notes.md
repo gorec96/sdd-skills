@@ -21,7 +21,7 @@
 
 ## How to record
 
-Use `Edit` to append to `.ai/features/{feature}/tasks/NN-{task-name}.md` — create the `## Notes from implementation` section at the end of the file if absent, otherwise add a bullet to the existing one. The section is append-only and the only part of the file the developer touches: the sections the planner owns (Objective, Context, Depends on, Expected Behavior, Acceptance Criteria, Edge Cases) stay byte-identical — they are what the review holds the code to.
+Append a bullet to the `## Notes from implementation` section of `.ai/features/{feature}/tasks/NN-{task-name}.md`, created at the end of the file if absent. The section is append-only and the only part of the file the developer touches: the sections the planner owns (Objective, Context, Depends on, Expected Behavior, Acceptance Criteria, Edge Cases) stay byte-identical — they are what the review holds the code to.
 
 ```markdown
 ## Notes from implementation
@@ -31,8 +31,4 @@ Use `Edit` to append to `.ai/features/{feature}/tasks/NN-{task-name}.md` — cre
 - **Known limitation**: {which AC or edge case is not fully met, and the rationale}. Developer, YYYY-MM-DD.
 ```
 
-A note of Fix mode goes in the task file whose code the finding cites; when none does, the feature's last task file.
-
 **Propagation** — if the discovery invalidates an assumption of a task still `TODO`, append one bullet to *that* task file too, prefixed `**Impacts Task MM**`. That task's own load (`developer.md` §2) then picks it up, so the same question is never rediscovered.
-
-Prose language: `.ai/.language`; the bold labels (`REQ-N / AC n — divergence`, `From code`, `Known limitation`, `Impacts Task MM`, `Repo commit`) stay English (`developer.md` § Language).

@@ -1,7 +1,5 @@
 # Finding categories
 
-The six categories an `F-N` can carry, and what each one flags. One table, three readers: the reviewer scans with it (`agents/reviewer.md` §4), the `sdd:scanner` agents get it pasted into their prompt, and the developer runs it over its own diff before committing a task (`agents/developer.md` §3, self-review) — the same bar on both sides of the loop, so what the developer can see in its own diff never costs a review round.
-
 | Category | What to flag |
 |---|---|
 | `bug` | Logic errors, race conditions, off-by-one, broken edge cases, incorrect error handling. Work that grows with the data where the task needs it bounded (a query per row, a full load or scan the data size makes slow). A change that breaks what is already in production: records in the old shape, a caller or client still sending the old field, a migration that fails on existing rows. A test that proves nothing (§ Tests that prove nothing). |
@@ -12,6 +10,8 @@ The six categories an `F-N` can carry, and what each one flags. One table, three
 | `simplify` | Wrapper-of-wrapper, single-use indirection, verbose code with idiomatic equivalent, premature/speculative abstraction (YAGNI) with no present caller in this diff. |
 
 Skip generic observations: "consider adding tests", "could be more performant", "documentation could be improved", "consider refactoring this module". They cost a verification pass and never survive it. A cost or a break you can pin — this line, this input or data size, this result — is not generic: it is a `bug`.
+
+**Anchor**: a `convention` or `simplify` finding cites the existing file that is the target pattern (`see pattern in src/foo.ts:18`); without one it is dropped. A workflow reference and an untrue comment need none — the row above is their anchor.
 
 ## Weakened tests
 
@@ -32,5 +32,3 @@ The actions that keep `dead`, `dup` and `convention` findings from reaching the 
 - No workflow reference added (the `convention` row): state the rule in words; the trace lives in the task file and the commit.
 - No test that existed before the task is weakened, skipped or deleted to get green (§ Weakened tests): fix the code, or record the agreed change in the task notes.
 - Every test you added for a criterion fails when that behavior breaks (§ Tests that prove nothing): test first showed it failing for the criterion's reason.
-
-**Anchor**: a `convention` or `simplify` finding cites the existing file that is the target pattern (`see pattern in src/foo.ts:18`); without one it is dropped. A workflow reference and an untrue comment need none — the row above is their anchor.

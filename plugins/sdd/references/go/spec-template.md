@@ -51,11 +51,11 @@ completed: false
 |-----------|-------------------|------------|
 | [Edge case description] | [Expected behavior] | REQ-N |
 
-[Deliberately skipped `(REQ-N, axis)` pairs get an explicit `N/A` row in the same table, e.g. `| N/A — concurrent: only one admin per workspace | — | REQ-2 |` — never skip an axis silently.]
+[An axis skipped where a reader would expect it gets an `N/A` row, e.g. `| N/A — concurrent: only one admin per workspace | — | REQ-2 |`.]
 
 ## Out of Scope
 
-[Explicitly what we're NOT doing — each item with a one-line rationale. Items deferred to a future feature (not excluded outright) are also backlog candidates, proposed to the user before saving — see the spec-writing guide. The line carries no backlog marker: the proposal comes after approval, and `.ai/BACKLOG.md` alone records the answer.]
+[Explicitly what we're NOT doing — each item with a one-line rationale. Items deferred to a future feature (not excluded outright) are also backlog candidates, proposed to the user at the close. The line carries no backlog marker: `.ai/BACKLOG.md` alone records the answer.]
 
 ## Open Questions
 

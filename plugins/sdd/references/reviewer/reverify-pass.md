@@ -6,10 +6,8 @@
 
 The anchor is `head:` in the frontmatter of `REVIEW.md` — the commit the previous review saw.
 
-- **Default** — `{flow} scope` (`reviewer.md` §2) prints it: the files changed since `head:` (uncommitted work included, `.ai/` dropped) **plus** the file of every `[ADDRESSED]` or `[DISPUTED]` finding not already in it — a fix never applied leaves its file unchanged, and that file is where the reopen is found — and the satellite tasks whose share to add. The list is the delta, so no usability check and no calibration file apply.
-- **Full** — the script printed `full pass:` (`head:` missing — a REVIEW.md written before the key existed — or not resolving: rebased, squashed, another clone) and fell back to the first-review scope → `reviewer.md` §1 loads, its §3b runs on every `DONE` task, then continue at §4 below. Say why in the announcement: without the anchor nothing tells what changed since the verdict.
-
-Announce: `"Re-verifying {N} files changed since the review of {head, 8 chars} — {K} addressed findings to check{, D disputed}."`
+- **Default** — `{flow} scope` (`reviewer.md` §2) prints it: the files changed since `head:` (uncommitted work included, `.ai/` dropped) **plus** the file of every `[ADDRESSED]` or `[DISPUTED]` finding not already in it — a fix never applied leaves its file unchanged, and that file is where the reopen is found — and the satellite tasks whose share to add. The list is the delta, so no usability check applies.
+- **Full** — the script printed `full pass:` (`head:` missing or not resolving: rebased, squashed, another clone) and fell back to the first-review scope → `reviewer.md` §1 loads, its §3b runs on every `DONE` task, then continue at §4 below. Say why in the `**Scope**` line.
 
 ## 2. Reads
 
@@ -31,4 +29,4 @@ The script's `tasks finished since:` line names every task finished after the re
   - Not addressed (a `should-fix` or `nit` left open) → carried over verbatim and still counted. When its file is in scope and the issue is gone from the code, close it like an addressed one (append `[ADDRESSED]`).
 - **New findings** continue the numbering from the previous maximum.
 
-Then `reviewer.md` §6 and §8 as usual — the new `head:` included. Open the closing message's Outcome with `"Verified {K} addressed, reopened {J}, {N} new"` (plus `", {W} withdrawn, {C} confirmed after a dispute"` when any `[DISPUTED]` was settled), adding `", {T} tasks finished since the previous review checked"` when §3 ran.
+Then `reviewer.md` §6 and §7 as usual — the new `head:` included. Open the closing message's Outcome with `"Verified {K} addressed, reopened {J}, {N} new"` (plus `", {W} withdrawn, {C} confirmed after a dispute"` when any `[DISPUTED]` was settled), adding `", {T} tasks finished since the previous review checked"` when §3 ran.

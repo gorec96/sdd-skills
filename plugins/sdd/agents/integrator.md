@@ -1,6 +1,6 @@
 ---
 name: integrator
-description: Phase agent of /sdd:go — the live check of work across projects. Before the last part of an umbrella closes, starts the app of every part from its run recipe, connects them with local addresses and secrets, tries every exchange of the integration contract, reads in both parts' code the ones it cannot try, puts everything back as it was, reports each exchange's outcome and asks once whether to reopen the parts that break the contract. Launched only by /sdd:go with its brief; never for a user request.
+description: Phase agent of /sdd:go — the live check of every part of work across projects before the last part closes. Launched only by /sdd:go with its brief; never for a user request.
 model: opus
 effort: high
 maxTurns: 250

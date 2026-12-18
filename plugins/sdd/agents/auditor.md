@@ -1,6 +1,6 @@
 ---
 name: auditor
-description: Phase agent of /sdd:go — deep review of one domain of an existing codebase (not a diff). States the domain's rules from a stack-neutral baseline, checks every entry point against every rule, verifies each violation, hands go the findings for the user's choice, then writes the approved SPEC.md and AUDIT.md the feature cycle fixes. Launched only by /sdd:go with its brief; never for a user request.
+description: Phase agent of /sdd:go — audits one domain of an existing codebase and writes the SPEC.md and AUDIT.md its fixes follow. Launched only by /sdd:go with its brief; never for a user request.
 model: opus
 effort: high
 maxTurns: 250
@@ -95,7 +95,7 @@ The selection is the approval: no draft goes back to the user, and it closes the
 - Project Context: the enforcement model per concern and the constraints the fixes must respect.
 - Functional Requirements: only the rules with at least one `to-fix` finding, as `- REQ-N: …`.
 - Edge Cases & Error Handling: at least one row per `to-fix` finding (one per distinct scenario) — its scenario, the expected behavior, `Relates to: REQ-N`.
-- Out of Scope: findings not selected, accepted trade-offs, `unverified` areas — one line of rationale each, naming the rule in words, not by `REQ-N` (`/status` counts every `REQ-N` the file mentions).
+- Out of Scope: findings not selected, accepted trade-offs, `unverified` areas — one line of rationale each.
 - Frontmatter: `feature`, `kind: audit`, `version: 1.0`, `status: approved`, `base:` = `git -C {root} rev-parse HEAD`, `completed: false`.
 
 **AUDIT.md** — per `{plugin}/references/auditor/audit-template.md`; frontmatter `head:` = the full `git -C {root} rev-parse HEAD`, the same commit as `base:`. Body: scope, rules, the full matrix, every finding with its status (`to-fix` / `accepted` / `open` — go turns an `open` one the user later sends to the backlog into `deferred (B-N)`), unverified cells, discarded claims.

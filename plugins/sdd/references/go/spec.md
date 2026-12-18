@@ -25,7 +25,7 @@ Read only: `CLAUDE.md`, the top-level listing, config files only to identify the
 
 **Origin** — the feature's folder holds `STUB.md` or `EPIC.md`, or its SPEC carries `umbrella:` or `epic:` → read and follow `stub-priming.md` (beside this file) now.
 
-**Design** — a design given for the feature (named in the request, the stub, the plan or the SPEC being updated: mockups, a design tool's frames, a clickable prototype and its source, screenshots) is a requirement, never context: provided means respected, so how faithful to be is no question. Open it before the first question with whatever in the session reaches it — the design tool's MCP server, the file, the browser on its link — and note the screens, sizes and states it shows. A screen or size you cannot find is told to the user as what you found, never concluded absent; two sources that disagree (a static frame and a prototype) get a question on which wins. It can't be opened → ask for a copy you can open before drafting. No design given → none is looked for.
+**Design** — a design given for the feature (named in the request, the stub, the plan or the SPEC being updated) → read `design.md` (beside this file) before the first question. No design given → none is looked for.
 
 **Existing SPEC.md** — the feature named already has one: ask (`header: "Spec strategy"`), the fact first — the spec exists, and this decides whether its requirements are kept or rewritten:
 - `Update existing SPEC.md (Recommended)` — approved requirements stay; the interview reopens only where intent drifted.
@@ -37,9 +37,18 @@ Ask the setup questions that are ready — backlog absorption, spec strategy —
 
 **Bug** — the request describes behavior that exists and is wrong: `bug-intake.md` runs before the first question.
 
-Cover: problem and users, primary flows, inputs and outputs, success criteria, integrations, persistence, performance, security, validation, edge cases and errors. `AskUserQuestion` for discrete (2–4 exclusive) or additive (`multiSelect`) choices; plain prose for open discovery, still with your recommended framing. Strategy and domain question banks (auth, payments, search, upload, notifications…): `interview-guide.md`.
+Cover: problem and users, primary flows, inputs and outputs, success criteria, integrations, persistence, performance, security, validation, edge cases and errors. `AskUserQuestion` for discrete (2–4 exclusive) or additive (`multiSelect`) choices; plain prose for open discovery, still with your recommended framing.
 
-**Edge cases — draft first, confirm once.** Once the `REQ-N` set is settled, draft the whole edge-case table yourself: every `REQ-N` against the six axes — boundary / empty / concurrent / permission / network / integrity (definitions, patterns and a worked table: `spec-writing-guide.md` — **read it now**). A row for every axis that applies (expected behavior + `Relates to: REQ-N`), at least 2 axes per `REQ-N`, and `N/A — {rationale}` rows wherever skipping an axis would read as an oversight. Present it grouped by `REQ-N` and ask for corrections in one pass (prose reply). Only cells you cannot resolve with a confident recommendation — genuine product decisions — become questions, up to four per call.
+**Edge cases — draft first, confirm once.** Once the `REQ-N` set is settled, draft the whole edge-case table yourself, walking every `REQ-N` against six axes:
+
+- **boundary** — min/max, zero, the exact threshold;
+- **empty** — required data missing, an optional field absent, an empty collection;
+- **concurrent** — two users at once, the same request fired twice;
+- **permission** — no access, or access lost mid-flow;
+- **network** — an external service times out, fails or answers partially;
+- **integrity** — referenced data deleted or corrupt, a broken invariant.
+
+A row for every axis that applies (expected behavior + `Relates to: REQ-N`), at least 2 axes per `REQ-N`, and `N/A — {rationale}` rows wherever skipping an axis would read as an oversight. Present it grouped by `REQ-N` and ask for corrections in one pass (prose reply). Only cells you cannot resolve with a confident recommendation — genuine product decisions — become questions, up to four per call.
 
 **Backlog candidates** — work beyond this feature (a logical next step, a scope-creep idea moved to Out of Scope, a "later") is a candidate, never an item: write it under `## Backlog candidates` of `.ai/.runs/{feature}/spec.md` (`mkdir -p` the folder, and `printf '*\n' > .ai/.runs/.gitignore` when missing) — go asks the user about every candidate once, at the close.
 
@@ -55,11 +64,11 @@ Supplied (argument, stub) → use it, validating the format only. Otherwise prop
 
 ## 4. Draft, checklist, approval
 
-Build SPEC.md per `spec-template.md` (`spec-filled-example.md` only if a section's shape is still unclear). Then the checklist, every item binary:
+Build SPEC.md per `spec-template.md`. Then the checklist, every item binary:
 
 - Every `REQ-N` is a list line `- REQ-N: …` (never a heading or bold), ≤ 25 words, a concrete pass/fail check (no "robust", "easy", "performant" without numbers).
 - `Overview` ≤ 120 words, `Project Context` ≤ 8 one-line bullets. How the problem was found, what was measured on the way, the alternatives discarded do not belong.
-- The edge-case table covers every `REQ-N` on ≥ 2 axes, or carries `N/A — {rationale}` rows.
+- The edge-case table meets §2's rule.
 - Every `Out of Scope` item has a one-line rationale.
 - A design given: one `REQ-N` says the feature looks and behaves as the design on every screen, size and state it shows; each deliberate difference (sample data, an accessibility fix) is an edge-case row; one `Project Context` bullet names the source of each screen and size and how to open it.
 - No "TBD", "to decide" or "open" in the body: open work is an Open Question with an owner.

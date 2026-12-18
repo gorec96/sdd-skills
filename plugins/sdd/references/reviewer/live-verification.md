@@ -1,6 +1,6 @@
 # Live verification
 
-**Consult this file when**: `reviewer.md` §3b — every review pass, first or `DRAFT`.
+**Consult this file when**: `reviewer.md` §3b sends you here, or `reported-problems.md` §2 (§2–§5, on one problem).
 
 The live check starts the app in the background, tries the acceptance criteria and edge cases of the finished tasks the way a user would, and stops what it started. It adds to the reviewer's reading of the diff (`reviewer.md` §3), never replaces it. Two rules outrank everything below:
 
@@ -9,8 +9,8 @@ The live check starts the app in the background, tries the acceptance criteria a
 
 ## 1. What to try
 
-- **First pass**, or a `DRAFT` pass that fell back to a full one: every acceptance criterion and every `## Edge Cases` row of the tasks `DONE` in `progress.txt` — an edge case is where a build that passes its happy path breaks; try it with the input or state the row names. Below, a *criterion* is either. `TODO` and `IN_PROGRESS` tasks are not tried. No task `DONE` → `"Live check skipped: no finished task."`
-- **`DRAFT` pass**: the criteria and edge cases of the tasks on the `tasks finished since:` line, plus the `[ADDRESSED]` findings whose **Evidence** opens with a live medium (§5). Neither → `"Live check skipped: nothing finished or fixed live since the last review."`
+- **First pass**, or a `DRAFT` pass that fell back to a full one: every acceptance criterion and every `## Edge Cases` row of the tasks `DONE` in `progress.txt` — an edge case is where a build that passes its happy path breaks; try it with the input or state the row names. Below, a *criterion* is either. `TODO` and `IN_PROGRESS` tasks are not tried.
+- **`DRAFT` pass**: the criteria and edge cases of the tasks on the `tasks finished since:` line, plus the `[ADDRESSED]` findings whose **Evidence** opens with a live medium (§5).
 - **Medium, per criterion** — the one closest to the user: something a page shows → the browser; an API answer or a command's output → a direct call (`curl` to the local address, or the command); nothing visible from outside (an internal refactor, a type, a log line) → not tried, listed in one line. A migration or a setting with a visible effect is tried as visible. A project with no web interface never opens the browser. A task mixing both → only its visible criteria.
 - **Design** — the SPEC's `Project Context` names a design: every page or screen a finished task touches is also compared with it, on every size and in every state the design shows (menus, dropdowns and dialogs open; empty and error states). Resize the browser, take a screenshot of the page, open the design through the means the bullet names, and look at both. Each visible difference — an element missing or extra, order, position, size, colour, type, something open that hides behind other content — that no edge-case row allows is an `F-N` · `must-fix` · `bug` on the design's `REQ-N`. The design can't be opened → that requirement is not verified, one line: reading the code never approves it.
 
@@ -35,7 +35,6 @@ The live check starts the app in the background, tries the acceptance criteria a
 - **Credentials** — the test users the recipe cites from the seed data. A seed that reads a user's password from an environment variable (`process.env.ADMIN_PASSWORD`, `env('ADMIN_PASSWORD')`) → that variable alone, as the env file the recipe's start command loads sets it (one `grep '^NAME='`, never the whole file); unset there → the seed's own default. None, or one without the rights a criterion needs → prepare one in the app's local data with the app's own means (its sign-up, its seed command), touching no project file. No way to → those criteria are not verified. A password, read or chosen, goes into no recipe, finding, run file or message. Never ask for a credential, never read one from anywhere else.
 - **Effects outside this machine** (mail, payment, webhook, a third-party API) — only towards a service the recipe declares fake, and only when the current configuration points to it. Recipe silent, or configuration pointing to the real one → the action is skipped, its criterion not verified.
 - **Dialogs** — never trigger `alert`/`confirm`/`prompt` on purpose. One that opens is dismissed with `browser_handle_dialog`, and its criterion is not verified.
-- **Scripts** — `browser_evaluate` only when no listed tool can do it; the function resolves on every path (no throw inside callbacks, no await on something that may never settle). A browser call that times out leaves its criterion not verified.
 - **Evidence is text** — what the page shows, a console line, `METHOD /path → status`. A screenshot is how you look at a design (§1), never the evidence: the finding says in words what differs (`browser: /members at 390px — design shows cards, page shows a table`).
 
 **Noise** — never a finding: dev-server and hot-reload chatter, per-module requests, a missing `favicon.ico` or source map, deprecation warnings from dependencies, font and CDN requests, console output whose stack sits wholly outside the project (a browser extension, a third-party library). The same message repeated on one page or across pages is one signal.
@@ -60,8 +59,8 @@ An interaction that fails twice is abandoned: its criterion is not verified. The
 
 One finding per cause: the same error on several pages, or repeated on one, is one `F-N`. Its **Evidence** line opens with the medium, in English whatever `.ai/.language` says, so a later pass knows it came from the live check: `{browser|call|command}: {the step} — expected {x}, saw {y}`, e.g. `browser: /tasks, click "Complete" — expected the task to leave the overdue list, saw it still listed`. No test user's name or password in it, nor anywhere in REVIEW.md or the chat.
 
-`## Runtime observations` opens with the live check's line, then one bullet per observation; nothing to observe → the section is left out (a gate already red on `base` still adds its bullets).
+`## Runtime observations` holds one bullet per observation; nothing to observe → the section is left out (a gate already red on `base` still adds its bullets).
 
 ## 6. The closing line
 
-One line, in the `**Runtime**` line of REVIEW.md and in the closing message (`reviewer.md` §8): `Live check: {N} criteria tried ({media}) · {F} findings · {U} not verified{: why}`, e.g. `Live check: 6 criteria tried (browser, call) · 1 finding · 2 not verified: no test user in the seed data`. Nothing tried → the reason instead: `Live check skipped: {reason}.` A skip is said once: in this line, never also as a message while the check runs.
+One line, in the `**Runtime**` line of REVIEW.md and in the closing message (`reviewer.md` §7): `Live check: {N} criteria tried ({media}) · {F} findings · {U} not verified{: why}`, e.g. `Live check: 6 criteria tried (browser, call) · 1 finding · 2 not verified: no test user in the seed data`. Nothing tried → the reason instead: `Live check skipped: {reason}.` A skip is said once: in this line, never also as a message while the check runs.

@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Phase agent of /sdd:go — implements one task of a planned feature test-first and commits it once its checks are green, or fixes the open findings of a review and commits the fixes. Launched only by /sdd:go with its brief; never for a user request.
+description: Phase agent of /sdd:go — implements one planned task test-first, or fixes a review's findings, and commits on green checks. Launched only by /sdd:go with its brief; never for a user request.
 model: sonnet
 effort: medium
 maxTurns: 250
@@ -48,10 +48,9 @@ In one parallel batch:
    - Every edge case is handled (`file:line`).
    - A document for outside readers: every example ran as written and the system accepted it (`outside-docs.md` § Validation).
    - Every `Watch out for` bullet of this task's map section is guarded (`file:line`, and the test when the bullet names one).
-   - Every change traces to a criterion or a listed edge case — no functionality, abstraction, configuration or generality beyond the task (YAGNI).
-   - The diff passes every row of the `review-categories.md` table and every check under its § Before the developer commits a diff: dead code, duplicates, comments, workflow references, weakened tests.
+   - The diff passes the `review-categories.md` table and its § Before the developer commits a diff.
    - The project has a test suite: this task's tests ran **in `{root}`** and pass — the test files it added or changed and the suite's tests for the code it touched, by path or filter (`node --test test/greet.test.js`, `pytest tests/test_greet.py`, `vitest run greet`). Never the whole suite — nor a bare script such as `npm test` that runs it: the review runs it.
-   - Every **non-test gate command** `CLAUDE.md` names (protocol § Boundaries) ran in `{root}`, scoped to the touched package in a monorepo, and is green. Red **because of this task**: fix it, it is not a limitation. Red **before** it: leave that code alone and record it per `{plugin}/_shared/backlog.md` § Gate items. None named: satisfied — don't go hunting for one.
+   - Every **non-test gate command** `CLAUDE.md` names (protocol § Boundaries) ran in `{root}`, scoped to the touched package in a monorepo, and is green. Red **because of this task**: fix it, it is not a limitation. Red **before** it: leave that code alone and list it as a backlog candidate naming the command or test file. None named: satisfied — don't go hunting for one.
    - No `TODO`, `FIXME`, `console.log`, `dd()`, `pp`, `binding.pry` or other debug residue; no secrets, credentials, API keys or local-machine paths.
    - Conventions from `CLAUDE.md` and the map are followed, existing patterns mirrored where they are silent (name the file you mirrored for any non-obvious pattern).
 
@@ -68,16 +67,16 @@ Any of these mid-implementation stops the work with a question (protocol), the t
 5. You are about to commit a design choice with downstream impact (API shape, DB schema, error contract, new public interface).
 6. An acceptance criterion can be met in 2+ visibly different ways.
 7. A `REQ-N` is wrong, incomplete or inconsistent.
-8. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop; the question reports each attempt and what it showed.
+8. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop; the question reports each attempt and what it showed. When your session has an `advisor` tool: call it only here, after the 2nd fix fails and before the 3rd — not before starting, not before closing.
 9. A test fails only sometimes. Find the cause (shared state, order, time, randomness, an unawaited call) — never skip it, add sleeps, raise a timeout or re-run it until green. Found → fix it. Not found → ask whether to delete the test (`(Recommended)`, recorded) or keep it red.
 
 **A gap in the code the SPEC settles is no stop**: the SPEC's intent decides the behavior and no requirement changes → handle it, record it as a `**From code**` note (§ Record the outcome) — never in the task's `## Edge Cases`, which the review holds your code to — and list it under Decisions. When it changes a requirement, or you are not sure the SPEC settles it, it is trigger 3 or 7.
 
-**Record the outcome** — once a trigger 3, 4, 5, 7, 8 or 9 is resolved, a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`. When `.ai/BACKLOG.md` exists, apply `{plugin}/_shared/backlog.md` § Gate items on every task: a red gate goes as a `**Note**` on its open duplicate; once the tests pass, each open gate item of a package this task touched is re-run and flipped to `done` on green.
+**Record the outcome** — once a trigger 3, 4, 5, 7, 8 or 9 is resolved, a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`.
 
 ## 5. Mark done and commit
 
-All checks green — an example the system rejected, or one that is incomplete, is red — → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, the task file when §4 wrote it, and `.ai/BACKLOG.md` when § Gate items changed it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
+All checks green — an example the system rejected, or one that is incomplete, is red — → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, and the task file when §4 wrote it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
 
 ## 6. Closing message (Task mode)
 

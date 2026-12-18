@@ -1,8 +1,8 @@
 # HTML Site Guide
 
-Il template `templates/index.html` contiene tutto: styling, dark mode, hash routing, markdown loader (marked.js + highlight.js, incorporate), feature grid sulla home. Si copia in `<target>/docs/index.html` e se ne sostituiscono i **21 placeholder** sul posto (procedura in fondo).
+Il template `templates/index.html` contiene tutto: styling, dark mode, hash routing, markdown loader (marked.js + highlight.js, incorporate), feature grid sulla home. Si copia in `<target>/docs/index.html` e se ne sostituiscono i **19 placeholder** sul posto (procedura in fondo).
 
-## I 21 placeholder (20 righe: i due temi di highlight stanno su una riga sola)
+## I 19 placeholder (18 righe: i due temi di highlight stanno su una riga sola)
 
 | Placeholder | Tipo | Cosa metti |
 |---|---|---|
@@ -15,8 +15,6 @@ Il template `templates/index.html` contiene tutto: styling, dark mode, hash rout
 | `__DOC_TITLES_JS__` | JS object literal | Mappa `{ 'slug': 'Titolo display', ... }`. Vedi sotto. |
 | `__FEATURE_GRID_ITEMS_JS__` | JS array literal | Array `[[num, name, slug, descr], ...]` per la grid sulla home. Vedi sotto. |
 | `__FEATURE_GRID_HEADING__` | string | H2 sopra la grid. Es: `Naviga per feature` / `Browse by feature` |
-| `__LOADING_MESSAGE__` | string | Loader iniziale. Es: `Caricamento documentazione…` |
-| `__LOADING_SHORT__` | string | Loader durante navigazione. Es: `Caricamento…` |
 | `__ERROR_LABEL__` | string | Prefisso messaggio errore. Es: `Errore` / `Error` |
 | `__THEME_TOGGLE_LABEL__` | string | `aria-label` del bottone tema. Es: `Cambia tema` / `Toggle theme` |
 | `__THEME_DARK_LABEL__` | string | Bottone tema quando il tema attivo è chiaro. Es: `Scuro` / `Dark` |
@@ -65,7 +63,7 @@ Esempio completo:
 
 Regole sintattiche:
 - `href="#{slug}"` deve essere esattamente lo slug del file (senza `.md`).
-- `data-doc="{slug}"` idem — è quello che il JS usa per fare fetch.
+- `data-doc="{slug}"` idem — è la chiave della pagina in `__DOCS_JSON__`.
 - `<span class="num">{NN}</span>` mostra il numero a sinistra del nome. Per la home usa `★`. Per architettura usa `00`.
 - Il testo dopo `<span>` è il display name (titolo dell'h1, di solito).
 
@@ -123,9 +121,7 @@ Il sito non scarica più niente: le pagine e le due librerie vivono dentro `inde
 3. Sostituiscili con **un solo** heredoc `python3` via Bash — `content.replace('__NAME__', value)` per placeholder (`sed` non è sicuro sui valori multilinea).
 4. **Checkpoint, prima di qualsiasi inlining**: `grep -c '__[A-Z_]*__' <target>/docs/index.html` deve contare solo i cinque grandi (`__MARKED_JS__`, `__HLJS_JS__`, `__HLJS_LIGHT_CSS__`, `__HLJS_DARK_CSS__`, `__DOCS_JSON__`). Qualsiasi altro è un valore dimenticato: sostituiscilo ora.
 5. Inlina, nello stesso heredoc: i due temi da `templates/vendor/`, poi le due librerie, poi `__DOCS_JSON__` — `{slug: testo della pagina}` su ogni `.md` della cartella, con l'escape della regola 2 sopra.
-6. Oltre ~2 MB di `index.html` finale, fermati con una domanda prima di scrivere il file: un sito che il browser fatica ad aprire non è una documentazione leggibile.
-
-## Snippet di sostituzione (punti 1–6 della procedura)
+## Snippet di sostituzione (punti 1–5 della procedura)
 
 Tutta la procedura in **un solo** script python via Bash (`sed` è fragile sui valori multilinea):
 
@@ -163,7 +159,7 @@ for ph, f in [('__MARKED_JS__', 'marked.min.js'), ('__HLJS_JS__', 'highlight.min
 pages = {q.stem: q.read_text(encoding='utf-8') for q in sorted(docs.glob('*.md'))}
 c = c.replace('__DOCS_JSON__', esc(json.dumps(pages, ensure_ascii=False)))
 
-assert len(c) < 2_000_000, f"index.html {len(c)/1e6:.1f} MB — avvisa l'utente prima di scrivere"
+assert len(c) < 2_000_000, f"index.html {len(c)/1e6:.1f} MB — chiedi all'utente quali pagine escludere o se scriverlo comunque"
 p.write_text(c, encoding='utf-8')
 EOF
 ```

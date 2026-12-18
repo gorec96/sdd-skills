@@ -1,0 +1,11 @@
+# Test suite
+
+**Consult this file when**: a project or monorepo part the tasks touch has no test command in its `CLAUDE.md` (`planner.md` §2), before any task file.
+
+**Recorded answer** — `grep -s -h '^- \*\*Test suite' {root}/.ai/memory/*.md`: several lines in a monorepo, each naming its part. A recorded `yes` or `no` is applied without asking.
+
+**Offer** — for each such part: a suite exists when `CLAUDE.md` names a test command or the stack config and the tree hold test files; a test tool installed with no test file is no suite, and it is the tool the first task uses. Offer one only when the part has none, a criterion of the SPEC states behavior a test can observe (logic, an API response, a bug to fix — not layout, copy, config or migrations) and no answer is recorded for that part. The SPEC asking for tests itself, with a recorded `no`, is the new request: it wins, no question, the entry is rewritten as `yes`.
+
+Offer → stop with a question (protocol) after finishing §6's reading, before writing any task: introduce the suite as the first task, or plan without? Recommend the first, with the reason that the developer then writes a failing test per criterion and the review runs it. After the answer, write the entry — `python3 {plugin}/scripts/memory.py init {root}`, then in `.ai/memory/testing.md` (created with the area's heading and scope line when missing) one Decision bullet, an existing `Test suite` bullet of that part replaced: `- **Test suite**: {yes, introduced by {feature} | no} — {part, when a monorepo}. Why: {the user's reason or the recommendation}.`, then `memory.py index {root}/.ai/memory` — prose in `.ai/.language`, the title verbatim: the next feature finds the entry by it.
+
+**The task** — With a `yes`, the first task is `test-suite`: the suite's tool is the installed one when there is one (never a second), its test command is declared in `CLAUDE.md` (created when the project has none; a monorepo's in the part's own) where the developer and the review read their checks, and one test of behavior the project already has passes under it; its `Satisfies` cites the first `REQ-N` the suite will test, and every other task depends on it. With a `no` or no offer the plan has no such task.

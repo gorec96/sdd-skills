@@ -25,4 +25,4 @@ A defect met in the lines read for a problem is a finding too. Nothing else is l
 
 ## 4. Closing message
 
-`reviewer.md` §8, with this Outcome: `Review {P}: {status} — {N} must-fix · {M} should-fix · {K} nit` and `feature reopened`, or `Reported problems: none holds, the feature stays closed` (`goes on closing` at its close). What changes: one plain sentence per finding. Verified and Decisions carry the lines of §2, one per problem that is not a finding.
+`reviewer.md` §7, with this Outcome: `Review {P}: {status} — {N} must-fix · {M} should-fix · {K} nit` and `feature reopened`, or `Reported problems: none holds, the feature stays closed` (`goes on closing` at its close). What changes: one plain sentence per finding. Verified and Decisions carry the lines of §2, one per problem that is not a finding.

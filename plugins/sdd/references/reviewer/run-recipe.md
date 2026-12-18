@@ -5,7 +5,6 @@
 ## Which recipe
 
 - **One exists** (written by hand, or by an earlier review) → use it as it is, never rewrite it. Its frontmatter lacks `disable-model-invocation: true` → add that line, nothing else: Claude must never run it on its own.
-- **None, and nothing starts an app** — no start or dev script, no server entry point, no compose or Procfile service (a library, a CLI) → no recipe, one line: `"Live check skipped: nothing in the project starts an app."`
 - **None, and there is an app** → write it now, without asking, from what the project says. Read only what tells how it runs: the scripts of `package.json` (and its workspaces), `compose.yaml`/`docker-compose.yml`, `Makefile`, `Procfile`, the framework's own entry point, the run section of `README` and `CLAUDE.md`, `.env.example` for the port and the external services, the seed data for the test users.
 
 ## Skeleton

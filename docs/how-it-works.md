@@ -5,7 +5,7 @@
 You describe the work to `/sdd:go`. go writes the spec with you, then runs each phase through a dedicated agent until the feature is closed. This page explains what happens at each step, where you are asked something, and what stays in your repository.
 
 - [The flow](#the-flow)
-- [Five kinds of work](#five-kinds-of-work)
+- [Kinds of work](#kinds-of-work)
 - [When go asks you something](#when-go-asks-you-something)
 - [The agents](#the-agents)
 - [While the agents work](#while-the-agents-work)
@@ -36,7 +36,7 @@ flowchart TD
     close --> merge{{"You choose<br/>pull request / merge / leave"}}
 ```
 
-## Five kinds of work
+## Kinds of work
 
 go reads your request and picks the path. When it cannot tell, it asks you once.
 
@@ -90,7 +90,7 @@ The reviewer judges the developer's work, so it takes nothing the developer writ
 
 ## While the agents work
 
-The agent runs in the background. go writes one line per milestone and, every 10 minutes, one line on who is running and what it is waiting for, so a stalled command shows up:
+The agent runs in the background. go writes one line per milestone, and you can write to it at any time: it answers with who is running, since when and what it is waiting for, so a stalled command shows up:
 
 ```text
 ▶ Task 03 — export to csv · sonnet, medium
@@ -98,7 +98,7 @@ The agent runs in the background. go writes one line per milestone and, every 10
 ✓ Task 03 — commit 1a2b3c4
 ```
 
-You can write to go at any time; it answers with where things stand. The interval is the number of minutes in `.ai/.pulse` (at most 30, `0` turns it off).
+To get that `⏱` line on its own every few minutes, write the minutes in `.ai/.pulse` (at most 30). Without the file go stays quiet until the agent ends.
 
 At every stop go reports:
 

@@ -5,7 +5,7 @@
 Descrivi il lavoro a `/sdd:go`. go scrive la specifica con te, poi porta avanti ogni fase con un agente dedicato finché la feature non è chiusa. Questa pagina spiega cosa succede a ogni passo, quando ti viene chiesto qualcosa e cosa resta nel tuo repository.
 
 - [Il flusso](#il-flusso)
-- [Cinque tipi di lavoro](#cinque-tipi-di-lavoro)
+- [Tipi di lavoro](#tipi-di-lavoro)
 - [Quando go ti chiede qualcosa](#quando-go-ti-chiede-qualcosa)
 - [Gli agenti](#gli-agenti)
 - [Mentre gli agenti lavorano](#mentre-gli-agenti-lavorano)
@@ -36,7 +36,7 @@ flowchart TD
     close --> merge{{"Scegli<br/>pull request / merge / lascia"}}
 ```
 
-## Cinque tipi di lavoro
+## Tipi di lavoro
 
 go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo chiede una volta.
 
@@ -90,7 +90,7 @@ Il reviewer giudica il lavoro del developer, quindi non prende come prova niente
 
 ## Mentre gli agenti lavorano
 
-L'agente lavora in background. go scrive una riga per ogni tappa e, ogni 10 minuti, una riga su chi sta lavorando e cosa sta aspettando, così un comando bloccato si vede:
+L'agente lavora in background. go scrive una riga per ogni tappa e puoi scrivergli in qualunque momento: ti risponde con chi sta lavorando, da quanto e cosa sta aspettando, così un comando bloccato si vede:
 
 ```text
 ▶ Task 03 — esportazione in csv · sonnet, medium
@@ -98,7 +98,7 @@ L'agente lavora in background. go scrive una riga per ogni tappa e, ogni 10 minu
 ✓ Task 03 — commit 1a2b3c4
 ```
 
-Puoi scrivere a go in qualunque momento: ti risponde con il punto in cui siamo. L'intervallo è il numero di minuti in `.ai/.pulse` (al massimo 30, `0` lo spegne).
+Per ricevere la riga `⏱` da sola ogni tanto, scrivi i minuti in `.ai/.pulse` (al massimo 30). Senza il file go resta in silenzio finché l'agente non finisce.
 
 A ogni fermata go riporta:
 

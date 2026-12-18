@@ -1,7 +1,7 @@
 ---
 feature: feature-name
 spec-version: 1.0
-status: draft
+status: approved
 ---
 
 # Architecture Plan: Feature Name
@@ -50,7 +50,7 @@ When the per-task sections below reference a Shared Concern, they cite it by nam
 - [Architectural choice specific to this task — why this approach over alternatives]
 
 **Watch out for:**
-- [{what breaks, in which scenario} — `path:line` → {guard}; test: {the case that proves it}. ≤ 40 words, shape in `{plugin}/references/planner/impact-analysis.md` § Output shapes. Omit the block when there is no real risk; a `low` task may still carry one.]
+- [{what breaks, in which scenario} — `path:line` → {guard}; test: {the case that proves it} — rules in `{plugin}/references/planner/impact-analysis.md` § Output shapes.]
 
 ---
 

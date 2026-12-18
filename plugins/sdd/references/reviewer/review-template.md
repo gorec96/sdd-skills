@@ -55,7 +55,5 @@ head: 8bd6039f2c1e4a7b9d0e3f5a6b7c8d9e0f1a2b3c   # git rev-parse HEAD when this 
 ## Runtime observations
 <!-- only when the live check, or a gate already red on base, produced something; no F-N, no severity, nothing for the developer -->
 
-Live check: 5 criteria tried (browser, call) · 1 finding · 1 not verified: the export sends a real email.
-
 - `browser: /dashboard, first paint — expected no console error, saw "Cannot read properties of undefined (reading 'total')"`: the code is outside the scope and untouched since base.
 - REQ-5 (CSV export) — not verified: it mails the file, and the recipe declares no fake mail service.

@@ -1,0 +1,10 @@
+# Building a part in another project
+
+**Consult this file when**: `{flow}` prints a line `umbrella:`, `launch:` or `resume:` (go §1); again after a compaction.
+
+- **`umbrella: next {project} · {path}`** — say this part is closed and go on with that one.
+- **`umbrella: waits on {project} · {path}`** — ask once (`header: "Part"`): build that part first, from here (Recommended), or go on with this one because someone else builds the other (`{flow} step --alone` records it).
+- **`launch: session {id}`** — the agent runs as a session of its own in that project, with its MCP servers, skills and settings (go's own steps there, interview and close, still run without them). No `Agent` call: write its `▶` line in chat, then run its `command:` with Bash exactly as printed, nothing prepended, `run_in_background` as go §5 says for an agent (else `timeout: 600000`: past it the command goes on in the background and its notification still arrives); the timer and `{flow} pulse` work the same. Output `session: waits for you in herdr — {what}` → first one line in chat, since only the user can act there (`⏸ Task 01 in api waits for you in herdr: {what}`), then run its `then:` the same way; `session: closed` or `not written` → stop and report it. Its answer is its run file; `permission_denials` in the `.out` file beside it go under Not verified.
+- **A question of such a session** — `{flow} pending {id} {its run file}` prints a `resume:` line; the answer in `.ai/.runs/{feature}/answer.md` in `{root}` as go §5 says, that line run like `command:` in place of `SendMessage`, then `{flow} answered`.
+- **`runs there:`** — that launch's `▶` line ends `· runs its {what the line names}` (`▶ Task 01 — export · sonnet, medium · runs its .mcp.json`).
+- **`launch: agent — {reason}`** — the `Agent` call of go §5, the reason under Not verified. Its writes there refused → ask the user to run `/add-dir {root}`, or to restart the session with `--add-dir {root}` (`/sdd:go` resumes from disk), then launch that step again.

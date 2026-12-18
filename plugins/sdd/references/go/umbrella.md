@@ -40,7 +40,7 @@ One question at a time, each with a recommended answer and its rationale. Cover,
 5. **Personas / actors** — who triggers the end-to-end flow, 1–3 archetypes.
 6. **Cross-cutting concerns** — auth/identity across the boundary, idempotency, versioning of the contract, observability of the cross-system flow. Captured once here so each project's spec inherits them.
 
-Use `AskUserQuestion` for discrete or additive choices; plain prose for open-ended discovery (still lead with your recommended framing). Technique: `vision-interview-guide.md` (beside this file); a vague answer: `{plugin}/_shared/vague-answers.md`.
+Use `AskUserQuestion` for discrete or additive choices; plain prose for open-ended discovery (still lead with your recommended framing). Before drafting the contract table below, read `contract-questions.md` (beside this file): what each row must settle.
 
 **Contract drafting — draft first, confirm once.** Once points 1–2 are settled, draft and confirm in one pass: an exchange-by-exchange, attribute-by-attribute interview costs up to 5×E round-trips.
 
@@ -64,7 +64,7 @@ For each selected project, define its slice:
 - **Depends on** — slices in *other* projects that must exist first (e.g. consumer depends on producer's endpoint).
 - **Size** — `S` / `M` / `L`; `L` is a warning only: that project's spec covers the slice whole, so split it here into more slices if it must not ship as one.
 
-Order the slices topologically (producers before consumers). Heuristics: `decomposition-guide.md` (beside this file).
+Order the slices topologically (producers before consumers).
 
 **Sanity checks** before presenting:
 

@@ -157,8 +157,7 @@ Runs after every Markdown page is written and **before** `index.html` — the si
 
 The site is **self-contained**: every page's text and both libraries live inside the file, so it opens on a double click with no local server and no network.
 
-**Never read `{plugin}/references/docs/templates/index.html`** — tuned CSS/JS, ready as is: its styling, JS routing and marked.js config stay untouched. Copy it and fill its 21 placeholders following `{plugin}/references/docs/html-site-guide.md` § Procedura — read that guide now: steps, placeholder inventory, working snippet. A site that would exceed ~2 MB is not written: ask which pages to leave out of the site, or whether to write it anyway.
-
+**Never read `{plugin}/references/docs/templates/index.html`** — tuned CSS/JS, ready as is: its styling, JS routing and marked.js config stay untouched. Copy it and fill its 19 placeholders following `{plugin}/references/docs/html-site-guide.md` § Procedura — read that guide now: steps, placeholder inventory, working snippet.
 ## 10. Report
 
 In chat: `Docs written: {N} pages + index.html in <target>/docs/`, then one line per generated file with its line count and a short descriptor, and how to read it — open `<target>/docs/index.html` in a browser. Then §8's per-page lines, the pages left red and why, and the confirmed feature list with any change the user made to it.

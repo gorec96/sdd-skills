@@ -1,6 +1,6 @@
 ---
 name: cells
-description: Internal worker of the sdd:auditor agent. Checks one pre-assigned group of entry points against a given rule list and returns a verdict for every (entry point, rule) cell with file:line evidence, for the auditor to verify. Not usable on its own — it needs the group, the rules and the enforcement notes that only sdd:auditor produces. Never invoke it for a user request; /sdd:go is the entry point.
+description: Internal worker of sdd:auditor — checks one group of entry points against the auditor's rules. Launched only by sdd:auditor; never for a user request.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 model: sonnet

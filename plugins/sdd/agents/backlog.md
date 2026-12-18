@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: Phase agent of /sdd:go — backlog hygiene. Archives the closed `B-N` items of `.ai/BACKLOG.md` to `.ai/BACKLOG-archive.md`, then triages the open ones, proposing the duplicates, the superseded and the gaps the code already fills, each with checkable evidence, and applies only the closures the user approves. Launched only by /sdd:go with its brief; never for a user request.
+description: Phase agent of /sdd:go — archives the closed backlog items and proposes closing the stale open ones. Launched only by /sdd:go with its brief; never for a user request.
 model: sonnet
 effort: medium
 maxTurns: 250
@@ -76,7 +76,7 @@ The survivor stays untouched. Never merge prose: the archived item keeps its own
 
 ## 4. Verify the "already done" suspects
 
-While reading in §3, some items describe a gap that a later feature probably closed — the developer only closes the gate items it re-ran green and go only flips what a feature absorbs, so work done *incidentally* leaves its backlog item open forever. These are the highest-value closures and the easiest to get wrong, so each one gets checked against the code.
+While reading in §3, some items describe a gap that a later feature probably closed — go only flips what a feature absorbs, so work done *incidentally* leaves its backlog item open forever. These are the highest-value closures and the easiest to get wrong, so each one gets checked against the code.
 
 Collect the suspects — an item is a suspect only when you can name *what to look for* (a file, a function, a behavior). "This feels old" is not a suspect.
 

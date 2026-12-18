@@ -106,7 +106,7 @@ Linee guida:
 
 | Da → A | Effetto su `publishedAt` | Effetto su `withdrawnAt` |
 |---|---|---|
-| qualsiasi → `open` (prima volta) | impostato a `now` (set-if-null) | invariato |
+| qualsiasi → `active` (prima volta) | impostato a `now` (set-if-null) | invariato |
 | `active` → `discontinued`/`archived` | invariato | impostato a `now` |
 | `discontinued`/`archived` → `active` | invariato (preserva storico) | invariato |
 ```

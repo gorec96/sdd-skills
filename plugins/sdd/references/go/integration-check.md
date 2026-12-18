@@ -1,0 +1,10 @@
+# The umbrella's live check — before the last part closes
+
+**Consult this file when**: `closing.md` §0 — a `step: close` also names an `agent:` (`sdd:integrator`): the last part of work across projects. Every part is closed but this one, so before it closes every part runs together for a live check of the contract between them. Launch it as go §5 says, with the step's `run file:` and `job:`, and relay its questions — whether to reopen the parts that break the contract is one, asked once; then `{flow} step` again: once its run file exists, with every part still on the commit the check ran on, it says `close` alone. Its run file is one of those `closing.md` §1–§3 read: each exchange's outcome goes in the report, each line of its `## Problems` under the part it names, its configuration fixes among the memory lines of §1, and its Not verified lines open §3's question.
+
+**Reopening** — its Decisions open with `reopen: {part} · {feature}, …`: for each part named, the one closing now (`{root}`) last, write that part's lines of `## Problems` to `{its root}/.ai/.runs/{its feature}/reported.md` and launch the review of go §3d there (`{flow} step --reported` with `--root {its root} --feature {its feature}`: a feature at its close takes the report too). Every review is back before the loop goes on, with `{root}`; each one's Outcome goes in the report under its part, and the ending of go §3d gives way to:
+
+- **The part closing now** — `feature reopened`: same pointer, same branch, `{flow} step` goes on with its fixes, review and close. None holds: its close goes on at `closing.md` §1, its run files kept.
+- **Another part** — `feature reopened`: its pointer and branch there as go §3d says, its fixes taken up once `{root}` is closed, when `step` prints `umbrella: next`. None holds: its `.ai/.runs/{its feature}/` deleted, it stays closed.
+
+When the last part to close gets there again with a part on a new commit, `step` launches the check again. `left closed: …` → nothing reopens: each problem stays in the report and in its last block, among what the user must judge (go §6).

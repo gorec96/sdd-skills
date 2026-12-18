@@ -10,5 +10,3 @@ Si applica quando `<target>/docs/` esiste già e l'impronta è presente (`../../
 3. Presenta il delta all'utente nel §3 insieme alla lista delle feature (la stessa domanda di conferma, arricchita). Una pagina il cui primo `##` non è il separatore precede la forma del §4: dillo lì — viene rigenerata per intero e le sue modifiche manuali vanno perse.
 4. Quando il delta aggiunge, rimuove o rinomina pagine, o cambia descrizioni, rigenera la tabella delle feature di `README.md` e la sezione "Struttura della documentazione" (rilancia il §7, preservando la tagline e la prosa introduttiva scritta a mano). README è la fonte della lista precedente per il *prossimo* update: lasciarlo stale corrompe ogni delta futuro.
 5. Il quality pass del §8 copre solo le pagine scritte o rigenerate in questo run.
-
-Facoltativo: racchiudi le sezioni meccaniche tra i marker `<!-- @generated:endpoints -->` … `<!-- @end:endpoints -->`, così i run futuri le sostituiscono chirurgicamente senza toccare la prosa.

@@ -232,7 +232,7 @@ def facts(root, feature):
     # Where the origin keys (`umbrella:`, `epic:`) live. A slice planned as an epic keeps them in EPIC.md, the STUB beside it is its seed.
     f["head"] = f["spec"] if spec is not None else {**stub_fm, **frontmatter(read(os.path.join(d, "EPIC.md")))}
     f["umbrella"] = (f["spec"] or {}).get("umbrella") or stub_fm.get("umbrella")
-    f["req"] = len(set(re.findall(r"REQ-\d+", spec or "")))
+    f["req"] = req_count(spec)
     tasks_dir = os.path.join(d, "tasks")
     task_files = sorted(x[:-3] for x in os.listdir(tasks_dir) if x.endswith(".md")) if os.path.isdir(tasks_dir) else []
     f["tasks"] = len(task_files)
@@ -364,7 +364,13 @@ def epic_block(root):
     return ["", f"Epics ({len(lines)} open):"] + lines if lines else []
 
 
-def report(root, feature, project=None):
+def req_count(spec):
+    """The distinct REQ-N of the Functional Requirements section (the whole SPEC without one)."""
+    m = re.search(r"^## Functional Requirements[^\n]*\n(.*?)(?=^## |\Z)", spec or "", re.M | re.S)
+    return len(set(re.findall(r"REQ-\d+", m.group(1) if m else spec or "")))
+
+
+def report(root, feature):
     if os.path.exists(os.path.join(root, ".ai/features", feature, "EPIC.md")):
         return f"Epic:    {epic(root, feature)[0].strip()}\n\nNext:    /sdd:status <feature> for a feature of the plan · /sdd:go {feature} to revise the plan"
     f = facts(root, feature)
@@ -490,18 +496,24 @@ def home(root, head):
     return os.path.normpath(os.path.join(os.path.realpath(root), rel)) if rel else hub_of(root)
 
 
-def contract(root, f):
-    """(`contract vX, umbrella vY in {UMBRELLA.md}`, the epic it goes through or None) once the hub's contract moved past the
-    version `f` builds on: its own `umbrella-version`, or the one of the EPIC.md its `epic:` names. None otherwise.
-    The only copy of this test inside a project: /sdd:status prints it, flow.py step reads it for a closed feature."""
+def umbrella_of(root, f):
+    """(the frontmatter holding `f`'s origin keys, the epic it goes through or None, the umbrella's home and its UMBRELLA.md
+    path, both None without one)."""
     head, via = f["head"], None
     if not head.get("umbrella") and head.get("epic"):
         via = head["epic"]
         head = frontmatter(read(os.path.join(root, ".ai/features", via, "EPIC.md")))
     hub = home(root, head)
-    if not hub:
+    return head, via, hub, os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md") if hub else None
+
+
+def contract(root, f):
+    """(`contract vX, umbrella vY in {UMBRELLA.md}`, the epic it goes through or None) once the hub's contract moved past the
+    version `f` builds on: its own `umbrella-version`, or the one of the EPIC.md its `epic:` names. None otherwise.
+    The only copy of this test inside a project: /sdd:status prints it, flow.py step reads it for a closed feature."""
+    head, via, _, path = umbrella_of(root, f)
+    if not path:
         return None
-    path = os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md")
     sv, uv = head.get("umbrella-version"), frontmatter(read(path)).get("version")
     return (f"contract v{sv}, umbrella v{uv} in {path}", via) if older(sv, uv) else None
 
@@ -510,11 +522,8 @@ def next_part(root, f):
     """(project, its root) of another project's part of the same umbrella that comes before going on here: for a closed
     feature, the umbrella's first part still open (go builds them one after the other from one session); for an open
     one, the first part it depends on that is not built yet. None otherwise."""
-    head = f["head"]
-    if not head.get("umbrella") and head.get("epic"):
-        head = frontmatter(read(os.path.join(root, ".ai/features", head["epic"], "EPIC.md")))
-    hub = home(root, head)
-    text = read(os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md")) if hub else None
+    head, _, hub, path = umbrella_of(root, f)
+    text = read(path) if path else None
     if not text or frontmatter(text).get("status") in ("draft", "done"):
         return None
     roots = {n: p for n, p, _ in registry(hub)}
@@ -537,11 +546,7 @@ def umbrella_check(root, f):
     together for a live check before that close; None otherwise. The only copy of this test: flow.py step reads it."""
     if f["phase"] != "close":
         return None
-    head = f["head"]
-    if not head.get("umbrella") and head.get("epic"):
-        head = frontmatter(read(os.path.join(root, ".ai/features", head["epic"], "EPIC.md")))
-    hub = home(root, head)
-    path = os.path.join(hub, ".ai/features", head["umbrella"], "UMBRELLA.md") if hub else None
+    head, _, hub, path = umbrella_of(root, f)
     text = read(path) if path else None
     if not text or frontmatter(text).get("status") != "approved":
         return None
@@ -703,7 +708,7 @@ def main(argv):
         own = (read(os.path.join(cwd, ".ai/.current-feature")) or "").strip()
         match = [p for n, p, _ in reg if args and n == args[0]]
         if match:
-            root, project, args = match[0], args[0], args[1:]
+            root, args = match[0], args[1:]
         elif (args and facts(cwd, args[0])) or (own and not args and not flags):
             # a project that lists its neighbours: its own report, then the features it shares with them
             print("\n".join([report(cwd, args[0] if args else own)] + umbrella_block(cwd)))
@@ -712,12 +717,12 @@ def main(argv):
             print(overview(cwd))
             return 0
         elif not args:
-            root, project = cwd, None
+            root = cwd
         else:
             print(f"'{args[0]}' is neither a registered project nor a feature here. Registry: {', '.join(n for n, _, _ in reg) or '(empty)'}")
             return 1
     else:
-        root, project = cwd, None
+        root = cwd
     if any(f.startswith("--all") or f == "-a" for f in flags):
         print(list_all(root))
         return 0
@@ -725,7 +730,7 @@ def main(argv):
     if not feature:
         print(no_feature(root))
         return 0
-    print(report(root, feature, project))
+    print(report(root, feature))
     return 0
 
 
@@ -734,6 +739,7 @@ def selftest():
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../skills/status/evals/files")
     r = report(os.path.join(here, "req-count-format-independent/project"), "mixed-spec")
     assert "Spec:    3 REQ-N · status: approved" in r and "Phase:   plan" in r and "Next:    /sdd:go  (plans" in r and "Tasks:" not in r, r
+    assert req_count("## Functional Requirements\n- REQ-1: a\n### REQ-2: b\n\n## Out of Scope\n- REQ-3, REQ-4: not now\n") == 2, "only the requirements section counts"
     r = report(os.path.join(here, "review-needed-with-orphan-in-progress/project"), "checkout-flow")
     assert "Phase:   fix — a must-fix is open" in r and "Tasks:   1/3 done · 1 in_progress · 1 TODO" in r, r
     assert "NEEDS-CHANGES · 1 must-fix · 0 should-fix · 1 nit open" in r and "F-1, F-3" in r, r
@@ -891,11 +897,11 @@ def selftest():
         assert feature_names(p) == ["billing", "billing-export", "cart", "crm-a", "fin-a", "other"], feature_names(p)
         r = report(p, "billing")
         assert "\n".join(block + ["", "Next:    /sdd:go cart  (next feature of epic shop)"]) in r, r  # its own epic, not crm
-        assert report(p, "billing", "app-b").endswith("Next:    /sdd:go cart  (next feature of epic shop)")
+        assert report(p, "billing").endswith("Next:    /sdd:go cart  (next feature of epic shop)")
         assert report(p, "fin-a").endswith("Next:    /sdd:go  (describe the next feature — this cycle is closed)")  # epic closed
         r2 = report(p, "billing-export")  # the review approved every task, go has not run the close yet: counted as done
         assert "Phase:   close" in r2 and r2.endswith("Next:    /sdd:go  (closes the feature: report, backlog, close commit)"), r2
-        assert report(p, "cart").endswith("Next:    /sdd:go cart  (writes the spec from the stub)") and report(p, "cart", "app-b") == report(p, "cart")
+        assert report(p, "cart").endswith("Next:    /sdd:go cart  (writes the spec from the stub)")
         info = {k.strip(): v.strip() for k, v in (l.split(":", 1) for l in r.splitlines() if ":" in l)}
         assert info["Phase"] == "done" and info["Spec"].startswith("1 REQ-N"), info
         for out in (report(p, "nope"), no_feature(p), list_all(p)):

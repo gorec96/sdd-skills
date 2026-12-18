@@ -25,4 +25,4 @@ Never the whole test suite, never the live check (`reviewer.md` §3b). A test co
 
 Write `REVIEW.md` as `reverify-pass.md` § 4 reconciles it, then `{flow} verdict` (`reviewer.md` §6), never its memory: the full review before this pass recorded it. The verdict knows this pass was light: whatever stays open — a reopened fix, a confirmed dispute, a new finding — goes back to the fixes and then a full review.
 
-Closing message: `reviewer.md` §8, its Outcome opened with `Light verification {P}:` in place of `Review {P}:`. Verified: each command with the files it ran on.
+Closing message: `reviewer.md` §7, its Outcome opened with `Light verification {P}:` in place of `Review {P}:`. Verified: each command with the files it ran on.
