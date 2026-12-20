@@ -160,7 +160,7 @@ The rules for reading and writing it go into the project's `AGENTS.md`, so any c
 { "autoMemoryEnabled": false }
 ```
 
-When a feature closes, the reviewer records its decisions and gotchas and removes the entries the new code made wrong.
+When a feature closes, the reviewer records its decisions and gotchas and removes the entries the new code made wrong. Entries that grew too long are shortened only when you ask `/sdd:go` to compact the memory: nothing true leaves unless the code already says it.
 
 ## Interruptions and resuming
 

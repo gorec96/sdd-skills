@@ -3,7 +3,11 @@
 
   init ROOT [--settings]       folders, indexes, AGENTS.md block, @AGENTS.md import, .gitignore line;
                                --settings (only the memory agent): autoMemoryEnabled false in .claude/settings.json
+  check ROOT                   one line for go's context: `outdated — …` when AGENTS.md holds an older release's
+                               protocol (init rewrites it), else `current` or `none`
   index DIR                    rebuild DIR/MEMORY.md from the area files; DIR is .ai/memory or .ai/memory.local
+  lint DIR                     warnings, never errors, on every entry of DIR longer than its guide (what to do with
+                               each: _shared/memory.md § Size)
   automem ROOT                 list Claude Code's auto-memory files for ROOT: the `autoMemoryDirectory` the settings
                                name, or else under CLAUDE_CONFIG_DIR (~/.claude when unset), kept per repository: a
                                worktree or a subfolder reads the main checkout's
@@ -69,6 +73,29 @@ def instruction_files(root):
         d = os.path.dirname(d)
 
 
+def with_block(text):
+    """AGENTS.md's text with the current protocol between its markers (exactly one pair, in order)."""
+    head, rest = text.split(BEGIN, 1)
+    return head + block().rstrip("\n") + rest.split(END, 1)[1]
+
+
+def check(root):
+    """One line for go's context: `outdated — …` when AGENTS.md holds the protocol of an older release (the one `init`
+    would rewrite), `current`, or `none` (no block, or markers `init` refuses)."""
+    try:
+        text = read(os.path.join(root, "AGENTS.md")) or ""
+    except UnicodeDecodeError:
+        text = ""
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
+        print("none")
+    elif with_block(text) != text:
+        print("outdated — AGENTS.md holds the memory protocol of an older release of the plugin, so agents start without "
+              "the project memory's indexes until it is updated: `/sdd:go update the memory block` does it once")
+    else:
+        print("current")
+    return 0
+
+
 def init(root, settings=False):
     agents = os.path.join(root, "AGENTS.md")
     try:  # every file this run may rewrite is read before the first write: one that is not UTF-8 stops it with nothing changed
@@ -96,8 +123,7 @@ def init(root, settings=False):
         write(agents, new)
         done.append("created AGENTS.md with the memory protocol")
     elif marks == (1, 1):
-        head, rest = text.split(BEGIN, 1)
-        updated = head + new.rstrip("\n") + rest.split(END, 1)[1]
+        updated = with_block(text)
         if updated != original:
             write(agents, updated)
             done.append("updated the memory protocol in AGENTS.md")
@@ -199,14 +225,67 @@ def areas(d):
 
 def index(d):
     lines = ["# Memory index", ""]
-    for name, title, scope, terms in areas(d):
-        line = f"- [{title or name[:-3]}]({name})"
-        if scope:
-            line += f": {scope}"
-        if terms:
-            line += " · terms: " + ", ".join(terms)
-        lines.append(line)
+    for name, title, scope, _ in areas(d):  # no terms: every session loads the index; `grep '^### '` finds them
+        lines.append(f"- [{title or name[:-3]}]({name})" + (f": {scope}" if scope else ""))
     write(os.path.join(d, "MEMORY.md"), "\n".join(lines) + "\n")
+
+
+# ---------- lint ----------
+
+# Characters, whitespace collapsed; a term's `_Avoid_` lines apart. Set on a real memory (303 entries, 2026-12): they
+# flag about the longest quarter of the terms and the longest tenth of the bullets. A guide, never a limit.
+TERM_GUIDE, BULLET_GUIDE = 600, 500
+RULES = os.path.normpath(os.path.join(HERE, "..", "_shared", "memory.md"))
+
+
+def entries(text):
+    """Every entry of an area file, as dicts: kind (term / bullet), title, start and end line, body (a term's
+    definition, without its `_Avoid_` lines; a bullet whole) and text (all of it). A term runs from its `### ` heading
+    to the next heading, a bullet outside a term from its `- ` line to a blank line, the next bullet or a heading."""
+    out, cur, fence, term = [], None, False, False
+    lines = text.splitlines()
+
+    def close(end):
+        if cur:
+            cur["end"] = end
+            out.append(cur)
+    for n, line in enumerate(lines, 1):
+        toggle = line.lstrip().startswith("```")
+        inside = fence or toggle
+        fence = fence != toggle
+        heading = not inside and line.startswith("#")
+        bullet = not inside and not term and line.startswith("- ")
+        if heading or bullet or (cur and cur["kind"] == "bullet" and not inside and not line.strip()):
+            close(n - 1)
+            cur = None
+        if heading:
+            term = line.startswith("### ")
+            if term:
+                cur = {"kind": "term", "title": line[4:].strip(), "start": n, "body": [], "text": [line], "avoid": False}
+        elif bullet:
+            bold = re.match(r"- \*\*(.+?)\*\*", line)
+            cur = {"kind": "bullet", "title": bold.group(1) if bold else line[2:42].strip(), "start": n,
+                   "body": [line[2:]], "text": [line]}
+        elif cur:
+            cur["text"].append(line)
+            if cur["kind"] == "term" and line.startswith("_Avoid_"):
+                cur["avoid"] = True
+            if not cur.get("avoid"):
+                cur["body"].append(line)
+    close(len(lines))
+    return out
+
+
+def lint(d):
+    """The warnings on the entries of `d` past their guide."""
+    out = []
+    for name, *_ in areas(d):
+        for e in entries(read(os.path.join(d, name)) or ""):
+            size, guide = len(" ".join(" ".join(e["body"]).split())), TERM_GUIDE if e["kind"] == "term" else BULLET_GUIDE
+            if size > guide:
+                out.append(f"{name}:{e['start']}: {e['kind']} \"{e['title']}\": {size} characters "
+                           f"(guide {guide}{', _Avoid_ apart' if e['kind'] == 'term' else ''})")
+    return out
 
 
 # ---------- auto-memory ----------
@@ -275,7 +354,7 @@ def selftest():
               "# Billing\n\nPayments.\n\n## Terms\n\n### Account\nThe payer.\n\n## Decisions\n\n- **Stripe**: one provider. Why: cost.\n")
         index(os.path.join(root, ".ai", "memory"))
         assert parse_area(read(os.path.join(root, ".ai", "memory", "billing.md"))) == ("Billing", "Payments.", ["Account"])
-        assert "- [Billing](billing.md): Payments. · terms: Account" in read(os.path.join(root, ".ai", "memory", "MEMORY.md"))
+        assert read(os.path.join(root, ".ai", "memory", "MEMORY.md")) == "# Memory index\n\n- [Billing](billing.md): Payments.\n"
 
     with tempfile.TemporaryDirectory() as root:  # inputs that must refuse or survive untouched
         agents = os.path.join(root, "AGENTS.md")
@@ -413,6 +492,40 @@ def selftest():
         os.symlink(shared, os.path.join(linked, ".ai"))
         said = out_of(init, linked)[1]
         assert read(os.path.join(linked, ".gitignore")) == ".ai\n" and "stays on this machine" in said, said
+
+        # lint: a term's definition without its _Avoid_ lines, a bullet whole, a fence never a heading
+        long, short = "word " * 130, "A short one."
+        area = (f"# Jobs\n\nPostings.\n\n## Terms\n\n### Posting\n{long}\n\n_Avoid_: {long}\n\n### Draft\n{short}\n"
+                f"- a list inside a term stays the term's\n\n```\n### not a term\n```\n_Avoid_: {long}\n\n"
+                f"## Decisions\n\n- **Long one**: {long}\n- **Flyer**: printed. Why: shops.\n")
+        got = entries(area)
+        assert [(e["kind"], e["title"]) for e in got] == [("term", "Posting"), ("term", "Draft"), ("bullet", "Long one"),
+                                                         ("bullet", "Flyer")], got
+        assert "not a term" in "\n".join(got[1]["text"]) and "a list inside" in " ".join(got[1]["body"]), got[1]
+        lr = os.path.join(root, "lint")
+        mem = os.path.join(lr, ".ai", "memory")
+        write(os.path.join(mem, "jobs.md"), area)
+        warned = lint(mem)
+        assert warned == ['jobs.md:7: term "Posting": 649 characters (guide 600, _Avoid_ apart)',
+                          'jobs.md:23: bullet "Long one": 663 characters (guide 500)'], warned
+        code, said = out_of(main, ["lint", mem])
+        assert code == 0 and said.startswith("memory lint of") and "§ Size" in said, said
+        assert out_of(main, ["index", mem]) == (0, ""), "index rebuilds, says nothing"
+        assert out_of(main, ["lint", mem + "/.."])[0] == 2
+        write(os.path.join(mem, "jobs.md"), "# Jobs\n\nPostings.\n")
+        assert out_of(main, ["lint", mem]) == (0, "memory lint: ok\n")
+
+        # check: go's context line on the block, the same comparison init writes with
+        ck = os.path.join(root, "check")
+        os.makedirs(ck)
+        assert out_of(check, ck) == (0, "none\n"), "no AGENTS.md"
+        write(os.path.join(ck, "AGENTS.md"), f"# Rules\n\n{BEGIN}\n**Read.** At the start of every session read both indexes.\n{END}\n")
+        said = out_of(main, ["check", ck])[1]
+        assert said.startswith("outdated — ") and "/sdd:go update the memory block" in said, said
+        init(ck)
+        assert out_of(check, ck) == (0, "current\n"), "init brings it up to date"
+        write(os.path.join(ck, "AGENTS.md"), f"{END}\n{BEGIN}\n")
+        assert out_of(check, ck) == (0, "none\n"), "markers init refuses: nothing to suggest"
     print("memory.py selftest: ok")
     return 0
 
@@ -422,22 +535,32 @@ def main(argv):
         return selftest()
     if argv[:1] == ["init"] and argv[2:] == ["--settings"]:
         return init(argv[1], settings=True) or 0
-    cmds = {"init": 1, "index": 1, "automem": 1}
+    cmds = {"init": 1, "check": 1, "index": 1, "lint": 1, "automem": 1}
     if not argv or argv[0] not in cmds or len(argv) != cmds[argv[0]] + 1:
         print(__doc__, file=sys.stderr)
         return 2
     cmd, args = argv[0], argv[1:]
     if cmd == "init":
         return init(args[0]) or 0
-    if cmd == "index":
+    if cmd == "check":
+        return check(args[0])
+    if cmd in ("index", "lint"):
         # abspath, never realpath: `.ai` may be a symlink, and its target's name says nothing
         if "/".join(os.path.abspath(args[0]).split(os.sep)[-2:]) not in DIRS:
-            print(f"not a memory folder: {args[0]} — index rebuilds .ai/memory or .ai/memory.local", file=sys.stderr)
+            print(f"not a memory folder: {args[0]} — {cmd} reads .ai/memory or .ai/memory.local", file=sys.stderr)
             return 2
         if not os.path.isdir(args[0]):  # init creates the folders; a mistyped path here would only grow an empty index
             print(f"no such folder: {args[0]}", file=sys.stderr)
             return 2
-        return index(args[0]) or 0
+        if cmd == "index":
+            return index(args[0]) or 0
+        warnings = lint(args[0])
+        if not warnings:
+            print("memory lint: ok")
+            return 0
+        print(f"memory lint of {args[0]}: {len(warnings)} warning(s), not errors — what to do with each: {RULES} § Size")
+        print("\n".join(warnings))
+        return 0
     return automem(args[0]) or 0
 
 

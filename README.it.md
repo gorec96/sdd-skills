@@ -179,8 +179,8 @@ _Avoid_: coupon (il marketing lo usa per i buoni stampati)
 
 | Quando | Cosa succede |
 |---|---|
-| All'inizio di ogni sessione | sdd carica i due indici in Claude Code; l'agente apre il file di un'area prima di lavorarci. |
-| Quando partono planner, developer e reviewer | Ricevono gli stessi indici. Specifica e piano usano i termini fissati, mai i loro sinonimi. |
+| All'inizio di ogni sessione | L'`AGENTS.md` del progetto importa i due indici, così Claude Code li carica; l'agente apre il file di un'area prima di lavorarci. |
+| Quando parte un agente | Riceve gli stessi indici. Specifica e piano usano i termini fissati, mai i loro sinonimi. |
 | In qualsiasi sessione, quando le regole sono in `AGENTS.md` | Quando correggi l'agente, esprimi una preferenza o chiarisci un termine, lo annota senza che tu lo chieda: in `.ai/memory/` se serve a un collega, altrimenti in `.ai/memory.local/`. |
 | Una review approva una feature | Il reviewer aggiunge le decisioni e le trappole che la feature ha insegnato e cancella le voci che il nuovo codice ha reso false. |
 | La chiusura | Vedi ogni riga aggiunta o tolta, parola per parola, prima della domanda sul merge. La memoria entra nel commit di chiusura. |
@@ -193,10 +193,12 @@ Non contiene mai segreti, credenziali o dati dei clienti, né ciò che il reposi
 | Vuoi | Fai così |
 |---|---|
 | Impostarla subito e portarci la memoria di Claude Code | `/sdd:go imposta la memoria del progetto`. Scrive le regole in `AGENTS.md`, aggiunge `@AGENTS.md` al `CLAUDE.md` e `.ai/memory.local/` al `.gitignore`, sposta i ricordi di Claude Code nei file di area, spegne la memoria propria di Claude Code (`"autoMemoryEnabled": false` in `.claude/settings.json`) e chiede prima di fare commit. Senza questo passo la memoria nasce alla prima chiusura che ha qualcosa da registrare, senza importare nulla. |
+| Un progetto con la memoria impostata da una versione precedente | go lo dice nel primo messaggio. `/sdd:go aggiorna il blocco memoria` riscrive le regole in `AGENTS.md` perché importino i due indici e chiede prima di fare commit; nient'altro cambia. Fino ad allora gli agenti partono senza gli indici e possono perdere ciò che la memoria dice di un'area. |
 | Tenere accesa anche la memoria di Claude Code | Metti `"autoMemoryEnabled": true` in `.claude/settings.json` prima dell'impostazione: un valore già presente viene mantenuto. |
 | La memoria solo sulla tua macchina | Aggiungi `.ai/memory/` al `.gitignore`. |
 | Correggere o cancellare una voce | Modifica a mano il file di area, oppure dillo all'agente ("dimentica che…", "d'ora in poi…"). Aggiorna anche l'indice. |
-| L'indice caricato per intero a ogni avvio | Tieni poche aree e l'indice corto: oltre circa 9.000 caratteri viene caricato tagliato. |
+| Accorciare le voci diventate troppo lunghe | `/sdd:go compatta la memoria del progetto`. Riscrive solo le voci che il controllo segnala (quelle lunghe): il significato resta nel termine, una regola diventa una decisione a sé, la storia se ne va, e una frase esce perché già nel codice solo dopo averla trovata lì. Chiede prima del commit. |
+| L'indice caricato per intero a ogni avvio | Tieni poche aree e l'indice corto: ogni sessione e ogni agente lo legge tutto. |
 
 ## Aggiornamenti
 

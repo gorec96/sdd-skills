@@ -161,7 +161,7 @@ Le regole per leggerla e scriverla finiscono nell'`AGENTS.md` del progetto, cos√
 { "autoMemoryEnabled": false }
 ```
 
-Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e toglie le voci che il nuovo codice ha reso sbagliate.
+Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e toglie le voci che il nuovo codice ha reso sbagliate. Le voci diventate troppo lunghe si accorciano solo quando chiedi a `/sdd:go` di compattare la memoria: niente di vero se ne va, a meno che il codice non lo dica gi√†.
 
 ## Interruzioni e ripresa
 

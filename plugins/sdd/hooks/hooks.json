@@ -12,18 +12,6 @@
         ]
       }
     ],
-    "SubagentStart": [
-      {
-        "matcher": "^sdd:(planner|developer|reviewer|integrator)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session-context.py\" --subagent",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Write|Edit|NotebookEdit",

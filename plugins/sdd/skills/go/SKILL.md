@@ -31,6 +31,7 @@ English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task
 ## 1. Where we are
 
 - **Across projects** — the work needs a part of its own in another repository (code alone there is a satellite task of this feature, `{plugin}/_shared/satellite-repos.md`), the argument names a folder holding `UMBRELLA.md`, or no argument while one is `status: draft` → `{plugin}/references/go/umbrella.md`: the contract is planned here, then every part is built from this session, §3 and §4 with `{root}` on its project and `--home {the folder this session started in}` on each `step`. `{flow}` printing a line `umbrella:`, `launch:` or `resume:` → read `{plugin}/references/go/across-projects.md` now, and again after a compaction.
+- **Memory block** — the Context's line starts with `outdated`: say what it says, in plain words, in your first message, and go on — no question.
 - **Pending question** — `{flow} step` says `question` (an agent stopped on a question and the session ended): its `agent:` and `run file:` lines name it. Ask that question again (§5), then send the answer to that agent (§5, or its `resume:` line) and run `{flow} answered`; if it no longer answers, launch a new agent of the same kind with the brief plus `Earlier answer: {question} → {answer}`.
 
 ## 2. What the user asks
@@ -142,4 +143,5 @@ A list under every label, one fact per line, never a paragraph; a label with not
 - Draft across projects: !`grep -ls '^status: draft' .ai/features/*/UMBRELLA.md 2>/dev/null || echo "(none)"`
 - Language: !`cat .ai/.language 2>/dev/null || echo "(none)"`
 - Active feature: !`cat .ai/.current-feature 2>/dev/null || echo "(none)"`
+- Memory block: !`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/memory.py" check . 2>/dev/null || echo "(unknown)"`
 - Next step: !`f=$(cat .ai/.current-feature 2>/dev/null) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/flow.py" step --peek --feature "$f" 2>/dev/null | tr '\n' ' ' || echo "(no active feature)"`

@@ -179,8 +179,8 @@ _Avoid_: coupon (the marketing team uses it for printed vouchers)
 
 | When | What happens |
 |---|---|
-| Every session starts | sdd loads both indexes into Claude Code; the agent opens an area file before working on that area. |
-| The planner, developer and reviewer start | They get the same indexes. Spec and plan use the settled terms, never their synonyms. |
+| Every session starts | The project's `AGENTS.md` imports both indexes, so Claude Code loads them; the agent opens an area file before working on that area. |
+| Every agent starts | It gets the same indexes. Spec and plan use the settled terms, never their synonyms. |
 | In any session, once the rules are in `AGENTS.md` | When you correct the agent, state a preference or settle a term, it writes it down without being asked: in `.ai/memory/` if a teammate needs it, otherwise in `.ai/memory.local/`. |
 | A review approves a feature | The reviewer adds the decisions and traps the feature taught, and deletes the entries the new code made wrong. |
 | The close | You see every line added or removed, word for word, before the merge question. The memory is committed with the close. |
@@ -193,10 +193,12 @@ It never holds secrets, credentials or customer data, nor what the repository al
 | You want | Do this |
 |---|---|
 | To set it up now and bring over Claude Code's memory | `/sdd:go set up the project memory`. It writes the rules into `AGENTS.md`, adds `@AGENTS.md` to `CLAUDE.md` and `.ai/memory.local/` to `.gitignore`, moves Claude Code's memories into the area files, turns Claude Code's own memory off (`"autoMemoryEnabled": false` in `.claude/settings.json`) and asks before committing. Without this step the memory starts at the first close that has something to record, with nothing brought over. |
+| A project whose memory an earlier version set up | go says so in its first message. `/sdd:go update the memory block` rewrites the rules in `AGENTS.md` so that they import both indexes, and asks before committing; nothing else changes. Until then agents start without the indexes and can miss what the memory says about an area. |
 | To keep Claude Code's own memory on as well | Put `"autoMemoryEnabled": true` in `.claude/settings.json` before the set-up: a value already there is kept. |
 | The memory on your machine only | Add `.ai/memory/` to `.gitignore`. |
 | To fix or delete an entry | Edit the area file by hand, or tell the agent ("forget that…", "from now on…"). It updates the index too. |
-| The whole index loaded at every start | Keep the areas few and the index short: past about 9,000 characters it is loaded cut. |
+| To shorten entries that grew too long | `/sdd:go compact the project memory`. It rewrites only the entries the check flags (the long ones): the meaning stays in the term, a rule becomes a decision of its own, history goes, and a sentence leaves as already in the code only once it is found there. It asks before committing. |
+| The whole index loaded at every start | Keep the areas few and the index short: every session and every agent reads all of it. |
 
 ## Updates
 
