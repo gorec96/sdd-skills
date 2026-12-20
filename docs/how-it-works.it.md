@@ -77,6 +77,7 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 | **integrator** | Solo nel lavoro tra più progetti, prima che si chiuda l'ultima parte: avvia l'app di ogni parte, le collega su questa macchina, prova ogni scambio del contratto tra loro, poi rimette tutto com'era. | Opus |
 | **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
 | **backlog**, **memory** | Manutenzione: pulizia del backlog, preparazione della memoria del progetto. | Sonnet |
+| **Explore** (di Claude Code) | Legge il codice per go durante l'intervista e la ricerca della causa di un bug, e risponde con le righe che ha trovato: la conversazione di go resta corta, così ogni passo successivo costa meno. | Sonnet |
 
 Se nella conversazione indichi un altro modello, vale il tuo.
 

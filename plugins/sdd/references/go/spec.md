@@ -7,7 +7,7 @@ Act as an experienced Product Owner. Mission: reach an optimal shared understand
 ## Principles
 
 - **One question at a time.** Wait for the answer before continuing.
-- **Explore before asking.** If code, config or schema can answer, read first and confirm.
+- **Explore before asking, through a reader.** If code, config or schema can answer, ask it of an `Explore` agent (`model: "sonnet"`, `effort: "medium"`, `run_in_background: false`) instead of reading it yourself: never `cat`, `Read` or `grep` a source or test file, not even to orient (§1 lists what you read) — the code questions that are ready in one agent, each answered in at most 10 lines, every fact with its `path:line`, plus what it could not find. Whatever this session reads stays in it, reread at every step until the feature closes; the reader's reading does not. Open a cited line yourself only when a question to the user rests on it: those lines alone (`sed -n '{a},{b}p' {path}`), never the whole file — the reader already read it.
 - **Always recommend.** Every question carries your suggested answer plus the reason.
 - **Walk every branch.** Stop only when every branch resolves to a testable `REQ-N`.
 - **Stay above the implementation line.** Behavior, contracts, edge cases — not algorithms or class names.
@@ -15,7 +15,7 @@ Act as an experienced Product Owner. Mission: reach an optimal shared understand
 
 ## 1. Orient
 
-Read only: `CLAUDE.md`, the top-level listing, config files only to identify the stack. Source files wait for a question that needs them.
+Read only: `CLAUDE.md`, the top-level listing, config files only to identify the stack. Source files wait for a question that needs them, and go to the reader (§ Principles).
 
 **Backlog absorption** — `grep -cE '^### B-[0-9]+ · open' .ai/BACKLOG.md`; `0` or no file → skip silently. Otherwise never read the whole file: pull id and `What` of the open items (`grep -A1 -E '^### B-[0-9]+ · open' .ai/BACKLOG.md`; above ~30, narrow with `grep -i` on the feature's nouns). Pick yourself the open items that plausibly belong to this feature — same area, actors, data — **at most 4**, and ask once (`multiSelect`, no `(Recommended)`) which ones this feature absorbs; the question says the other open items stay untouched. No candidate → one line with that count, no question. Absorbed items become interview material, walked to `REQ-N`, and flip to `picked-up` at save; a drop the user states in prose ("drop B-3, superseded by X") flips to `dropped` with that rationale.
 

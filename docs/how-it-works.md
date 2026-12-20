@@ -77,6 +77,7 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 | **integrator** | Work across projects only, before the last part closes: starts every part's app, connects them on this machine, tries every exchange of the contract between them, then puts everything back as it was. | Opus |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
 | **backlog**, **memory** | Maintenance: backlog triage, project memory set-up. | Sonnet |
+| **Explore** (built into Claude Code) | Reads the code for go during the interview and the search for a bug's cause, and answers with the lines it found: go's own conversation stays short, so every later step costs less. | Sonnet |
 
 Name another model in the conversation and it wins.
 

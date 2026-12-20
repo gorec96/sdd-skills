@@ -10,9 +10,13 @@ What the user did, what happened, what should have happened, since when, every t
 
 ## 2. From the symptom to the code
 
-- Read the error to the end and follow it to the first frame in this project's code, not the library's.
-- Check what changed: `git -C {root} log --oneline -15 -- {files involved}`, then the diff of any commit that touched the failing path. Something that used to work usually has a commit that broke it.
-- Trace back to the source: where does the wrong value come from? Climb the callers until the place that produces it. The fix goes there, not where it explodes. Several callers sharing the flawed function → the fix belongs in the shared function, and every caller is in scope.
+The tracing goes to the reader (`spec.md` § Principles), one agent given the symptom whole (the error, the trace, the input) and asked for:
+
+- the first frame in this project's code, not the library's;
+- what changed: `git -C {root} log --oneline -15 -- {files involved}`, and in the diff of any commit that touched the failing path, the change that could break it — something that used to work usually has a commit that broke it;
+- the source of the wrong value: the callers climbed until the place that produces it, where the fix goes, not where it explodes; and every other caller of that place, each in scope when they share the flaw.
+
+Then open the lines it cites for the cause yourself, those lines alone (`spec.md` § Principles), before §3 states it.
 
 ## 3. One cause, checked
 

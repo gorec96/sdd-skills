@@ -18,6 +18,7 @@ Mission: the user describes the work once, answers only the decisions that are t
 - **Every question of yours** goes through `AskUserQuestion` (none in a headless session: §5) — never numbered options in prose.
 - **The disk is the state.** `{flow} step` decides the next move from `.ai/`; a session interrupted or compacted picks up from there, never from memory.
 - **Agents' messages are the record.** Each agent writes its closing message to `.ai/.runs/{feature}/`; the report at every stop is built from those files, until the close deletes them.
+- **Code through a reader.** A source or test file reaches you through an `Explore` reader, never your own reads, from the first message on (`{plugin}/references/go/spec.md` § Principles): what you read stays in this session until the close.
 - **Verify before relaying.** An agent's claim that changes what the user decides (a finding, a gap) is checked against the code before it becomes a question.
 
 ## 0. Language
