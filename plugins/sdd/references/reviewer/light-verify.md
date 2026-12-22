@@ -4,7 +4,7 @@
 
 ## 1. Scope
 
-`{flow} scope` prints the delta since `REVIEW.md`'s `head:`, plus the file of every `[ADDRESSED]` or `[DISPUTED]` finding. A `full pass:` line, or a file in its `files:` list that no addressed or disputed finding names (something changed after go's step), makes this no light pass: follow `{plugin}/references/reviewer/reverify-pass.md` instead, and say why in the Outcome.
+`{flow} scope` prints the delta since `REVIEW.md`'s `head:`, plus the file of every `[ADDRESSED]` or `[DISPUTED]` finding; a `project:` block is another project's (`{plugin}/_shared/satellite-repos.md` § Reviewer). A `full pass:` line, a block that cannot tell, or a file in its `files:` list or a block that no addressed or disputed finding of that project names (something changed after go's step), makes this no light pass: follow `{plugin}/references/reviewer/reverify-pass.md` instead, and say why in the Outcome.
 
 ## 2. Each fix, each dispute
 
@@ -14,7 +14,7 @@ A fix is new code: hold its diff to `{plugin}/_shared/review-categories.md`. Any
 
 ## 3. Checks of the touched files
 
-Of the gate commands `CLAUDE.md` names (`reviewer.md` §3c), run in `{root}` only their forms scoped to files:
+Of the gate commands `CLAUDE.md` names (`reviewer.md` §3c), run in `{root}` — and in each other project of the scope, its own — only their forms scoped to files:
 
 - lint and typecheck on the scope files;
 - the tests of the scope files, plus the tests of the code that uses them: the files that import or call a changed file (search for its module name), and their tests.

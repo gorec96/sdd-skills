@@ -13,7 +13,8 @@
                     it when go resumed it with an answer: the file written for the question does not count.
     guard.py --selftest
 
-Silent (exit 0) for the main session, for any agent that is not `sdd:*`, outside a project with `.ai/`, and on
+Silent (exit 0) for the main session, for any agent that is not `sdd:*`, for a write to no project's file from a
+session in none (no `.ai/` above either), and on
 anything it cannot read: a guard that breaks the loop costs more than the slip it catches. Writes through Bash
 (`sed -i`) are not seen: the prohibition lines stay in the agent files as the guide, this is the sensor.
 """
@@ -52,14 +53,17 @@ def owner(path, mark=".ai"):
 
 def pre(d):
     """The reason to block this write, or None."""
-    agent, root, inp = d.get("agent_type") or "", project(d), d.get("tool_input") or {}
+    agent, inp = d.get("agent_type") or "", d.get("tool_input") or {}
     path = inp.get("file_path") or inp.get("notebook_path")
-    if not agent.startswith("sdd:") or not path or not root:
+    if not agent.startswith("sdd:") or not path:
         return None
+    home = project(d)
     # a relative path is relative to where the agent is, not to the project's root
-    target = os.path.abspath(os.path.join(d.get("cwd") or root, path))
-    # go builds a neighbour project's part from this session (Project: in the brief): the file's own project rules it
-    root = owner(os.path.realpath(target)) or root
+    target = os.path.abspath(os.path.join(d.get("cwd") or home, path))
+    # the written file's own project rules it: an agent's session may run elsewhere, in a project with `.ai/` or without
+    root = owner(os.path.realpath(target)) or home
+    if not root:
+        return None
     # real paths on both sides: the session may start from a link to the project, and the agent write the real path
     real, ai = os.path.realpath(target), os.path.realpath(os.path.join(root, ".ai"))
     if real.startswith(ai + os.sep):  # .ai may link to another checkout: its real path is still the project's .ai/
@@ -183,7 +187,12 @@ def selftest():
         nb = lambda agent: pre({"agent_type": agent, "cwd": root, "tool_input": {"notebook_path": "notebooks/a.ipynb", "new_source": "x"}})
         assert nb("sdd:reviewer") and nb("sdd:reviewer") == w("sdd:reviewer", "notebooks/a.ipynb"), "NotebookEdit: same rule as Write"
         assert nb("sdd:developer") is None
-        assert pre({"agent_type": "sdd:reviewer", "cwd": os.path.join(root, "nope"), "tool_input": {"file_path": "a"}}) is None, "no .ai/"
+        with tempfile.TemporaryDirectory() as bare:  # a session in a project without .ai/: a task's code lives there
+            away = lambda agent, path: pre({"agent_type": agent, "cwd": bare, "tool_input": {"file_path": path, "content": "x"}})
+            assert away("sdd:reviewer", "a") is None and away("sdd:developer", "a") is None, "no .ai/"
+            assert away("sdd:developer", os.path.join(root, ".ai/features/f/progress.txt")), "the flow's files are guarded from there too"
+            assert away("sdd:developer", os.path.join(root, ".ai/features/f/ANSWERS.md"))
+            assert away("sdd:developer", os.path.join(root, ".ai/features/f/tasks/01-a.md")) is None
         os.environ["CLAUDE_PROJECT_DIR"] = root
         moved = lambda agent, path: pre({"agent_type": agent, "cwd": os.path.join(root, "src"), "tool_input": {"file_path": path}})
         assert moved("sdd:reviewer", os.path.join(root, "src/a.js")), "after `cd src`: the guard still finds the project"

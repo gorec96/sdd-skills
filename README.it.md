@@ -85,6 +85,8 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 | `.claude/skills/verify/SKILL.md` | alla prima review di un'app: come avviarla, raggiungerla e fermarla | sì, una volta: porta, comando di avvio, utenti di prova dai dati di seed |
 | `.ai/memory/`, più un blocco in `AGENTS.md`, una riga `@AGENTS.md` in `CLAUDE.md`, una riga in `.gitignore` | alla prima chiusura (o all'impostazione della memoria) | la memoria del progetto e le sue regole, per qualsiasi agente |
 | `.ai/BACKLOG.md` | a una chiusura, solo ciò a cui dici sì | niente da fare |
+| `.ai/projects.yml`, e `.ai/projects.local.yml` (fuori da git) | una feature su più repository: i loro nomi, e dove stanno sul tuo computer | niente da fare |
+| `.ai/features/{feature}/RECORD.md` nell'altro repository | alla chiusura di una feature così: la parte di quel progetto | niente da fare |
 
 ## Uso quotidiano
 
@@ -94,7 +96,7 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 | Correggere un bug | `/sdd:go il totale dell'ordine ignora lo sconto` |
 | Controllare a fondo un'area | `/sdd:go verifica i permessi delle pagine di amministrazione` |
 | Un lavoro grande | `/sdd:go un'area clienti: ordini, resi e fatture` |
-| Una feature che ha bisogno di un altro repository | `/sdd:go il sito mostra il numero di tracciamento che manda il backend in ../shop-api`: go chiede se quel repository riceve solo codice o se gli servono una sua specifica e una sua review, poi costruisce ogni parte da questa sessione |
+| Una feature su due repository | `/sdd:go la pagina dell'ordine mostra il tracciamento che manda shop-api`: una specifica e una review qui, ogni task costruito nel progetto a cui appartiene; go chiede dov'è `shop-api` e chi lo segue ([come funziona](./docs/how-it-works.it.md#più-progetti-insieme)) |
 | Cambiare una feature chiusa | `/sdd:go {feature} {la modifica}` |
 | Un problema trovato in una feature chiusa | `/sdd:go {feature} {il problema}`: niente nuova specifica, la review controlla ciò che hai segnalato |
 | Riprendere dopo una pausa | `/sdd:go` |
@@ -103,7 +105,7 @@ sdd costruisce feature su una base di codice; non sceglie lo stack al posto tuo.
 
 go riconosce il tipo di lavoro dalle tue parole; quando non ci riesce, chiede una volta. Una sola feature è attiva per progetto: per lavorarne due in parallelo usa due branch o due worktree.
 
-Lavori nell'[app Herdr](https://herdr.dev)? Gli agenti che costruiscono una parte in un altro repository si aprono in terminali loro sotto la tua sessione: li vedi lavorare e rispondi lì alle loro richieste di permesso, qualunque sia la tua modalità dei permessi.
+Lavori nell'[app Herdr](https://herdr.dev)? Gli agenti che costruiscono in un altro repository si aprono in terminali loro sotto la tua sessione: li vedi lavorare e rispondi lì alle loro richieste di permesso, qualunque sia la tua modalità dei permessi.
 
 ## Cosa succede dopo `/sdd:go`
 
@@ -121,9 +123,9 @@ flowchart LR
 
 1. **L'intervista**: una domanda alla volta, ognuna con una risposta consigliata.
 2. **La specifica**: requisiti, casi limite, cosa resta fuori e, quando sei sul branch principale, il nuovo branch su cui verrà costruita. Nessuna riga di codice prima che tu la approvi.
-3. **Il merge**: aprire una pull request, fare il merge o lasciare il branch com'è.
+3. **Il merge**: aprire una pull request, fare il merge o lasciare il branch com'è, una volta per ogni progetto toccato dalla feature.
 
-Più una domanda che un agente non può risolvere da solo, e quali idee rimaste entrano nel backlog.
+Più una domanda che un agente non può risolvere da solo, ciò che serve a go su un altro repository (dov'è, chi lo segue, il lavoro aperto che contiene), e quali idee rimaste entrano nel backlog.
 
 **Nel frattempo** go scrive una riga per ogni tappa:
 

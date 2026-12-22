@@ -2,9 +2,9 @@
 
 **Consult this file when**: `reviewer.md` §3b sends you here, or `reported-problems.md` §2 (§2–§5, on one problem).
 
-The live check starts the app in the background, tries the acceptance criteria and edge cases of the finished tasks the way a user would, and stops what it started. It adds to the reviewer's reading of the diff (`reviewer.md` §3), never replaces it. Two rules outrank everything below:
+The live check starts the app in the background, tries the acceptance criteria and edge cases of the finished tasks the way a user would, and stops what it started. It adds to the reviewer's reading of the diff (`reviewer.md` §3), never replaces it. When the SPEC has `## Exchanges`, start, boundaries and clean-up (§2–§4) hold for every project involved, each with its own recipe, folder, env file and `git status` (`live-exchanges.md`). Two rules outrank everything below:
 
-- **The project's files stay untouched**: no edit, no format, no commit; only the recipe (`run-recipe.md`) is written. The local app's data is fair game: create and change test data freely.
+- **The project's files stay untouched**: no edit, no format, no commit; only the recipe (`run-recipe.md`) is written, and the git-ignored values of an exchange check (`live-exchanges.md`). The local app's data is fair game: create and change test data freely.
 - **Every obstacle is one line with its reason, never a question**, and the review continues in full: the reviewer never asks, nobody is there to answer, and a denied permission (starting the app, downloading the browser) is an obstacle like any other.
 
 ## 1. What to try

@@ -1,6 +1,6 @@
 # Git conventions — branch names and commit messages
 
-**Consult this file when**: go is about to save a new feature's first SPEC (`references/go/spec.md`) or the auditor has written one (go §3b), go checks the base branch at the close (`references/go/closing.md` §3), or any agent writes a commit message. The project's way wins; the defaults below are for a project that has none.
+**Consult this file when**: go is about to save a new feature's first SPEC (`references/go/spec.md`) or the auditor has written one (go §3b), go checks the base branch at the close (`references/go/closing.md` §3), `{flow} step` says `step: branch` for another project (`across-projects.md`), or any agent writes a commit message. The project's way wins; the defaults below are for a project that has none.
 
 ## Long-lived branches
 
@@ -31,6 +31,8 @@ Who writes it: go at every spec save — `bug` when `references/go/bug-intake.md
 **Where it is asked** — a line of the draft (the spec's or the plan's), as the feature name: `Branch: {name}, new, from {current branch}`, the approval confirms it and the user may rename it or say no. An audit's branch is created once the auditor has written the SPEC, named after its feature, and said in the next report. A feature reopened by reported problems gets its branch before the first fix, type `fix`, said in the next report.
 
 **Creating it** — `git switch -c {name}` right before the first file is written: uncommitted work comes along, `base:` (`git rev-parse HEAD`) is the same commit.
+
+**In another project** (a task whose code lives there) — before the first task there, through `{flow} branch` alone, never a `git switch` of yours: uncommitted changes there never come along. The name takes **that** project's way (§ Finding the project's way, read in its folder), never `{root}`'s. A branch of that name already there is the feature's: reused, never `-2` — except, for a reopened feature, the branch its close concluded once merged: a new name. Branch and starting commit are kept in the feature's `projects.txt`, not in `base:`.
 
 ## Commit messages
 

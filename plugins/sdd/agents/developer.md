@@ -16,11 +16,11 @@ Mission: ship one task — or the fixes of one review — conforming to the proj
 
 The protocol's keys, then one job line:
 - `Task: NN-slug` — Task mode (§1–§6).
-- `Fix the open review findings.` — Fix mode (§7).
+- `Fix the open review findings.` — Fix mode (§7). With another project in the feature the line names them: `Fix the open review findings[ in {name}]: F-1, F-3.`
 
 ## Language
 
-Code and identifiers stay as the project writes them (commit messages: `agent-protocol.md`) — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `From code`, `Known limitation`, `Impacts Task MM`, `Repo commit`.
+Code and identifiers stay as the project writes them (commit messages: `agent-protocol.md`) — comments, docstrings, log messages and test names too, in the language the file's comments use (in a new file, the codebase's). The prose of your notes and closing message follows the brief's `Language:`. Your notes add these English-only labels: `REQ-N / AC n — divergence`, `From code`, `Known limitation`, `Impacts Task MM`.
 
 ## 1. Select and mark
 
@@ -76,7 +76,7 @@ Any of these mid-implementation stops the work with a question (protocol), the t
 
 ## 5. Mark done and commit
 
-All checks green — an example the system rejected, or one that is incomplete, is red — → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, and the task file when §4 wrote it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository and records the `**Repo commit**` line. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
+All checks green — an example the system rejected, or one that is incomplete, is red — → `{flow} set NN DONE`, then commit: `git -C {root} add` the touched files plus `progress.txt`, and the task file when §4 wrote it — never `.ai/.runs/` — and `git -C {root} commit -m "{type}({feature}): task NN — {task-name}"`, `{type}` from SPEC.md's `kind:` (`{plugin}/_shared/git-conventions.md` § Kind of work). A satellite task first commits its code in its own repository. `{root}` not a git repo: no commit, say so. A check that stays red: no `DONE`, no commit — the closing message says what blocks it.
 
 ## 6. Closing message (Task mode)
 
@@ -84,10 +84,10 @@ The protocol's shape. Outcome, in the brief's language: `Task NN done, commit {s
 
 ## 7. Fix mode
 
-1. `{flow} findings` lists every open finding. Read `REVIEW.md`, then each finding in order (`F-1`, `F-2`, …) — every severity, nits included: the feature closes only when none is open. Read the cited file and its context. A `File` under a satellite path is fixed and committed in that repository. Another `fix-*.md` of this review pass beside your run file (`fix-2.md` when yours is `fix-2b.md`) — an earlier fix pass left findings open: read its Not verified first, what it tried on each and why it failed.
+1. `{flow} findings` lists every open finding. Read `REVIEW.md`, then each finding in order (`F-1`, `F-2`, …) — every severity, nits included: the feature closes only when none is open. A job that names findings: those alone are yours, the others belong to another project's pass. A finding with a `**Repo**:` line lives in that project: `{plugin}/_shared/satellite-repos.md` § Developer. Read the cited file and its context. Another `fix-*.md` of this review pass beside your run file (`fix-2.md` when yours is `fix-2b.md`) that reports on a finding of yours — an earlier fix pass left it open: read its Not verified first, what it tried on each and why it failed.
 2. Check each finding against the code before touching it, and remove its **Issue** with its **Change**, or with a different change that removes the same Issue closer to the project's patterns or with less code — name it under Decisions: the review checks that the Issue is gone, not which change made it. Dispute instead when the code proves the finding wrong: the Issue is not at `File` (name the `file:line` that already handles it), removing the Issue would break an acceptance criterion, a `REQ-N` or a passing test (name it), or it reverses a decision in a task's `## Notes from implementation` or in `.ai/memory/`. Then `{flow} dispute F-N "{that evidence, one sentence}"`: the next review settles it. A preference, a doubt or a costly fix is not evidence — apply it. A finding with a `**Reply**` line was already disputed and confirmed: the script refuses a second dispute; apply it, or stop with a question.
 3. **Checks, once for all fixes** — hold the fixes to the §3 self-review (every item that applies to the code they changed), then run in `{root}` the tests of the code they touched and the non-test gates, scoped to the touched packages; fix anything red. A finding whose `**Evidence**` line is a gate command is fixed only once **that** command comes back green.
-4. `{flow} address F-N …` with every finding fixed and checked: it marks them `[ADDRESSED]` and, once nothing is left to fix (every finding still open is disputed), sets `REVIEW.md` to `DRAFT`. A fix that did not pass step 3 — a check still red, or the finding's own `**Evidence**` command unable to run here —: undo its edits, the other fixes stay; its finding stays unmarked, with what you tried and what failed under Not verified — go launches another fix pass on it before any review.
+4. `{flow} address F-N …` with every finding of yours fixed and checked: it marks them `[ADDRESSED]` and, once nothing is left to fix (every finding still open is disputed), sets `REVIEW.md` to `DRAFT`. A fix that did not pass step 3 — a check still red, or the finding's own `**Evidence**` command unable to run here —: undo its edits, the other fixes stay; its finding stays unmarked, with what you tried and what failed under Not verified — go launches another fix pass on it before any review.
 5. Commit: `git -C {root} add` the touched files plus `REVIEW.md` (and a task file a note went into), `git -C {root} commit -m "fix({feature}): address review findings"`. No finding marked in this pass, addressed or disputed → no commit and no question block: go then stops and reports, instead of launching the same pass again.
 6. Closing message: Outcome, in the brief's language: `Fixed {N} findings, commit {short-sha}` (plus disputed ones), or with none fixed `Fixed 0 findings, no commit: F-N blocked — {why its check cannot pass here}`; What changes: each finding by what its title says, in plain words, with id and severity, and each disputed one with why the code already holds and that the next review settles it; Verified: the checks of step 3.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mechanical steps of /sdd:go and its phase agents, done by code instead of prose.
 
-    flow.py step     [--root DIR] [--feature NAME] [--home DIR] [--continue] [--peek] [--reported] [--alone]
+    flow.py step     [--root DIR] [--feature NAME] [--home DIR] [--continue] [--peek] [--reported]
     flow.py scope    [--root DIR] [--feature NAME] [--full]
     flow.py verdict  [--root DIR] [--feature NAME]
     flow.py next     [TASK] [--root DIR] [--feature NAME]
@@ -9,54 +9,67 @@
     flow.py findings [--root DIR] [--feature NAME]
     flow.py address  F-N... [--root DIR] [--feature NAME]
     flow.py dispute  F-N REASON... [--root DIR] [--feature NAME]
-    flow.py close    [PATH...] [--root DIR] [--feature NAME]
+    flow.py close    [--others] [-m MSG] [PATH...] [--root DIR] [--feature NAME]
     flow.py memory   [--root DIR] [--feature NAME]
     flow.py pulse    [--root DIR] [--feature NAME]
     flow.py pending  AGENT_ID RUN_FILE [--root DIR] [--feature NAME]
     flow.py answered [--root DIR] [--feature NAME]
     flow.py session  SESSION_ID [--answer TEXT | --wait] [--root DIR] [--feature NAME]
+    flow.py branch   PROJECT [BRANCH] [--base | --current] [-m MSG] [--root DIR] [--feature NAME]
     flow.py --selftest
 
-step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, verify, review, close, done or stop — plus
+step     /sdd:go's next move: state.py's move() — record, spec, plan, dev TASK, fix, verify, review, close, done or stop.
+         record (the folder holds only another project's RECORD.md) prints `why:` and `from: NAME · FOLDER · closed|open|no
+         spec on the branch checked out there` (or `not found on this computer`, `ambiguous — a | b`), writes and launches
+         nothing, --reported included. Plus
          ask-continue after three reviews in a row without APPROVED (until --continue records the user's go-ahead),
+         a `record:` line with each close for every other project of the feature (the file go writes there, and its language),
          branch before the fixes of a closed feature reported problems reopened on a long-lived branch,
          the model and effort of the agent (high on Opus, medium on Sonnet, high on Sonnet for a high-risk task and for a fix pass with a must-fix), and for a launch the `agent:`, `run file:`
-         and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. verify is the light pass on
+         and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix, and takes one project's at a
+         time, the first open finding's: with another project in the feature its job names those findings, and one in another
+         project gets the `repo:` line a task there gets. verify is the light pass on
          the fixes of a review that left only nits (REVIEW.md `nits-only: true`, back in DRAFT) when nothing beyond the
-         files of its findings changed since its `head:` and no task was finished since: the reviewer on Sonnet, `verify-P.md` after review P (the review
+         files of its findings changed, in any project, since its `head:` and no task was finished since: the reviewer on Sonnet, `verify-P.md` after review P (the review
          count does not move), the launch recorded in .ai/.runs/{feature}/verifying for verdict. A launch that would
          repeat the last one on the same state (same move, commit, tasks and findings: the agent before changed nothing)
          is `step: stop` instead, once. Close comes once the review approved every task at the current commit; a
          commit after the approval sends it back to review. A close cut short (completed: true on disk, not in the last
-         commit, review APPROVED, every task DONE) is close again, not done. The close of an umbrella's last part (every
-         other part closed on its current version, two or more registered projects: state.py's umbrella_check()) first
-         launches sdd:integrator on Opus, run file umbrella-check.md, its job naming the UMBRELLA.md and every part's
-         root: the live check of every part together. Once that run file exists, close alone — as long as every part is
-         on the commit it was on when the check was launched (.ai/.runs/{feature}/umbrella-check.heads): a part the check
-         reopened and closed again is a new commit, and the check runs again. It creates .ai/.runs/{feature}/ (git-ignored) and puts
-         `.current-feature` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
-         agent works: the minutes in .ai/.pulse (over 30: 30; missing, 0 or not a number: off). On `done`, a `contract:` line when the hub's umbrella moved past the version the feature was built
-         on — its own `umbrella-version`, or its epic's (`— through epic NAME`): go asks whether to reopen it; an
-         `umbrella: next PROJECT · ROOT` line when the feature is one part of work across projects and another
-         project's part is still open: go goes on there, with --root ROOT. On any other step, `umbrella: waits on PROJECT · ROOT`
-         when this part depends on another project's part that is not built yet: go asks which one first, and
-         --alone records that the user goes on here (the line is not printed again until the close). With --home, the folder go's
+         commit, review APPROVED, every task DONE) is close again, not done. It creates .ai/.runs/{feature}/ (git-ignored) and puts
+         `.current-feature` and `projects.local.yml` in .ai/.gitignore. Its `timer:` line is how often go writes where things stand while an
+         agent works: the minutes in .ai/.pulse (over 30: 30; missing, 0 or not a number: off). With --home, the folder go's
          session runs in, and a launch whose --root is another project: `launch: session ID` and the `command:` that starts
          the agent as a Claude Code session of its own inside ROOT (its brief written to .ai/.runs/{feature}/NAME.brief,
          its output to NAME.out), so it gets that project's MCP servers, skills, settings and memory; a pending question of
          such an agent adds the `resume:` command, which sends .ai/.runs/{feature}/answer.md back into the same session.
          In a terminal of the Herdr app (HC_TERMINAL_ID set, herdr-core's `hc` found) the `command:` is `flow.py session ID`
          and the `resume:` its --answer, in any permission mode; elsewhere only in auto or bypassPermissions.
+         A task whose `**Repo**:` line names another project adds `repo: NAME · FOLDER` to its dev step (go's brief carries
+         it), and its agent is a session there whenever that folder is not go's (`--home`, else ROOT): the same lines as
+         above, the run files, brief and answers staying in ROOT, which the session is given (`--add-dir`). `step: locate`
+         with `then:` when the project is not found on this computer (go asks where it is); `step: stop` when the line
+         names neither a listed project nor a folder.
          --peek prints the same and writes nothing (go's load-time context). A question an agent asked and the user has
          not answered yet (`pending`) makes it `step: question`, with
          the agent and its run file, before any launch. A REVIEW.md finding heading the parser
          cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with `step: stop` and the headings, before
          any write: go reports it instead of reviewing or closing. --reported is for problems someone found using a
-         closed feature, or that the umbrella's live check found on a part, closed or at its close: instead of done or
-         close it prints a review whose job names `.ai/.runs/{feature}/reported.md`, where go then writes them — the
+         closed feature: instead of done it prints a review whose job names `.ai/.runs/{feature}/reported.md`, where go then writes them — the
          reviewer checks those alone, and a verdict that does not approve reopens the feature, so the next plain step is
          fix: no spec, no plan. The same report twice is never a stall. On any other move it changes nothing and adds the
          line `reported: ignored — the feature is not closed`.
+branch   the feature's branch in another project (`.ai/features/{feature}/projects.txt`: name, branch, starting commit,
+         written here alone). Before any agent, step says `step: branch` with `repo:`, `state:` (new, open work, uncommitted
+         changes, switch, missing here, no git repository) and the `then:` to follow: for each project the feature already
+         started in that is on another branch, and for the next task's or fix's project when it has no start yet. On its
+         branch there but maybe behind (a remote-tracking ref ahead, or a published branch this session has not read, kept
+         in .ai/.runs/{feature}/synced) it is `step: branch` too, with no `state:`. step reads only;
+         this command creates, switches, fetches the branch from the remote or fast-forwards it (diverged: it stops), never
+         over uncommitted changes. A start a
+         close concluded counts as none: a reopened feature gets a new branch there, the starting commit kept. A new
+         start is committed in the feature's project with its spec and plan, in a commit of its own. PROJECT `.` is the
+         feature's own project, its spec reopened from another project's session: BRANCH is created from HEAD, never over
+         uncommitted changes, nothing recorded.
 scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:` (plus the
          files of [ADDRESSED] findings and the tasks finished since), otherwise the diff since the
          SPEC's `base:` (branch diff when absent), then the feature-window commits when that diff is
@@ -65,10 +78,14 @@ scope    the review's file list: on a DRAFT REVIEW.md the delta since its `head:
          Everything under .ai/ and every path gone from disk is dropped. Paths are
          relative to the project folder; when it sits below the repository's top, what changed elsewhere in the
          repository is counted on a `changed outside this folder` line and left out.
+         After the project's own files, a `project: NAME · FOLDER` block for each other project of the feature (projects.txt
+         and the tasks' `**Repo**:` lines), paths relative to it: since its recorded start — on a DRAFT, since the commit the
+         review saw —, one in this repository since `base:`; without git or a start, the tasks whose map names the files. Then
+         `this project: NAME` names the own one, and `changed lines:` counts them all.
          Read-only. Judgement stays with the skill: a list dominated by unrelated work, and the
          non-git fallbacks of references/reviewer/scope-cascade.md.
-verdict  after REVIEW.md is written: counts the open findings, sets `status:`, `reviewed:`, `head:`
-         and the `**Findings**:` line; on APPROVED with every task DONE it says the feature is approved (step then
+verdict  after REVIEW.md is written: counts the open findings, sets `status:`, `reviewed:`, `head:`, `project-heads:`
+         (the commit seen in each other project: an approval holds while every one stays) and the `**Findings**:` line; on APPROVED with every task DONE it says the feature is approved (step then
          says close); any other status reopens a completed feature. Only nits open with every task DONE sets
          `nits-only: true` and says so (the light pass that follows records no memory) — never after a light verification, so
          whatever that pass leaves open goes to the fixes and then a full review. A rerun on the REVIEW.md it wrote, at the
@@ -84,7 +101,18 @@ address  appends [ADDRESSED] to those findings; once nothing is left to fix — 
 dispute  appends [DISPUTED] and a **Dispute** line (REASON, once: the same reason again adds nothing) to one finding, then address's DRAFT
          rule: a disputed finding waits for the reviewer, it does not block the hand-back. Refused on a
          finding the reviewer already confirmed (a **Reply** line): the developer applies it or asks the user.
-close    sets SPEC.md `completed: true` and commits it with the closing REVIEW.md, the memory the review wrote, the backlog
+close    --others: the other projects' commits alone, before go asks how to integrate them. Each one (projects.txt and the
+         tasks' `**Repo**:` lines, those whose start an earlier close concluded aside) needs its record,
+         .ai/features/{feature}/RECORD.md in its folder: it is committed with that project's memory and each
+         `NAME:PATH` given, on the feature's branch there, never anything else; REVIEW.md's `project-heads:` follows. Without
+         git it stays uncommitted, as does an ignored .ai/; another folder of this repository goes in the close commit.
+         Before the first commit it stops on a missing record, on a `## Local changes` line a rewrite dropped and on a path of
+         this computer (absolute, `~/` or relative) in the feature's folder, or in a line the other files add, naming file and
+         line. One `record:` line per project, one `integrate:` line per other repository. Plain `close` does the same
+         first, then marks every start concluded (` done` in projects.txt). Then it
+         sets SPEC.md `completed: true`, adds one line under `## Local changes` of each record the SPEC's `record:`
+         names (`record: NAME · line added`, or that the file is not on this branch), and commits it with those records,
+         the closing REVIEW.md, the memory the review wrote, the backlog
          items the user picked and each PATH given (the set-up files `memory.py init` reported), with `-m MSG` as
          its message (default `chore({feature}): close after approved review`); prints the short sha, or nothing to commit. Then it
          deletes the agents' closing messages (.ai/.runs/{feature}/): the feature is closed. A `git add` or
@@ -93,7 +121,7 @@ close    sets SPEC.md `completed: true` and commits it with the closing REVIEW.m
          index, dubious ownership, a timeout). Outside a repository it closes with nothing to commit. The commit has
          no time limit, a hook may run the whole suite.
 memory   the project-memory lines (`.ai/memory/*.md`, the derived MEMORY.md left out) added (`+`) or removed (`-`) since
-         the SPEC's `base:`, per area file, new untracked files included: what the feature puts into every later
+         the SPEC's `base:` — under `project: NAME`, each other project's since the start there —, per area file, new untracked files included: what the feature puts into every later
          session, for go's closing report. Read-only; run it before close. A memory git does not track (an ignored
          `.ai/`) or a `base:` git cannot resolve prints one line saying so.
 pulse    where things stand while an agent works, for go to answer "a che punto siamo?": one line per agent still
@@ -108,7 +136,8 @@ pulse    where things stand while an agent works, for go to answer "a che punto 
 pending  records the question an agent stopped on (its id and run file, and the question block itself in
          question.md: the agent's next message overwrites its run file), for `step` to bring it back after an
          interruption; answered deletes the record once go sent the answer to that agent, after appending the question
-         and the answer go wrote to .ai/.runs/{feature}/answer.md to the feature's ANSWERS.md (A-N, versioned): the
+         and the answer go wrote — a folder of this computer in them written as its project's name —
+         to .ai/.runs/{feature}/answer.md to the feature's ANSWERS.md (A-N, versioned): the
          record the reviewer checks a note's "agreed with the user" against. An empty answer.md records nothing.
 session  the agent step launched as a session of its own when go runs in a terminal of the Herdr app: starts it as an
          interactive Claude Code session in a terminal of its own under go's (herdr-core's `hc run`, its brief as the first
@@ -122,7 +151,7 @@ session  the agent step launched as a session of its own when go runs in a termi
          over with the run file written anew ends one. A session idle for about a minute without it is `session: done ·
          RUN_FILE not written`.
 
---root is the project ({ROOT} in hub mode; default: cwd), --feature defaults to .ai/.current-feature. A feature name
+--root is the project (default: cwd), --feature defaults to .ai/.current-feature. A feature name
 that is not lowercase kebab-case with at most one category prefix (backend/user-auth) exits 1 before anything is read.
 Parsing and the next move are state.py's, so /sdd:status shows what go would do and counts the same findings.
 """
@@ -140,15 +169,16 @@ import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from state import (NITS_DONE, RECIPE, SHA, addressed_files, contract, done_since, next_part, umbrella_check, depends_on, disputed, facts, frontmatter, git, git_head,  # noqa: E402
-                   match, next_task, open_findings, progress_counts, progress_lines, read, unreadable_findings)
+from projects import LOCAL, find, folder, ignore, path_pattern, record, registry, spellings, unpath  # noqa: E402
+from state import (NITS_DONE, RECIPE, RECORD, SHA, START, STARTS, addressed_files, concluded, done_since, finding_blocks, depends_on, disputed,  # noqa: E402
+                   facts, frontmatter, git, git_head, match, next_task, open_findings, other_heads, others, progress_counts, progress_lines, read, repo_of, reviewed_heads,
+                   same_repo, starts, unreadable_findings)
 
 MAX_FILES = 150
 FEATURE = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?")  # a folder under .ai/features: never `..`, never absolute
 OPUS, SONNET = "opus", "sonnet"
 EFFORT = {OPUS: "high", SONNET: "medium"}  # effort follows the model, a high-risk task (task_model) and a must-fix aside; xhigh only once an eval measures a gain
-CHECK = "umbrella-check.md"  # the run file of the umbrella's live check
-CHECKED = "umbrella-check.heads"  # every part's commit when it was launched
+LOCAL_CHANGES = "## Local changes"  # a record's section of the changes made there later: a rewrite keeps its lines
 
 
 def launch(model, effort=None):
@@ -159,14 +189,8 @@ POINTER = ".ai/.current-feature"  # personal: two branches committing it would c
 
 
 def ignore_pointer(root):
-    """`.current-feature` in `.ai/.gitignore`, added once; an existing file keeps its other lines."""
-    path = os.path.join(root, ".ai/.gitignore")
-    text = read(path) or ""
-    if ".current-feature" in text.split():
-        return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(("" if not text or text.endswith("\n") else "\n") + ".current-feature\n")
+    """The personal files of `.ai/` in its `.gitignore`: the feature pointer and the other projects' folders."""
+    ignore(root, os.path.basename(POINTER), os.path.basename(LOCAL))
 
 
 def runs_dir(root, feature, create=False):
@@ -234,22 +258,68 @@ def changed_lines(root, anchor):
     return None if out is None else sum(map(int, re.findall(r"(\d+) (?:insertion|deletion)", out)))
 
 
-def outside(root, anchor):
+def outside(root, anchor, theirs=()):
     """How many files changed since `anchor` outside the project folder, when it sits below the repository's top
-    (a monorepo app, a hub in one repository): they are never in the scope, so the count has to be said."""
-    if not (git(root, "rev-parse", "--show-prefix") or "").strip():
+    (a monorepo app, a hub in one repository): they are never in the scope, so the count has to be said. `theirs`: the
+    folders of the feature's other projects, whose files their own blocks list."""
+    own = (git(root, "rev-parse", "--show-prefix") or "").strip()
+    if not own:
         return 0
-    return len(lines(git(root, "diff", "--name-only", anchor))) - len(lines(git(root, "diff", "--name-only", "--relative", anchor)))
+    top = os.path.realpath((git(root, "rev-parse", "--show-toplevel") or "").strip())
+    inside = [os.path.relpath(os.path.realpath(where), top).replace(os.sep, "/") for where in theirs]
+    covered = (own, *("" if p == "." else p + "/" for p in inside))
+    return sum(not p.startswith(covered) for p in lines(git(root, "diff", "--name-only", anchor)))
 
 
-def satellites(d):
+def tasks_in(root, d, name):
+    """The tasks of the feature whose code lives in the other project `name`."""
     tasks = os.path.join(d, "tasks")
-    out = []
-    for name in sorted(os.listdir(tasks)) if os.path.isdir(tasks) else []:
-        m = re.search(r"^\*\*Repo\*\*:\s*`?([^`\s]+)", read(os.path.join(tasks, name)) or "", re.M)
-        if m:
-            out.append(f"{name[:-3]} ({m.group(1)})")
-    return out
+    return [t[:-3] for t in (sorted(os.listdir(tasks)) if os.path.isdir(tasks) else [])
+            if (value := repo_of(read(os.path.join(tasks, t)))) and folder(root, value)[3] == name]
+
+
+def elsewhere(root, d, review, base, since=None):
+    """The scope's share of the feature's other projects: (lines, changed lines; None when git fails, their folders).
+    Each is read from its recorded start, one in this repository from `base`. `since`: on a DRAFT pass, the review's `head:` — each is then
+    read from the commit the review saw there, its addressed findings' files included."""
+    out, total, theirs = [], 0, []
+    seen = reviewed_heads(review) if since else {}
+    named = addressed_files(review) if since else []
+    for name, (where, start) in others(root, d).items():
+        theirs += [where] if where else []
+        if not where:
+            out.append(f"project: {name} · not on this computer: its changes are not in the scope")
+            continue
+        if same_repo(root, where):
+            anchor, label = (since, "since review head") if since else (base, "since base")
+        elif name in seen:
+            anchor, label = seen[name], "since the review's"
+        else:
+            anchor, label = (start or ("", ""))[1], "since its start"
+        paths = diff_files(where, anchor) if anchor and SHA.fullmatch(anchor) else None
+        fixed = [p for repo, p in named if repo == name and os.path.exists(os.path.join(where, p))]
+        if paths is None:
+            why = "no git repository" if repository(where) is None else f"{anchor} does not resolve" if anchor else "no start recorded"
+            out.append(f"project: {name} · {where} · {why}: read the files the map sections of its tasks name "
+                       f"({', '.join(tasks_in(root, d, name))}), and say so in the review")
+            out += [f"  {p}" for p in sorted(set(fixed))]
+            continue
+        kept = sorted(set(keep(where, paths)[0] + fixed))
+        n = changed_lines(where, anchor)
+        total = None if n is None or total is None else total + n
+        out.append(f"project: {name} · {where} · {label} {anchor[:8]} · {len(kept)} files · "
+                   f"{'unknown (git failed)' if n is None else n} changed lines")
+        dl = deleted_files(where, anchor)
+        if dl:
+            out.append(f"  deleted: {', '.join(dl)}")
+        out += [f"  {p}" for p in kept]
+    return out, total, theirs
+
+
+def own_name(root):
+    """The feature's own project, as the review names it beside the others: as listed, else its folder."""
+    real = os.path.realpath(root)
+    return next((n for n, p, _ in registry(root) if p and os.path.realpath(p) == real), os.path.basename(real))
 
 
 def scope(root, feature, full=False):
@@ -266,6 +336,7 @@ def scope(root, feature, full=False):
 
     base = frontmatter(read(os.path.join(d, "SPEC.md"))).get("base", "")
     anchor, label, paths = None, None, None
+    there = elsewhere(root, d, review, base)
     if base and not SHA.fullmatch(base):
         why = f"base {base} is not a commit"
     elif base:
@@ -282,22 +353,23 @@ def scope(root, feature, full=False):
         out.append(f"primary rejected: {why}")
     else:
         kept, ai, gone = keep(root, paths)
-        if (kept or satellites(d)) and len(kept) <= MAX_FILES:  # a satellite-only feature has an empty local diff
-            return out + report(root, label, kept, ai, gone, anchor, d)
+        if (kept or there[0]) and len(kept) <= MAX_FILES:  # a feature built elsewhere alone has an empty local diff
+            return out + report(root, label, kept, ai, gone, anchor, there)
         out.append(f"primary rejected: {label} has {len(kept)} files" + (" (over 150)" if kept else " after the filter"))
 
     since = lines(git(root, "log", "--diff-filter=A", "--format=%H", "-1", "--", f".ai/features/{feature}/SPEC.md"))
     if since:
         kept, ai, gone = keep(root, lines(git(root, "log", "--name-only", "--relative", "--pretty=format:", f"{since[0]}..HEAD")))
         if kept and len(kept) <= MAX_FILES:
-            return out + report(root, "feature-window commits (fallback A)", kept, ai, gone, since[0], d)
+            return out + report(root, "feature-window commits (fallback A)", kept, ai, gone, since[0], there)
         out.append(f"fallback A rejected: feature-window commits have {len(kept)} files" + (" (over 150)" if kept else ""))
-    return out + ["source: none from git — continue the cascade at fallback B (references/reviewer/scope-cascade.md)"]
+    return out + there[0] + ["source: none from git — continue the cascade at fallback B (references/reviewer/scope-cascade.md)"]
 
 
 def delta(root, d, review, head):
     kept, ai, gone = keep(root, diff_files(root, head) or [])
-    fixed = [p for p in addressed_files(review) if p not in kept and os.path.exists(os.path.join(root, p))]
+    other = others(root, d)
+    fixed = [p for repo, p in addressed_files(review) if repo not in other and p not in kept and os.path.exists(os.path.join(root, p))]
     added = done_since(root, d, head)
     done = "progress.txt not tracked by git: check every DONE task" if added is None else ", ".join(added) or "none"
     n_addr = sum(1 for l in (review or "").splitlines() if l.startswith("### F-") and "[ADDRESSED]" in l)
@@ -305,24 +377,26 @@ def delta(root, d, review, head):
     head_lines = [f"addressed findings: {n_addr}" + (f", disputed: {n_disp}" if n_disp else "")
                   + (f" (their unchanged files added: {', '.join(fixed)})" if fixed else ""),
                   f"tasks finished since: {done}"]
-    return report(root, f"delta since review head {head[:8]}", sorted(set(kept + fixed)), ai, gone, head, d, head_lines)
+    return report(root, f"delta since review head {head[:8]}", sorted(set(kept + fixed)), ai, gone, head,
+                  elsewhere(root, d, review, None, since=head), head_lines)
 
 
-def report(root, label, kept, ai, gone, anchor, d, extra=()):
+def report(root, label, kept, ai, gone, anchor, there, extra=()):
+    share, more, theirs = there
     n = changed_lines(root, anchor)
+    n = None if n is None or more is None else n + more
+    if share:
+        extra = [f"this project: {own_name(root)}", *extra]
     out = [f"source: {label}", *extra,
            f"kept: {len(kept)} files · excluded: {ai} under .ai/" + (f", {gone} gone from disk" if gone else ""),
            f"changed lines: {'unknown (git failed)' if n is None else n}"]
     dl = deleted_files(root, anchor)
     if dl:
         out.append(f"deleted: {', '.join(dl)}")
-    n = outside(root, anchor)
+    n = outside(root, anchor, theirs)
     if n:
         out.append(f"changed outside this folder: {n} file(s) elsewhere in the repository, not in the scope")
-    sat = satellites(d)
-    if sat:
-        out.append(f"satellite tasks (add their repo per _shared/satellite-repos.md): {', '.join(sat)}")
-    return out + ["files:"] + [f"  {p}" for p in kept]
+    return out + ["files:"] + [f"  {p}" for p in kept] + share
 
 
 def set_keys(text, pairs, after="feature"):
@@ -377,9 +451,11 @@ def verdict(root, feature):
     status = ("NEEDS-CHANGES" if by["must-fix"] else
               "APPROVED-WITH-NITS" if by["should-fix"] or by["nit"] else "APPROVED")
     head = (git(root, "rev-parse", "HEAD") or "").strip() or None
-    # The same REVIEW.md at the same commit is the review already counted, not one more in the streak.
+    there = other_heads(root, d)
+    heads = json.dumps(there, ensure_ascii=False) if there else None
+    # The same REVIEW.md at the same commits is the review already counted, not one more in the streak.
     seen = os.path.join(runs_dir(root, feature, create=True), "last-verdict")
-    again = read(seen) == f"{head} {digest(review)}"
+    again = read(seen) == f"{head} {heads} {digest(review)}"
     # Only nits open after a full review: their fixes get a light verification. Never after one (step recorded its launch):
     # whatever it leaves open goes back to the fixes and a full review. A rerun keeps the mark it wrote.
     light = os.path.join(runs_dir(root, feature), "verifying")
@@ -400,13 +476,13 @@ def verdict(root, feature):
     elif not nits_only and os.path.exists(done_list):
         os.remove(done_list)
     text = set_keys(review, [("status", status), ("reviewed", datetime.date.today().isoformat()), ("head", head),
-                             ("nits-only", "true" if nits_only else None)])
+                             ("project-heads", heads), ("nits-only", "true" if nits_only else None)])
     counts = f"{by['must-fix']} must-fix · {by['should-fix']} should-fix · {by['nit']} nit"
     text = re.sub(r"^\*\*Findings\*\*:[^\n]*", f"**Findings**: {counts}", text, count=1, flags=re.M)
     write(path, text)
     out = [f"status: {status} · {counts} open"]
     with open(seen, "w", encoding="utf-8") as f:
-        f.write(f"{head} {digest(text)}")
+        f.write(f"{head} {heads} {digest(text)}")
     if not again:
         with open(os.path.join(runs_dir(root, feature), "verdicts"), "a", encoding="utf-8") as f:
             f.write(status + "\n")
@@ -437,7 +513,626 @@ def task_model(d, slug):
     return (SONNET, "high", "Watch out for in its technical map, no Risk line") if m and "Watch out for" in m.group(0) else (SONNET, "medium", "no risk flagged")
 
 
-def brief(root, feature, verb, arg, why, reported=False):
+def project(root, value, what, peek, whose="the task's"):
+    """(name, folder, None) of the other project `value` names, or (name, None, the step to print instead) when it is
+    not on this computer; `what` opens the why. A folder found beside the project is remembered, not under `peek`."""
+    where, how, choices, name = folder(root, value)
+    if how == "unlisted":
+        return name, None, ["step: stop", f"why: {what} {name}, which is neither a listed project nor a folder on this "
+                            f"computer — list it with projects.py, or fix {whose} **Repo** line"]
+    if not where:
+        command = f"python3 {shlex.quote(os.path.join(PLUGIN, 'scripts', 'projects.py'))} --root {shlex.quote(root)} path {shlex.quote(name)} FOLDER"
+        return name, None, ["step: locate", f"why: {what} {name}, " + (f"and {' and '.join(choices)} are both that repository"
+                            if choices else "which isn't found on this computer"),
+                            f"then: ask the user {'which folder to use' if choices else 'where it is'}, run `{command}`, then step again"]
+    if how == "found" and not peek:
+        record(root, name, where)
+    return name, where, None
+
+
+def task_project(root, d, slug, peek):
+    """([`repo: NAME · FOLDER`], None) for a task whose code lives in another project, ([], None) for one of this
+    project, ([], the step to print instead) when that project is not on this computer."""
+    value = repo_of(read(os.path.join(d, "tasks", slug + ".md")))
+    if not value:
+        return [], None
+    name, where, instead = project(root, value, f"task {slug} lives in", peek)
+    if instead:
+        return [], instead
+    return ([] if os.path.realpath(where) == os.path.realpath(root) else [f"repo: {name} · {where}"]), None
+
+
+def fix_target(root, f, peek):
+    """The fixes go one project at a time, the first open finding's: ((its `repo:` line, the job, a must-fix among them),
+    None), or (None, the step to print instead) when that project is not on this computer."""
+    blocks = {b[4:].split(" ·")[0]: b for b in finding_blocks(read(os.path.join(f["dir"], "REVIEW.md")))}
+    found, at = {"": ("", "")}, {}
+    for i in f["fix_ids"]:
+        value = repo_of(blocks.get(i))
+        if value not in found:
+            name, where, instead = project(root, value, f"finding {i} is in", peek, "its")
+            if instead:
+                return None, instead
+            found[value] = ("", "") if os.path.realpath(where) == os.path.realpath(root) else (name, where)
+        at[i] = found[value]
+    name, where = at[f["fix_ids"][0]]
+    ids = [i for i in f["fix_ids"] if at[i] == (name, where)]
+    job = "Fix the open review findings."
+    if others(root, f["dir"]):  # the developer fixes only its own project's: name them
+        job = f"Fix the open review findings{f' in {name}' if name else ''}: {', '.join(ids)}."
+    must = any(blocks.get(i, "").split("\n")[0].split(" · ")[1:2] == ["must-fix"] for i in ids)
+    return ([f"repo: {name} · {where}"] if name else [], job, must), None
+
+
+# ---------- the feature's branch in the other projects ----------
+
+LONG = ("main", "master", "develop", "dev")  # _shared/git-conventions.md § Long-lived branches, plus origin's default
+
+
+def gitrun(root, *args, **kw):
+    """git's finished process, for the callers that need the exit code or git's own words. LC_ALL stays the caller's."""
+    try:
+        return subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, **kw)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 1, "", f"timed out after {kw['timeout']} s")
+
+
+def unreadable(where, r):
+    """A git that cannot tell is never read as a clean tree or as no repository."""
+    return SystemExit(f"step: stop\nwhy: git cannot read {where}: {(r.stderr or r.stdout).strip()[:300]}")
+
+
+def repository(path):
+    """The top folder of the repository holding `path`, None outside one."""
+    r = gitrun(path, "rev-parse", "--show-toplevel", timeout=60, env={**os.environ, "LC_ALL": "C"})
+    if r.returncode == 0:
+        return os.path.realpath(r.stdout.strip())
+    if "not a git repository (or any" in r.stderr:
+        return None
+    raise unreadable(path, r)
+
+
+def dirty(where):
+    """Uncommitted changes, new files included: a branch switch would carry them along."""
+    r = gitrun(where, "--no-optional-locks", "status", "--porcelain", timeout=60)
+    if r.returncode:
+        raise unreadable(where, r)
+    return bool(r.stdout.strip())
+
+
+def checked_out(where):
+    return (git(where, "branch", "--show-current") or "").strip()
+
+
+def has_ref(where, ref):
+    return git(where, "show-ref", "--verify", "--quiet", ref) is not None
+
+
+def long_lived_names(where):
+    origin = (git(where, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "").strip().removeprefix("origin/")
+    return {*LONG, origin} - {""}
+
+
+def base_of(where, ref="HEAD"):
+    """(commits of `ref` beyond it, the full ref) of the long-lived branch `ref` forked from: the fewest commits, local
+    or remote-tracking, the newest among equals (a branch nobody moves any more is no base). None without one."""
+    found = []
+    for name in long_lived_names(where):
+        for full in (f"refs/heads/{name}", f"refs/remotes/origin/{name}"):
+            n = git(where, "rev-list", "--count", f"{full}..{ref}")
+            if n:
+                when = int((git(where, "log", "-1", "--format=%ct", full) or "0").strip() or 0)
+                found.append((int(n), -when, full))
+    return (min(found)[0], min(found)[2]) if found else None
+
+
+def off_branch(root, feature, f, verb, arg, peek):
+    """The step to print instead of a launch while another project is not ready for it: each one the feature has a start
+    in (a concluded one aside) must be on the feature's branch, not behind its remote, and the project of the next task or fix, when it has
+    none, gets its start first. None when ready. No other repository is touched here, and the network never:
+    `flow.py branch` does both."""
+    d = f["dir"]
+    def run(name, *words):
+        return flow_cmd(root, feature, "branch", shlex.quote(name), *words)
+
+    def held(where):  # the user's changes: theirs to commit or stash
+        return f"then: nothing moves; ask the user to commit or stash the changes in {where}, then step again"
+
+    done, over = [], concluded(d)  # the folders of the projects already started
+    for name, (branch, _) in starts(d).items():
+        if name in over:
+            continue
+        _, where, instead = project(root, name, "the feature has its branch in", peek)
+        if instead:
+            return instead
+        done.append(os.path.realpath(where))
+        here = branch and checked_out(where)
+        if here == branch:
+            why = branch and stale(root, feature, name, where, branch)
+            if why:
+                return ["step: branch", f"why: the feature's branch in {name} {why}", f"repo: {name} · {where}",
+                        f"then: run `{run(name)}`, then step again"]
+            continue
+        head = ["step: branch", f"why: the feature's branch in {name} is not the one checked out", f"repo: {name} · {where}"]
+        on = f"on {here or 'a detached HEAD'}"
+        if dirty(where):
+            return head + [f"state: uncommitted changes · {on}", held(where)]
+        state = "switch" if has_ref(where, f"refs/heads/{branch}") else "missing here"
+        return head + [f"state: {state} · {on}, the feature's branch is {branch}", f"then: run `{run(name)}`, then step again"]
+    value, what, whose = "", "", "the task's"
+    if verb == "dev":
+        value, what = repo_of(read(os.path.join(d, "tasks", arg + ".md"))), f"task {arg} lives in"
+    elif verb == "fix":
+        first = f["fix_ids"][0]
+        blocks = finding_blocks(read(os.path.join(d, "REVIEW.md")))
+        value = repo_of(next((b for b in blocks if b[4:].split(" ·")[0] == first), ""))
+        what, whose = f"finding {first} is in", "its"
+    if not value:
+        return None
+    name, where, instead = project(root, value, what, peek, whose)
+    if instead:
+        return instead
+    if os.path.realpath(where) in done or same_repo(root, where):
+        return None
+    head = ["step: branch", f"why: {what} {name}, where the feature has no branch yet", f"repo: {name} · {where}"]
+    if repository(where) is None:
+        return head + ["state: no git repository", f"then: run `{run(name)}`, then step again"]
+    here = checked_out(where)
+    on = f"on {here or 'a detached HEAD'}"
+    if dirty(where):
+        return head + [f"state: uncommitted changes · {on}", held(where)]
+    base = base_of(where)
+    if here not in long_lived_names(where) and base and base[0]:
+        keep_it = f", or this one (`{run(name, '--current')}`)" if here else ""
+        return head + [f"state: open work · {on}, base {base[1].split('/', 2)[2].removeprefix('origin/')}",
+                       f"then: pick BRANCH as _shared/git-conventions.md § Feature branch says for another project; already there → "
+                       f"`{run(name, 'BRANCH')}`; else ask the user: a new branch from the base (Recommended, "
+                       f"`{run(name, 'BRANCH', '--base')}`){keep_it}; then step again"]
+    return head + [f"state: new · {on}", f"then: pick BRANCH as _shared/git-conventions.md § Feature branch says for another "
+                                         f"project, run `{run(name, 'BRANCH')}`, then step again"]
+
+
+def switch(where, *args):
+    r = gitrun(where, "switch", *args, timeout=600)
+    if r.returncode:
+        raise SystemExit(f"branch: stop — git switch did not go through in {where}, nothing recorded:\n{(r.stderr or r.stdout).strip()}")
+
+
+def fetched(where, branch):
+    """(the remote `branch` was just fetched from, None when no reachable one has it; what could not be reached)."""
+    failed = []
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    for remote in sorted((git(where, "remote") or "").split(), key=lambda r: r != "origin"):
+        r = gitrun(where, "ls-remote", "--exit-code", "--heads", remote, f"refs/heads/{branch}", timeout=60, env=env)
+        if r.returncode == 2:  # reached, no such branch there
+            continue
+        if r.returncode == 0:
+            r = gitrun(where, "fetch", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", timeout=600, env=env)
+            if not r.returncode:
+                return remote, failed
+        failed.append(f"{remote}: {(r.stderr or r.stdout).strip()[:300]}")
+    return None, failed
+
+
+def fetch(where, branch):
+    """The remote `branch` was just fetched from. A remote that cannot be reached is never read as a branch nobody
+    published."""
+    remote, failed = fetched(where, branch)
+    if remote:
+        return remote
+    if failed:
+        raise SystemExit(f"branch: stop — {branch} is not in {where} and the remote could not be reached:\n" + "\n".join(failed))
+    raise SystemExit(f"branch: stop — {branch} is neither in {where} nor on a remote of it: whoever created it has to push it")
+
+
+def tracking(where, branch):
+    """The remote-tracking ref of `branch`, `origin`'s first: None when it was never pushed from here nor fetched."""
+    remotes = sorted((git(where, "remote") or "").split(), key=lambda r: r != "origin")
+    return next((ref for r in remotes if has_ref(where, ref := f"refs/remotes/{r}/{branch}")), None)
+
+
+def lacking(where, ref, other):
+    """How many commits of `other` `ref` lacks."""
+    return int((git(where, "rev-list", "--count", f"{ref}..{other}") or "0").strip() or 0)
+
+
+SYNCED = "synced"  # in .ai/.runs/{feature}/: `SESSION NAME STATE` per read of a project's feature branch from its remote
+
+
+def read_mark(root, feature, name, sid):
+    """A read of `name`'s branch holds for one session and one position of the feature: tasks or findings that moved since
+    may have been built on another computer and pulled here."""
+    return f"{sid} {name} {feature_state(os.path.join(root, '.ai/features', feature))}"
+
+
+def stale(root, feature, name, where, branch):
+    """Why the feature's `branch` in the other project `name` may miss what another computer built, or None. No network:
+    a published branch is read from its remote once per read_mark(), and a remote ref already ahead is enough."""
+    ref = tracking(where, branch)
+    if not ref:
+        return None
+    if lacking(where, f"refs/heads/{branch}", ref):
+        return "is behind its remote"
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if sid and read_mark(root, feature, name, sid) not in (read(os.path.join(runs_dir(root, feature), SYNCED)) or "").splitlines():
+        return "has not been read from its remote in this session, or the feature moved on since"
+    return None
+
+
+def mark_synced(root, feature, name):
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if sid:
+        with open(os.path.join(runs_dir(root, feature, create=True), SYNCED), "a", encoding="utf-8") as f:
+            f.write(read_mark(root, feature, name, sid) + "\n")
+
+
+def catch_up(root, feature, name, where, branch):
+    """The branch already here, brought up to its remote by fast-forward alone: the lines to add to `branch:`'s. A remote
+    that cannot be reached is said, and what was last fetched from it still counts."""
+    remote, failed = fetched(where, branch)
+    mark_synced(root, feature, name)
+    out = [f"branch: {branch} in {name} could not be read from its remote, it may be behind — {'; '.join(failed)}"] if failed and not remote else []
+    ref = tracking(where, branch)
+    behind = lacking(where, f"refs/heads/{branch}", ref) if ref else 0
+    if not behind:
+        return out
+    short = ref.removeprefix("refs/remotes/")
+    if lacking(where, ref, f"refs/heads/{branch}"):
+        raise SystemExit(f"branch: stop — in {name}, {branch} and {short} each has commits the other lacks: merge or rebase them, then step again")
+    if dirty(where):
+        raise SystemExit(uncommitted(where))
+    r = gitrun(where, "merge", "--ff-only", ref, timeout=600)
+    if r.returncode:
+        raise SystemExit(f"branch: stop — {branch} could not be brought up to {short} in {where}:\n{(r.stderr or r.stdout).strip()}")
+    return out + [f"branch: {branch} in {name} brought up to {short.split('/')[0]}: {behind} new commit(s)"]
+
+
+def from_remote(where, branch, remote):
+    """A new local branch tracking the remote one. A single-branch clone fetches its own branch alone: this one joins the
+    remote's list, or git cannot track it."""
+    specs = (git(where, "config", "--get-all", f"remote.{remote}.fetch") or "").split()
+    if not {"refs/heads/*", f"refs/heads/{branch}"} & {s.lstrip("+").split(":")[0] for s in specs}:
+        git(where, "remote", "set-branches", "--add", remote, branch)
+    switch(where, "-c", branch, "--track", f"{remote}/{branch}")
+
+
+def uncommitted(where):
+    return f"branch: stop — uncommitted changes in {where}: nothing moved, commit or stash them first"
+
+
+def own_branch(root, name):
+    """The feature's own project, its spec reopened from another project's session: a new branch from HEAD, where that
+    spec is, never over the user's uncommitted changes. Nothing is recorded."""
+    if repository(root) is None:
+        return ["branch: none — this project is not a git repository"]
+    lived = long_lived_names(root)
+    if name and name not in lived and checked_out(root) == name:
+        return [f"branch: {name} already checked out"]
+    if dirty(root):
+        raise SystemExit(uncommitted(root))
+    if not name or name in lived or has_ref(root, f"refs/heads/{name}") or gitrun(root, "check-ref-format", "--branch", name, timeout=60).returncode:
+        raise SystemExit(f"branch: stop — {name or 'no name'} is not a name for a new branch: a long-lived one and one already there are taken")
+    switch(root, "-c", name)
+    return [f"branch: {name} created in this project"]
+
+
+def take_branch(root, feature, value, name=None, base=False, current=False, message=None):
+    """`flow.py branch`: puts the other project `value` on the feature's branch. A project the feature already started in
+    goes back to the recorded branch, taken from the remote when missing here and fast-forwarded to it when behind.
+    A new one gets `name` — reused when it
+    exists, else created (`base`: from the base, leaving the open work checked out there) — or keeps its current branch
+    (`current`); its branch and starting commit are recorded and committed in the feature's project. Uncommitted changes
+    there stop it: nothing is moved, committed or lost. The feature's own project goes to own_branch()."""
+    d = os.path.join(root, ".ai/features", feature)
+    value, where, instead = project(root, value, "no folder for", False)
+    if instead:
+        raise SystemExit(f"branch: stop — {instead[1][len('why: '):]}")
+    if os.path.realpath(root) == os.path.realpath(where):
+        return own_branch(root, name)
+    if same_repo(root, where):
+        return [f"branch: none — {value} is in this repository: the feature's branch is the one there"]
+    recorded = starts(d)
+    folders = {n: os.path.realpath(p) for n in recorded if (p := folder(root, n)[0])}  # one not on this computer is no match
+    key = next((n for n, p in folders.items() if p == os.path.realpath(where)), None)
+    again = key in concluded(d)  # a closed feature reopened: a new branch, the same starting commit
+    value = key or value
+    if key and not again:
+        branch = recorded[key][0]
+        if not branch:
+            return [f"branch: none in {key}, not a git repository"]
+        if base or current or name not in (None, branch):
+            raise SystemExit(f"branch: stop — the feature's branch in {key} is {branch}, recorded: nothing changed")
+        on = checked_out(where) == branch
+        if not on and dirty(where):
+            raise SystemExit(uncommitted(where))
+        if has_ref(where, f"refs/heads/{branch}"):
+            if not on:
+                switch(where, branch)
+            said = f"branch: {branch} {'already checked out' if on else 'checked out again'} in {key}"
+            return [said, *catch_up(root, feature, key, where, branch)]
+        remote = fetch(where, branch)
+        from_remote(where, branch, remote)
+        mark_synced(root, feature, key)
+        return [f"branch: {branch} taken from {remote} and checked out in {key}"]
+
+    top = repository(where)
+    if top is None:
+        line, said = "-", f"branch: none in {value}, not a git repository: its tasks are built without commits"
+    else:
+        if dirty(where):
+            raise SystemExit(uncommitted(where))
+        here = checked_out(where)
+        if current:
+            if not here or here in long_lived_names(where):
+                raise SystemExit(f"branch: stop — {value} is on {here or 'a detached HEAD'}: the feature needs a branch of its own, "
+                                 "name one")
+            name, sha = here, git_head(where)
+            said = f"branch: {name}, the current one, is the feature's in {value}"
+        else:
+            if not name:
+                raise SystemExit(f"branch: stop — name the branch: flow.py branch {shlex.quote(value)} BRANCH")
+            lived = long_lived_names(where)
+            if name in lived or gitrun(where, "check-ref-format", "--branch", name, timeout=60).returncode:
+                raise SystemExit(f"branch: stop — {name} is not a name for a feature branch")
+            local = has_ref(where, f"refs/heads/{name}")
+            tracked = next((r for r in (git(where, "remote") or "").split() if has_ref(where, f"refs/remotes/{r}/{name}")), None)
+            if again and name == recorded[key][0] and (local or tracked) and (old := base_of(where, name if local else f"{tracked}/{name}")) and not old[0]:
+                raise SystemExit(f"branch: stop — {name} was the closed feature's branch in {value} and is merged: name a new one")
+            if local or tracked:  # the feature's branch already there
+                if here != name and local:
+                    switch(where, name)
+                elif here != name:
+                    from_remote(where, name, tracked)
+                # a project that is another folder of a repository already started: the same start
+                shared = next((c for n, (b, c) in recorded.items() if b == name and n in folders and repository(folders[n]) == top), None)
+                fork = base_of(where, name)
+                sha = shared or (git(where, "merge-base", fork[1], name).strip() if fork else git_head(where))
+            else:
+                fork = base_of(where)
+                if here not in lived and fork and fork[0] and not base:
+                    raise SystemExit(f"branch: stop — {here or 'the detached HEAD'} has open work in {value}: ask the user, then "
+                                     "`--base` (a new branch from the base) or `--current` (that one)")
+                switch(where, "--no-track", "-c", name, *([] if here in lived or not fork else [fork[1]]))
+                sha = git_head(where)
+            said = f"branch: {name} {'was already there' if local or tracked else 'created'}, the feature's in {value}"
+        if again and recorded[key][1]:
+            sha = recorded[key][1]
+        line = f"{name} {sha}" if sha else name
+        said += f" · from {sha[:8]}" if sha else ""
+
+    path = os.path.join(d, STARTS)
+    before = read(path)
+    write(path, re.sub(rf"(?m)^{re.escape(value)}: .*$", lambda _: f"{value}: {line}", before) if again
+          else (before or "") + f"{value}: {line}\n")
+    ignore_pointer(root)
+    try:  # spec and plan too: a clone on another computer has to find them
+        sha = commit_start(root, [os.path.join(".ai/features", feature), ".ai/projects.yml", ".ai/.gitignore"],
+                           message or f"chore({feature}): record the start in {value}")
+    except SystemExit:
+        if before is None:
+            os.remove(path)
+        else:
+            write(path, before)
+        raise
+    return [said, f"recorded: .ai/features/{feature}/{STARTS}" + (f" · commit {sha}" if sha else ", not committed: nothing git tracks here")]
+
+
+def changed(run, root, paths):
+    """The `paths` with a change: an ignored or unchanged one would make `git add` fail and leave the rest staged."""
+    return [p for p in paths if os.path.exists(os.path.join(root, p))
+            and run("status", "--porcelain", "--", p, timeout=60, env={**os.environ, "LC_ALL": "C"}).strip()]
+
+
+def must(root, failed):
+    """A git runner for the commits: a failure exits 1 with `failed` and git's words. Outside a repository `status` reads
+    as nothing changed."""
+    def run(*args, **kw):
+        r = gitrun(root, *args, **kw)
+        # LC_ALL=C: git's own words; a `.git` pointing nowhere says "not a git repository: …", a failure, not no repository
+        if r.returncode == 0 or (args[0] == "status" and "not a git repository (or any" in r.stderr):
+            return r.stdout
+        raise SystemExit(f"{failed.format(args[0])}\n{(r.stderr or r.stdout).strip() or '(git printed nothing: usually a pre-commit hook that refused)'}")
+    return run
+
+
+def commit_start(root, paths, message):
+    """One commit of `paths` alone, whatever else is staged; its short sha, "" when there is nothing git tracks."""
+    run = must(root, "branch: stop — `git {0}` did not go through, the start is not recorded. Fix what git reports, then run it again.")
+    paths = changed(run, root, paths)
+    if not paths:
+        return ""
+    run("add", "--", *paths)
+    run("commit", "-m", message, "--", *paths)  # no timeout, as at the close: a pre-commit hook may run the whole suite
+    return (git(root, "rev-parse", "--short", "HEAD") or "").strip()
+
+
+# ---------- what the close writes in the other projects ----------
+
+def touched(root, d):
+    """The other projects the close writes a record in: others() but those an earlier close concluded and no work since
+    started again."""
+    over = concluded(d)
+    return {n: v for n, v in others(root, d).items() if n not in over}
+
+
+def record_lines(root, feature, d):
+    """`step: close`'s share: where go writes each project's record, and in which language."""
+    out = []
+    for name, (where, _) in touched(root, d).items():
+        if not where:
+            out.append(f"record: {name} · not on this computer")
+            continue
+        language = (read(os.path.join(where, ".ai/.language")) or read(os.path.join(root, ".ai/.language")) or "").strip()
+        out.append(f"record: {name} · {os.path.join(where, '.ai/features', feature, RECORD)} · language {language or 'en'}")
+    return out
+
+
+def text_lines(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+def files_under(where, rel):
+    """The files of `rel` (a file or a folder), relative to `where`."""
+    full = os.path.join(where, rel)
+    if os.path.isfile(full):
+        return [rel]
+    return sorted(os.path.relpath(os.path.join(top, n), where).replace(os.sep, "/") for top, _, names in os.walk(full) for n in names)
+
+
+def path_leaks(folders, checks):
+    """`  NAME: FILE:LINE` of every line about to be committed that writes one of `folders`. `checks`: (name, folder, paths
+    whose every line counts, paths where only the lines HEAD's version does not hold do)."""
+    pattern, found = path_pattern(spellings(folders)), []
+    for name, where, whole, added in checks:
+        for rel, only_added in [(p, False) for p in whole] + [(p, True) for p in added]:
+            for file_ in files_under(where, rel):
+                was = set((git(where, "show", f"HEAD:./{file_}") or "").splitlines()) if only_added else set()
+                found += [f"  {name}: {file_}:{n}" for n, line in enumerate(text_lines(os.path.join(where, file_)), 1)
+                          if line not in was and pattern.search(line)]
+    return found
+
+
+def local_changes(text):
+    """The lines of a record's `## Local changes` section."""
+    tail = f"\n{text or ''}".partition(f"\n{LOCAL_CHANGES}\n")[2]
+    return [l for l in f"\n{tail}".split("\n## ")[0].splitlines() if l.strip()]
+
+
+def handover(root, feature, extra=(), message=None):
+    """What the close writes in the other projects, before the feature's own commit: (report lines, the paths that go in
+    that commit). `extra`: `NAME:PATH` adds a file of another project; a plain path is this project's. Every check comes
+    before the first commit: a record per project, its `## Local changes` lines kept, the feature's branch checked out
+    there, and no path of this computer in anything to commit. Run again, it finds nothing new."""
+    d = os.path.join(root, ".ai/features", feature)
+    if not others(root, d):
+        return [], []
+    targets, recorded = touched(root, d), starts(d)
+    theirs, mine = {}, []
+    for e in extra:
+        name, sep, path = e.partition(":")
+        if sep and name in targets:
+            theirs.setdefault(name, []).append(path)
+        else:
+            mine.append(e)
+    own = own_name(root)
+    record_ = f".ai/features/{feature}/{RECORD}"
+    ours = [".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md", ".ai/projects.yml", RECIPE, *mine]
+    checks, plan = [(own, root, [f".ai/features/{feature}"], ours if repository(root) else [])], []
+    for name, (where, _) in targets.items():
+        if not where:
+            raise SystemExit(f"close: stop — {name} isn't found on this computer: step again, it asks where it is")
+        if not os.path.isfile(os.path.join(where, record_)):
+            raise SystemExit(f"close: stop — no record for {name}: write {os.path.join(where, record_)}, then run it again")
+        lost = [l for l in local_changes(git(where, "show", f"HEAD:./{record_}")) if l not in local_changes(read(os.path.join(where, record_)))]
+        if lost:
+            raise SystemExit(f"close: stop — the record of {name} lost lines of `{LOCAL_CHANGES}`: put them back, then run it again:\n"
+                             + "\n".join(lost))
+        paths = [record_, ".ai/memory", *theirs.get(name, [])]
+        git_there, same = repository(where) is not None, same_repo(root, where)
+        branch = recorded.get(name, ("", ""))[0]
+        if git_there and not same and branch and checked_out(where) != branch:
+            raise SystemExit(f"close: stop — {name} is not on the feature's branch ({branch}): step again")
+        checks.append((name, where, [record_], paths[1:] if git_there else []))
+        plan.append((name, where, paths, git_there, same, branch))
+    leaks = path_leaks([root, *(w for w, _ in others(root, d).values() if w)], checks)
+    if leaks:
+        raise SystemExit("close: stop — a path of this computer in what the feature would commit. Write the project's name and "
+                         "the path inside its repository instead, then run it again:\n" + "\n".join(leaks))
+
+    out, shared, integrate = [], [], {}
+    for name, where, paths, git_there, same, branch in plan:
+        if same:
+            shared += [os.path.relpath(os.path.join(where, p), root) for p in paths]
+            out.append(f"record: {name} · goes in this project's close commit")
+            continue
+        if not git_there:
+            out.append(f"record: {name} · written, no commit: not a git repository")
+            continue
+        here = checked_out(where)
+        if not branch and (not here or here in long_lived_names(where)):
+            out.append(f"record: {name} · left uncommitted on {here or 'a detached HEAD'}: the feature has no branch there")
+            continue
+        run = must(where, f"close failed in {name}: `git {{0}}` did not go through, the feature stays open. Fix what git reports, then run it again.")
+        ready = changed(run, where, paths)
+        ignored = gitrun(where, "check-ignore", "-q", "--", record_, timeout=60).returncode == 0
+        if ready:
+            run("add", "--", *ready)
+            run("commit", "-m", message or f"chore({feature}): record the feature built from {own}", "--", *ready)
+            move_heads(root, d, where)
+            out.append(f"record: {name} · committed {(git(where, 'rev-parse', '--short', 'HEAD') or '').strip()} on {here}")
+        elif not ignored:
+            out.append(f"record: {name} · already committed on {here}")
+        if ignored:
+            out.append(f"record: {name} · .ai/ is ignored by git there: the record and memory stay on this computer")
+        base = base_of(where, here)
+        base = base[1].split("/", 2)[2].removeprefix("origin/") if base else "unknown"
+        integrate.setdefault(repository(where), (where, here, base, []))[3].append(name)
+    return out + [f"integrate: {', '.join(names)} · {where} · branch {here} · base {base}"
+                  for where, here, base, names in integrate.values()], shared
+
+
+def move_heads(root, d, committed):
+    """A record's commit moves a project the approval saw: REVIEW.md's `project-heads:` follows it, so a close cut short
+    is still a close, not another review. Only the projects of `committed`'s repository move: a commit that reached another
+    one meanwhile was never reviewed."""
+    path = os.path.join(d, "REVIEW.md")
+    review = read(path)
+    seen, now_ = reviewed_heads(review), other_heads(root, d)
+    if seen:
+        top = repository(committed)
+        moved = {n for n, (where, _) in others(root, d).items() if where and repository(where) == top}
+        heads = {n: now_.get(n, v) if n in moved else v for n, v in seen.items()}
+        write(path, set_keys(review, [("project-heads", json.dumps(heads, ensure_ascii=False))]))
+
+
+def cite(root, feature):
+    """A local change (`record: NAME, …` in its SPEC): the line its close adds under each record's `## Local changes`,
+    once. (report lines, the records to commit, {path: text before} of those rewritten)."""
+    spec = read(os.path.join(root, ".ai/features", feature, "SPEC.md")) or ""
+    title = re.search(r"(?m)^# (.+)$", spec)
+    line = f"- {feature} ({datetime.date.today()}): {title.group(1).strip() if title else feature}"
+    out, paths, before = [], [], {}
+    for name in filter(None, (n.strip() for n in frontmatter(spec).get("record", "").split(","))):
+        rel = f".ai/features/{name}/{RECORD}"
+        path = os.path.join(root, rel)
+        text = read(path) if FEATURE.fullmatch(name) else None
+        if text is None:
+            out.append(f"record: {name} · no {RECORD} on this branch: no line added")
+            continue
+        paths.append(rel)
+        if any(l.startswith(f"- {feature} (") for l in local_changes(text)):
+            continue
+        before[path] = text
+        head, heading, tail = f"{text.rstrip()}\n".partition(f"\n{LOCAL_CHANGES}\n")
+        if not heading:
+            head, heading = text.rstrip(), f"\n\n{LOCAL_CHANGES}\n"
+        kept, cut, rest = tail.partition("\n## ")
+        kept = kept.strip("\n")
+        write(path, head + heading + "\n" + (kept + "\n" if kept else "") + line + "\n" + cut + rest)
+        out.append(f"record: {name} · line added")
+    return out, paths, before
+
+
+def origin(root, feature, of):
+    """The `from:` line of `step: record`: the project that specified the feature, its folder here and whether the spec
+    there is open. `of`: the record's frontmatter."""
+    name = of.get("from", "")
+    where, choices = find(root, name, of.get("from-repo"))
+    if not where:
+        return [f"from: {name} · " + (f"ambiguous — {' | '.join(choices)}" if choices else "not found on this computer")]
+    there = facts(where, feature)
+    if not there or there["spec"] is None:
+        state = "no spec on the branch checked out there"
+    else:
+        state = "closed" if there["phase"] == "done" else "open"
+    return [f"from: {name} · {where} · {state}"]
+
+
+def brief(root, feature, verb, arg, why, reported=False, fix_job=""):
     """The agent, run file and job line of a launch, so go copies them into the brief instead of counting."""
     runs = runs_dir(root, feature)
     passes = len(glob.glob(os.path.join(runs, "review-*.md")))
@@ -448,13 +1143,10 @@ def brief(root, feature, verb, arg, why, reported=False):
     elif verb == "fix":  # named after the review pass it answers; a second pass on the same review gets b, c…
         p = max(passes, 1)
         name = next(n for n in (f"fix-{p}{c}.md" for c in ("", *"bcdefghij")) if not os.path.exists(os.path.join(runs, n)))
-        agent, job = "sdd:developer", "Fix the open review findings."
+        agent, job = "sdd:developer", fix_job or "Fix the open review findings."
     elif verb == "verify":  # the light pass on the fixes of a nits-only review: named after that review, never counted as one
         p = max(passes, 1)
         agent, name, job = "sdd:reviewer", f"verify-{p}.md", f"Light verification of review pass {p}."
-    elif verb == "close":  # the last part of an umbrella: every part runs together before it closes (arg: umbrella_check's answer)
-        path, parts = arg
-        agent, name, job = "sdd:integrator", CHECK, f"Umbrella live check: {path}. Parts: {', '.join(f'{n} · {p}' for n, p in parts)}."
     else:
         agent, name, job = "sdd:reviewer", f"review-{passes + 1}.md", f"Review pass {passes + 1}."
         if reported:
@@ -471,15 +1163,28 @@ def herdr():
     return shutil.which("hc") if os.environ.get("HC_TERMINAL_ID") else None
 
 
+def flow_cmd(root, feature, *words):
+    """This script's command line, for go to run as printed."""
+    return " ".join([shlex.quote(sys.executable or "python3"), shlex.quote(os.path.abspath(__file__)), *words,
+                     "--root", shlex.quote(root), "--feature", feature])
+
+
 def session_cmd(root, feature, sid, *extra):
     """The flow.py command that starts, answers or waits again for an agent go runs in a terminal of the Herdr app."""
-    return " ".join([shlex.quote(sys.executable or "python3"), shlex.quote(os.path.abspath(__file__)), "session", sid,
-                     "--root", shlex.quote(root), "--feature", feature, *extra])
+    return " ".join([flow_cmd(root, feature, "session", sid), *extra])
 
 
-def session_launch(root, feature, lines_, peek, home):
-    """The launch of a phase agent as a Claude Code session of its own inside `root` — another project than the one go
-    runs in: there it has that project's MCP servers, skills, settings, hooks and memory, which an agent of go's session
+def session_files(root, feature, repo):
+    """NAME -> the quoted path of a run file a session's command names: relative to the project the session runs in,
+    whole when that is another one (`repo`) than the feature's, where the run files stay."""
+    base = os.path.join(root if repo else "", ".ai/.runs", feature)
+    return lambda name: shlex.quote(os.path.join(base, name))
+
+
+def session_launch(root, feature, lines_, peek, home, repo, where):
+    """The launch of a phase agent as a Claude Code session of its own inside `where` — another project than the one go
+    runs in: the feature's `root`, or the project `repo` a task's code lives in, whose session also gets `root`
+    (`--add-dir`) for the feature's files. There it has that project's MCP servers, skills, settings, hooks and memory, which an agent of go's session
     never gets. Writes the brief to a file and records the session id (for pulse and a resume); [] under peek. In a
     terminal of the Herdr app the session is an interactive one in a terminal of its own under go's (`flow.py session`
     starts it and waits): the user watches it and answers its permission prompts there, so any permission mode will do;
@@ -491,25 +1196,27 @@ def session_launch(root, feature, lines_, peek, home):
     if not hc and perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
         return [f"launch: agent — this session's permission mode is {perm or 'unknown'}: a session of its own could not ask for permissions"]
     if peek:
-        return ["launch: session"] + runs_there(root)
+        return ["launch: session"] + runs_there(where)
     get = lambda key: next(l.split(": ", 1)[1] for l in lines_ if l.startswith(key + ": "))
     agent, run_file, model, effort = get("agent"), get("run file"), get("model"), get("effort")
     runs = runs_dir(root, feature, create=True)
     stem = os.path.splitext(os.path.basename(run_file))[0]
     language = (read(os.path.join(root, ".ai/.language")) or "en").strip() or "en"
     with open(os.path.join(runs, stem + ".brief"), "w", encoding="utf-8") as f:
-        f.write(f"Plugin: {PLUGIN}\nProject: {root}\nFeature: {feature}\nLanguage: {language}\n"
-                f"Run file: {run_file}\n\n{get('job')}\n")
+        f.write(f"Plugin: {PLUGIN}\nProject: {root}\n" + (f"Repo: {repo} · {where}\n" if repo else "")
+                + f"Feature: {feature}\nLanguage: {language}\nRun file: {run_file}\n\n{get('job')}\n")
     sid = str(uuid.uuid4())
     term = terminal_name(stem) if hc else "-"
     with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
-        f.write(f"{sid} {agent} {model} {effort} {run_file} {perm or '-'} {now()} {term}\n")
+        f.write(f"{sid} {agent} {model} {effort} {run_file} {perm or '-'} {now()} {term}" + (f" {repo}" if repo else "") + "\n")
     if hc:
-        return [f"launch: session {sid}", f"command: {session_cmd(root, feature, sid)}"] + runs_there(root)
-    rel = f".ai/.runs/{feature}/{stem}"
-    cmd = (f"cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {rel}.brief)\" --agent {agent} --model {model} --effort {effort} "
-           f"--permission-mode {perm} --plugin-dir {shlex.quote(PLUGIN)} --session-id {sid} --output-format json > {rel}.out 2> {rel}.err")
-    return [f"launch: session {sid}", f"command: {cmd}"] + runs_there(root)
+        return [f"launch: session {sid}", f"command: {session_cmd(root, feature, sid)}"] + runs_there(where)
+    at = session_files(root, feature, repo)
+    add = f"--add-dir {shlex.quote(root)} " if repo else ""
+    cmd = (f"cd {shlex.quote(where)} && {shlex.quote(binary)} -p \"$(cat {at(stem + '.brief')})\" --agent {agent} --model {model} --effort {effort} "
+           f"--permission-mode {perm} --plugin-dir {shlex.quote(PLUGIN)} {add}--session-id {sid} --output-format json "
+           f"> {at(stem + '.out')} 2> {at(stem + '.err')}")
+    return [f"launch: session {sid}", f"command: {cmd}"] + runs_there(where)
 
 
 def terminal_name(stem):
@@ -533,7 +1240,10 @@ def session(root, feature, sid, answer=None, again=False):
         return [f"session: unknown — no session {sid} launched in herdr for {feature}"]
     if not hc:
         return ["session: unknown — this session does not run in a terminal of the Herdr app (no HC_TERMINAL_ID or no hc)"]
-    agent, model, effort, run_file, perm, _, term = rec
+    agent, model, effort, run_file, perm, _, term, repo = rec
+    where = folder(root, repo)[0] if repo else root
+    if not where:
+        return [f"session: closed — {repo}, where its agent works, isn't found on this computer"]
     runs = runs_dir(root, feature, create=True)
     stem = os.path.splitext(os.path.basename(run_file))[0]
     path = run_file if os.path.isabs(run_file) else os.path.join(root, run_file)
@@ -542,7 +1252,8 @@ def session(root, feature, sid, answer=None, again=False):
 
     def start(name, *extra):  # its first message goes in the launch: a message sent to a session still starting can be lost
         args = [claude_bin(), "--agent", agent, "--model", model, "--effort", effort] + (["--permission-mode", perm] if perm != "-" else [])
-        return hc_run("run", "--bg", "--json", "--no-notify", "--name", name, "--cwd", root, "--", *args, "--plugin-dir", PLUGIN, *extra)
+        add = ["--add-dir", root] if repo else []  # a session in another project writes the feature's files here
+        return hc_run("run", "--bg", "--json", "--no-notify", "--name", name, "--cwd", where, "--", *args, *add, "--plugin-dir", PLUGIN, *extra)
 
     if answer is not None and not answer.strip():  # the resume command ran after `answered`, which kept answer.md aside
         answer = (read(os.path.join(runs, "answered.md")) or "").strip()  # `pending` deletes it at the next question
@@ -566,7 +1277,7 @@ def session(root, feature, sid, answer=None, again=False):
         else:  # its terminal ended, with go's session (a child ends with its parent): the same conversation in a new one
             term = terminal_name(stem)
             with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
-                f.write(f"{sid} {agent} {model} {effort} {run_file} {perm} {now()} {term}\n")
+                f.write(f"{sid} {agent} {model} {effort} {run_file} {perm} {now()} {term}" + (f" {repo}" if repo else "") + "\n")
             r = start(term, "--resume", sid, answer)
         if r.returncode:
             return [f"session: closed — herdr-core refused it: {(r.stderr or r.stdout).strip()[:300]}"]
@@ -676,13 +1387,14 @@ def runs_there(root):
 
 
 def launched(root, feature):
-    """{session id: (agent, model, effort, run file, permission mode, launch time, herdr terminal or "")} of the agents go
-    launched as sessions of their own; an id's last line wins (an answer that reopened it in a new terminal)."""
+    """{session id: (agent, model, effort, run file, permission mode, launch time, herdr terminal or "", project or "")}
+    of the agents go launched as sessions of their own; an id's last line wins (an answer that reopened it in a new
+    terminal). The project is the one a task's code lives in, by name: last on the line, spaces and all."""
     out = {}
     for line in (read(os.path.join(runs_dir(root, feature), "launched")) or "").splitlines():
-        parts = line.split()
+        parts = line.split(None, 8)
         if len(parts) >= 7:
-            out[parts[0]] = tuple(parts[1:7]) + ((parts[7] if len(parts) > 7 and parts[7] != "-" else ""),)
+            out[parts[0]] = tuple(parts[1:7]) + tuple("" if p == "-" else p for p in (parts[7:] + ["", ""])[:2])
     return out
 
 
@@ -712,13 +1424,18 @@ def resume(root, feature, sid):
     if session[6] and herdr():  # the same interactive session, through herdr-core
         answer = '"$(cat ' + shlex.quote(os.path.join(root, ".ai/.runs", feature, "answer.md")) + ' 2>/dev/null)"'
         return [f"resume: {session_cmd(root, feature, sid, '--answer', answer)}"]
-    rel = f".ai/.runs/{feature}/{os.path.splitext(os.path.basename(session[3]))[0]}"
+    repo = session[7]
+    where = folder(root, repo)[0] if repo else root
+    if not where:
+        return []  # nothing to resume there: go starts a new agent with the answer
+    at, stem = session_files(root, feature, repo), os.path.splitext(os.path.basename(session[3]))[0]
     binary = claude_bin()
     perm = f"--permission-mode {session[4]} " if session[4] != "-" else ""
-    kept = f".ai/.runs/{feature}/answer.md 2>/dev/null || cat .ai/.runs/{feature}/answered.md"  # run after `answered` too
-    return [f"resume: cd {shlex.quote(root)} && {shlex.quote(binary)} -p \"$(cat {kept})\" -r {sid} --agent {session[0]} "
-            f"--model {session[1]} --effort {session[2]} {perm}--plugin-dir {shlex.quote(PLUGIN)} "
-            f"--output-format json > {rel}.out 2> {rel}.err"]
+    add = f"--add-dir {shlex.quote(root)} " if repo else ""
+    kept = f"{at('answer.md')} 2>/dev/null || cat {at('answered.md')}"  # run after `answered` too
+    return [f"resume: cd {shlex.quote(where)} && {shlex.quote(binary)} -p \"$(cat {kept})\" -r {sid} --agent {session[0]} "
+            f"--model {session[1]} --effort {session[2]} {perm}--plugin-dir {shlex.quote(PLUGIN)} {add}"
+            f"--output-format json > {at(stem + '.out')} 2> {at(stem + '.err')}"]
 
 
 def answered(root, feature):
@@ -734,6 +1451,12 @@ def answered(root, feature):
     run_file = rec.get("run file", "")
     block = (read(qpath) or "").strip() or f"(no question kept for {run_file})"
     answer = (read(apath) or "").strip()
+    # no agent can correct a path in the user's own words, and the close refuses one: the project's name goes in its place
+    known = {p: n for n, p, _ in registry(root) if p}
+    known.update({w: n for n, (w, _) in others(root, os.path.join(root, ".ai/features", feature)).items() if w})
+    if known:
+        known.setdefault(root, own_name(root))
+        block, answer = unpath(block, known), unpath(answer, known)
     out = ["answered: pending question cleared"]
     if answer:
         log = os.path.join(root, ".ai/features", feature, "ANSWERS.md")
@@ -755,11 +1478,16 @@ def answered(root, feature):
     return out
 
 
+def feature_state(d):
+    """One digest of the tasks and findings of the feature folder `d`."""
+    return digest((read(os.path.join(d, "progress.txt")) or "") + (read(os.path.join(d, "REVIEW.md")) or ""))
+
+
 def stalled(root, feature, verb, arg):
     """True when this launch would repeat the last one on the same state: same move, same commit, same tasks and
     findings — the agent before changed nothing. The record is dropped then, so the next step retries once."""
     d = os.path.join(root, ".ai/features", feature)
-    state = " ".join([verb, arg, git_head(root) or "-", digest((read(os.path.join(d, "progress.txt")) or "") + (read(os.path.join(d, "REVIEW.md")) or ""))])
+    state = " ".join([verb, arg, git_head(root) or "-", feature_state(d)])
     path = os.path.join(runs_dir(root, feature), "last-step")
     if read(path) == state:
         os.remove(path)
@@ -774,42 +1502,42 @@ REOPENED = "reopened-closed"  # step --reported on a closed feature: its fixes w
 
 def long_lived(root):
     """The current branch when it is long-lived (_shared/git-conventions.md § Long-lived branches), else None."""
-    cur = (git(root, "branch", "--show-current") or "").strip()
-    origin = (git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "").strip().removeprefix("origin/")
-    return cur if cur and cur in {"main", "master", "develop", "dev", origin} else None
+    cur = checked_out(root)
+    return cur if cur and cur in long_lived_names(root) else None
 
 
-def step(root, feature, cont=False, peek=False, reported=False, alone=False, home=None):
+def step(root, feature, cont=False, peek=False, reported=False, home=None):
     """go's next move: state.py's move(), plus the model, the streak, the stall check and the brief. `peek` writes nothing.
-    `reported`: problems found using a closed feature, or by the umbrella's live check — a review of those alone instead of
-    done or close."""
+    `reported`: problems found using a closed feature — a review of those alone instead of done."""
     f = facts(root, feature)
     verb, arg, why = f["move"]
-    if reported and verb not in ("done", "close"):
+    if verb == "record":  # before any write: its spec, tasks and reviews are in another project
+        return (["step: record", f"why: {why}", *origin(root, feature, f["record"])]
+                + (["reported: ignored — a record's spec is in another project"] if reported else []))
+    if reported and verb != "done":
         return step(root, feature, cont, peek, home=home) + ["reported: ignored — the feature is not closed"]
-    if reported:  # at its close too: the umbrella's live check reports on the part about to close as well
-        if verb == "done" and not peek:  # a closed feature: if the review reopens it, its fixes need a branch of their own
+    if reported:
+        if not peek:  # if the review reopens the closed feature, its fixes need a branch of their own
             open(os.path.join(runs_dir(root, feature, create=True), REOPENED), "w").close()
-        verb, why = "review", "problems reported on a closed feature" if verb == "done" else "problems reported on the feature at its close"
+        verb, why = "review", "problems reported on a closed feature"
     if verb == "done":
         refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")
-        moved = contract(root, f)  # state.py's test: closed on a contract the hub has revised since
-        part = next_part(root, f)  # one part of a feature across projects: the next one, in another project
-        return (["step: done", "why: closed"] + ([f"contract: {moved[0]}" + (f" — through epic {moved[1]}" if moved[1] else "")] if moved else [])
-                + ([f"umbrella: next {part[0]} · {part[1]}"] if part else []))
-    # this part needs another project's part, not built yet: go asks which first — once: `step --alone` records the answer
-    alone_file = os.path.join(runs_dir(root, feature), "alone")
-    if alone and not peek:
-        open(os.path.join(runs_dir(root, feature, create=True), "alone"), "w").close()
-    part = None if reported or os.path.exists(alone_file) else next_part(root, f)
+        return ["step: done", "why: closed"]
     out = step_open(root, feature, f, verb, arg, why, cont, peek, reported)
-    if home and os.path.realpath(home) != os.path.realpath(root) and any(l.startswith("model: ") for l in out):  # a launch, not a question's "agent:" record
-        out += session_launch(root, feature, out, peek, home)  # a part in another project: its agent runs as a session there
-    return out + ([f"umbrella: waits on {part[0]} · {part[1]}"] if part else [])
+    repo, where = next((l[len("repo: "):].split(" · ", 1) for l in out if l.startswith("repo: ")), ("", root))
+    home = home or root  # go's session folder
+    if os.path.realpath(home) != os.path.realpath(where) and any(l.startswith("model: ") for l in out):  # a launch, not a question's "agent:" record
+        out += session_launch(root, feature, out, peek, home, repo, where)  # work in another project: a session there
+    return out
 
 
 def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
     """step() for a feature that is not closed."""
+    # before any agent, a resumed one included; a closed feature's report review runs on its code as it is
+    if verb != "spec" and f["spec"].get("completed") != "true":
+        instead = off_branch(root, feature, f, verb, arg, peek)
+        if instead:
+            return instead
     asked = pending(root, feature)
     if asked:  # the user owes an agent an answer: nothing launches before it
         return ["step: question", "why: an agent stopped on a question the user has not answered", *asked]
@@ -817,17 +1545,7 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
         return ["step: spec", f"why: {why}"]
     refuse_unreadable(read(os.path.join(f["dir"], "REVIEW.md")), "step: stop\nwhy: ")  # before any write, any review or close
     if verb == "close":
-        check = umbrella_check(root, f)
-        # the commits the check runs on: a part it reopened and closed again moves one, and the check runs again
-        heads, seen = check and "".join(f"{n} {git_head(p)}\n" for n, p in check[1]), os.path.join(runs_dir(root, feature), CHECKED)
-        if not check or (os.path.exists(os.path.join(runs_dir(root, feature), CHECK)) and read(seen) == heads):
-            return ["step: close", f"why: {why}"]
-        if not peek:
-            runs_dir(root, feature, create=True)
-            record_session(root, feature)
-            write(seen, heads)
-        return (["step: close", *launch(OPUS), f"why: {why}; the last part of work across projects: every part runs together first"]
-                + brief(root, feature, verb, check, why) + [timer(root)])
+        return ["step: close", f"why: {why}", *record_lines(root, feature, f["dir"])]
     lived = verb == "fix" and os.path.exists(os.path.join(runs_dir(root, feature), REOPENED)) and long_lived(root)
     if lived:  # go once skipped the branch and committed the fix and the close on main (2026-12-18)
         return ["step: branch", f"why: reported problems reopened the closed feature on {lived}, a long-lived branch",
@@ -844,6 +1562,15 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
         return ["step: stop", f"why: {why}"] + tail
     if n >= 3:
         return ["step: ask-continue", f"why: {n} reviews in a row did not approve"] + tail
+    repo, fix_job, must = [], "", False
+    instead = None  # before the stall record: asking where a project is never counts as a run that changed nothing
+    if verb == "dev":
+        repo, instead = task_project(root, f["dir"], arg, peek)
+    elif verb == "fix":
+        target, instead = fix_target(root, f, peek)
+        repo, fix_job, must = target or (repo, fix_job, must)
+    if instead:
+        return instead + tail
     if not peek and not reported and stalled(root, feature, verb, arg):  # a second report at the same commit is new input, not a stall
         return ["step: stop", f"why: the last {verb} run changed nothing (same commit, same tasks and findings); "
                 "/sdd:go again retries it once"] + tail
@@ -852,7 +1579,7 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
         model, effort, why = task_model(f["dir"], arg)
     else:
         model = OPUS if verb in ("plan", "review") else SONNET
-        if verb == "fix" and f["fix_must"] > 0:
+        if must:
             effort = "high"
     light = os.path.join(runs_dir(root, feature), "verifying")  # verdict reads it: a light pass never marks nits-only
     if not peek and verb == "verify":
@@ -862,7 +1589,7 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
     head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model, effort), f"why: {why}"]
     if verb == "fix":
         head.append(f"open: {arg}")
-    return head + brief(root, feature, verb, arg, why, reported) + tail
+    return head + repo + brief(root, feature, verb, arg, why, reported, fix_job) + tail
 
 
 def reopen(d):
@@ -936,34 +1663,34 @@ def mark(root, feature, ids, label, reason=None):
 
 
 def close(root, feature, extra=(), message=None):
-    """Set SPEC.md `completed: true` and commit it with the closing REVIEW.md, the memory and the run recipe the review
-    wrote, the backlog, the list of neighbour projects and the `extra` paths (the memory set-up files); a pointer git still tracks leaves the index in the
-    same commit (`.ai/.gitignore` keeps it out). Short sha, or "" when nothing was committed. A failed commit puts
-    SPEC.md back as it was and deletes nothing: `step` still says close. The command line runs it only when `step` says close (main)."""
-    def run(*args, **kw):  # a failure raises before any delete: the run files stay until the feature's files are committed
-        try:
-            r = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, **kw)
-        except subprocess.TimeoutExpired:
-            r = subprocess.CompletedProcess(args, 1, "", f"timed out after {kw['timeout']} s")
-        # LC_ALL=C: git's own words; a `.git` pointing nowhere says "not a git repository: …", a failure, not no repository
-        if r.returncode == 0 or (args[0] == "status" and "not a git repository (or any" in r.stderr):
-            return r.stdout
-        raise SystemExit(f"close failed: `git {args[0]}` did not go through, nothing was deleted. Fix what git reports, "
-                         f"then run close again.\n{(r.stderr or r.stdout).strip() or '(git printed nothing: usually a pre-commit hook that refused)'}")
+    """Set SPEC.md `completed: true` and commit it with the closing REVIEW.md, the records a local change cites (cite()),
+    the memory and the run recipe the review wrote, the backlog, the list of neighbour projects and the `extra` paths (the
+    memory set-up files); a pointer git still tracks leaves the index in the same commit (`.ai/.gitignore` keeps it out).
+    The other projects come first (handover()): their lines, cite()'s, then the short
+    sha, or "" when nothing was committed. Their starts are marked concluded in that commit. A failed commit puts SPEC.md
+    and the starts back as they were and deletes nothing: `step` still says close. The command line runs it only when
+    `step` says close (main)."""
+    # a failure raises before any delete: the run files stay until the feature's files are committed
+    run = must(root, "close failed: `git {0}` did not go through, nothing was deleted. Fix what git reports, then run close again.")
 
+    delivered, shared = handover(root, feature, extra)  # before any write: it stops on a path, or a project not ready
+    cited, records, uncited = cite(root, feature)
+    starts_path = os.path.join(root, ".ai/features", feature, STARTS)
+    recorded = read(starts_path)
     spec_path = os.path.join(root, ".ai/features", feature, "SPEC.md")
     spec = read(spec_path)
     if spec is not None and frontmatter(spec).get("completed") != "true":
         write(spec_path, set_keys(spec, [("completed", "true")], after="status"))
+    if recorded is not None:  # after the flip: a kill in between leaves no mark that reads as a finished close
+        write(starts_path, START.sub(lambda m: m.group(0) if m.group(4) else m.group(0) + " done", recorded))
     ignore_pointer(root)
     pointer_path = os.path.join(root, POINTER)
     tracked = git(root, "ls-files", "--error-unmatch", "--", POINTER) is not None
     pointer = (read(pointer_path) or git(root, "show", f"HEAD:./{POINTER}")) if tracked else None  # a killed close may have removed it
     sha = ""
     try:
-        # Only the paths with a change: an ignored or unchanged one would make `git add` fail and leave the rest staged.
-        paths = [p for p in (os.path.join(".ai/features", feature), ".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md", ".ai/projects.yml", RECIPE, *extra)
-                 if os.path.exists(os.path.join(root, p)) and run("status", "--porcelain", "--", p, timeout=60, env={**os.environ, "LC_ALL": "C"}).strip()]
+        paths = changed(run, root, (os.path.join(".ai/features", feature), ".ai/.gitignore", ".ai/memory", ".ai/BACKLOG.md",
+                                    ".ai/projects.yml", RECIPE, *records, *extra, *shared))
         if paths or tracked:  # else clean, ignored, or not a git repo
             if paths:
                 run("add", "--", *paths)
@@ -975,6 +1702,10 @@ def close(root, feature, extra=(), message=None):
     except SystemExit:
         if spec is not None:
             write(spec_path, spec)
+        if recorded is not None:
+            write(starts_path, recorded)
+        for path, text in uncited.items():
+            write(path, text)
         raise
     finally:
         if pointer is not None and not os.path.exists(pointer_path):
@@ -982,16 +1713,29 @@ def close(root, feature, extra=(), message=None):
                 f.write(pointer)
     drop_terminals(root, feature, herdr())  # a session left on a question nobody went back to: its terminal goes too
     shutil.rmtree(runs_dir(root, feature), ignore_errors=True)
-    return sha
+    return "\n".join([*delivered, *cited, *([sha] if sha else [])])
+
 
 def memory_changes(root, feature):
-    """The memory lines added or removed since the SPEC's base, per area file."""
-    base = frontmatter(read(os.path.join(root, ".ai/features", feature, "SPEC.md")) or "").get("base", "")
+    """The memory lines added or removed since the SPEC's base, per area file; then, under `project: NAME`, those of each
+    other project the close writes in, since the feature's start there."""
+    d = os.path.join(root, ".ai/features", feature)
+    base = frontmatter(read(os.path.join(d, "SPEC.md")) or "").get("base", "")
+    theirs = []
+    for name, (where, start) in touched(root, d).items():
+        if where and os.path.isdir(os.path.join(where, ".ai/memory")):
+            found = memory_lines(where, base if same_repo(root, where) else (start or ("", ""))[1])
+            theirs += [f"project: {name}", *found] if found != ["no memory change"] else []
+    own = memory_lines(root, base)
+    return theirs if theirs and own == ["no memory change"] else own + theirs
+
+
+def memory_lines(root, base):
     mem = os.path.join(root, ".ai/memory")
     if git(root, "check-ignore", "-q", "--no-index", ".ai/memory/MEMORY.md") is not None or git(root, "rev-parse", "--git-dir") is None:
         return ["memory not tracked by git: no changes listed"]
     if not SHA.fullmatch(base) or git(root, "cat-file", "-e", base + "^{commit}") is None:
-        return [f"memory changes unknown: SPEC.md base '{base}' does not resolve"]
+        return [f"memory changes unknown: base '{base}' (SPEC.md's, or the start in another project) does not resolve"]
     was = set(lines(git(root, "ls-tree", "--name-only", base, ".ai/memory/") or ""))
     now = {".ai/memory/" + n for n in os.listdir(mem)} if os.path.isdir(mem) else set()
     body = lambda text: [l for l in (text or "").splitlines() if l.strip() and not re.match(r"#{1,2} ", l)]
@@ -1090,7 +1834,7 @@ def pulse(root, feature, clock=None):
                 continue
     hc = herdr()
     if feature:  # agents go launched as sessions of their own in another project: their transcript is a main one
-        for s, (agent, _, _, run_file, _, _, term) in launched(root, feature).items():
+        for s, (agent, _, _, run_file, _, _, term, repo) in launched(root, feature).items():
             stem = os.path.join(runs_dir(root, feature), os.path.splitext(os.path.basename(run_file))[0])
             if os.path.exists(stem + ".out") and os.path.getsize(stem + ".out"):
                 continue  # the session printed its result: it ended
@@ -1101,7 +1845,7 @@ def pulse(root, feature, clock=None):
                 try:
                     first, last, n, waiting, recent, done = activity(tr)
                     if not (done or not first or mins(last) > 720):
-                        lines = described(f"{agent.split(':')[-1]} · session in {os.path.basename(root)}", "", first, last, n, waiting, recent)
+                        lines = described(f"{agent.split(':')[-1]} · session in {repo or os.path.basename(root)}", "", first, last, n, waiting, recent)
                         found.append((first, lines + ([f"  waits for you in herdr: a permission or a question on its screen (terminal {term})"] if state == "blocked" else [])))
                 except (OSError, ValueError, AttributeError):
                     continue
@@ -1118,6 +1862,15 @@ def pulse(root, feature, clock=None):
     return out + ([f"last commit: {commit}"] if commit else []) + [timer(root)]
 
 
+def close_command(root, feature, words, others_only):
+    """`flow.py close [--others] [-m MSG] [PATH...]`. `--others`: the other projects' commits alone, before go asks how to
+    integrate them."""
+    message, paths = (words[1], words[2:]) if words[:1] == ["-m"] and len(words) > 1 else (None, words)
+    if others_only:
+        return handover(root, feature, paths, message)[0] or ["nothing to write in another project"]
+    return [close(root, feature, paths, message) or "nothing to commit"]
+
+
 def main(argv):
     if "--selftest" in argv:
         return selftest()
@@ -1131,15 +1884,20 @@ def main(argv):
         else:
             args.append(argv[i])
             i += 1
-    flags = {"step": ("--continue", "--peek", "--reported", "--alone"), "scope": ("--full",), "session": ("--wait",)}.get(args[0] if args else "", ())
+    flags = {"step": ("--continue", "--peek", "--reported"), "scope": ("--full",), "session": ("--wait",),
+             "branch": ("--base", "--current"), "close": ("--others",)}.get(args[0] if args else "", ())
     opts = {a for a in args[1:] if a in flags}
     args = [a for a in args if a not in opts]
     cmds = ("step", "scope", "verdict", "next", "set", "findings", "address", "dispute", "close", "memory", "pulse",
-            "pending", "answered", "session")
-    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1, "pending": 2, "session": 3}  # words a command takes after its name
+            "pending", "answered", "session", "branch")
+    free = {"dispute": 99, "address": 99, "close": 99, "set": 2, "next": 1, "pending": 2, "session": 3, "branch": 4}  # words a command takes after its name
+    message = None
+    if args[:1] == ["branch"] and args[-2:-1] == ["-m"]:
+        args, message = args[:-2], args[-1]
     if (not args or args[0] not in cmds or len(args) - 1 > free.get(args[0], 0) or (args[0] == "set" and len(args) != 3)
             or (args[0] == "address" and len(args) < 2) or (args[0] == "dispute" and len(args) < 3)
             or (args[0] == "pending" and len(args) != 3)
+            or (args[0] == "branch" and len(args) not in (2, 3))
             or (args[0] == "session" and not (len(args) == 2 or (len(args) == 4 and args[2] == "--answer")))):
         print("\n\n".join(__doc__.split("\n\n")[:2]))  # the synopsis: a word the command does not take (`step --contine`) is an error, never a silent plain run
         return 2
@@ -1160,7 +1918,7 @@ def main(argv):
         if verb != "close":
             print(f"close refused: step says {verb} ({why}), not close. Nothing written.")
             return 1
-    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--reported" in opts, "--alone" in opts, given.get("--home")),
+    out = {"step": lambda: step(root, feature, "--continue" in opts, "--peek" in opts, "--reported" in opts, given.get("--home")),
            "pending": lambda: pending(root, feature, rest[0], rest[1]),
            "answered": lambda: answered(root, feature),
            "session": lambda: session(root, feature, rest[0], rest[2] if len(rest) == 3 else None, "--wait" in opts),
@@ -1171,9 +1929,9 @@ def main(argv):
            "findings": lambda: findings(root, feature),
            "address": lambda: mark(root, feature, rest, "ADDRESSED"),
            "dispute": lambda: mark(root, feature, rest[:1], "DISPUTED", " ".join(rest[1:])),
-           "close": lambda: [(close(root, feature, rest[2:], rest[1]) if rest[:1] == ["-m"] and len(rest) > 1
-                             else close(root, feature, rest)) or "nothing to commit"],
-           "memory": lambda: memory_changes(root, feature)}[cmd]()
+           "close": lambda: close_command(root, feature, rest, "--others" in opts),
+           "memory": lambda: memory_changes(root, feature),
+           "branch": lambda: take_branch(root, feature, rest[0], rest[1] if len(rest) > 1 else None, "--base" in opts, "--current" in opts, message)}[cmd]()
     print("\n".join(out))
     return 0
 
@@ -1186,6 +1944,7 @@ def selftest():
     env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
     os.environ.update(env)
     os.environ.pop("HC_TERMINAL_ID", None)  # run from a terminal of the Herdr app: the plain launches are tested as they are elsewhere
+    os.environ.pop("CLAUDE_CODE_SESSION_ID", None)  # run from a session: the cases that need one set their own
 
     def write(root, files):
         for path, text in files.items():
@@ -1198,6 +1957,37 @@ def selftest():
         git(root, "add", "-A")
         git(root, "commit", "-qm", msg)
         return git(root, "rev-parse", "HEAD").strip()
+
+    def refused(fn, *args, **kw):
+        try:
+            fn(*args, **kw)
+        except SystemExit as e:
+            return str(e)
+        raise AssertionError(f"{fn.__name__} went through: {args} {kw}")
+
+    def task(value=""):
+        return "## Context\n**Satisfies**: REQ-1\n" + (f"**Repo**: {value}\n" if value else "") + "## Depends on\nNone\n"
+
+    def three_projects(two, more={}, web_work={}):
+        """A feature of `web` with three tasks done: its own, one in `api` (git), one in `plain` (no git), each on the
+        feature's branch; task 02's change in `api` is the caller's to write. `more`: files of the three from the start."""
+        web, api, plain = (os.path.join(two, n) for n in ("web", "api", "plain"))
+        f = ".ai/features/shop/"
+        write(two, {"web/src/a.js": "web\n", "api/src/a.js": "api\n", "plain/p.js": "p\n", **more})
+        for p in (web, api):
+            git(p, "init", "-qb", "main")
+        web_base, api_start = commit(web, "base"), commit(api, "base")
+        git(web, "switch", "-qc", "feat/shop")
+        git(api, "switch", "-qc", "feature/shop")
+        write(web, {".ai/projects.yml": "projects:\n  api:\n  plain:\n", **web_work,
+                    f + "SPEC.md": f"---\nfeature: shop\nstatus: approved\nbase: {web_base}\ncompleted: false\n---\n- REQ-1: x\n",
+                    f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n03-c: DONE\n",
+                    f + "tasks/01-a.md": task(), f + "tasks/02-b.md": task("api"), f + "tasks/03-c.md": task("plain"),
+                    f + "projects.txt": f"api: feature/shop {api_start}\nplain: -\n"})
+        record(web, "api", api)
+        record(web, "plain", plain)
+        commit(web, "task 01")
+        return web, api, plain, f, web_base, api_start
 
     with tempfile.TemporaryDirectory() as root:
         git(root, "init", "-qb", "main")
@@ -1218,9 +2008,9 @@ def selftest():
         r = scope(root, "f")
         assert r[0] == f"source: diff since base {base[:8]}", r
         assert "kept: 3 files · excluded: 5 under .ai/" in r, r
-        assert r[-3:] == ["  src/a.js", "  src/old.js", "  src/wip.js"], r  # deletion and .ai/ dropped, working tree in
+        assert r[r.index("files:") + 1:-1] == ["  src/a.js", "  src/old.js", "  src/wip.js"], r  # deletion and .ai/ dropped, working tree in
         assert "deleted: src/gone.js" in r, r  # out of the scope, still named: a deleted test is a finding
-        assert any("02-b (../other)" in l for l in r), r
+        assert "project: ../other · not on this computer: its changes are not in the scope" in r, r
         assert not any(RECIPE in l for l in r), r  # the untracked recipe a review left is not feature code
         os.remove(os.path.join(root, RECIPE, "SKILL.md"))
         write(root, {"src/名前.js": "n\n", "src/日本.js": "j\n"})  # git quotes non-ASCII names unless told not to
@@ -1242,9 +2032,9 @@ def selftest():
         write(root, {".ai/features/g/SPEC.md": f"---\nfeature: g\nbase: {head}\n---\n",
                      ".ai/features/g/tasks/01-x.md": "**Repo**: ../other\n"})
         r = scope(root, "g")
-        assert r[0].startswith("source: diff since base") and "kept: 0 files" in r[1], r  # satellite-only: no fall-through
+        assert r[0].startswith("source: diff since base") and "kept: 0 files" in r[2], r  # built elsewhere alone: no fall-through
         assert "changed lines: 0" in r, r  # an empty diff is 0, not a git failure
-        assert "changed lines: unknown (git failed)" in report(root, "x", [], 0, 0, "0000000", os.path.join(root, f)), "not 0 when git fails"
+        assert "changed lines: unknown (git failed)" in report(root, "x", [], 0, 0, "0000000", ([], 0, [])), "not 0 when git fails"
         # a base that is no commit never reaches git: as an option it would write the diff over a project file
         write(root, {".ai/features/g/SPEC.md": "---\nfeature: g\nbase: --output=src/app.js\n---\n"})
         r = scope(root, "g")
@@ -1270,7 +2060,7 @@ def selftest():
         r = scope(root, "f")
         assert r[0] == f"source: delta since review head {head[:8]}" and "tasks finished since: 02-b" in r, r
         assert "deleted: test/old.test.js" in r, r
-        assert "addressed findings: 1 (their unchanged files added: src/old.js)" in r and r[-2:] == ["  src/b.js", "  src/old.js"], r
+        assert "addressed findings: 1 (their unchanged files added: src/old.js)" in r and r[-3:-1] == ["  src/b.js", "  src/old.js"], r
         assert scope(root, "f", full=True)[0].startswith("source: diff since base"), "--full ignores the delta"
         write(root, {f + "REVIEW.md": rv.replace("status: x", "status: DRAFT\nhead: deadbeef")})
         assert "does not resolve" in scope(root, "f")[0]
@@ -1357,7 +2147,7 @@ def selftest():
         mark(root, "f", ["F-1"], "DISPUTED", "src/a.js:3 already rejects it")
         text = read(os.path.join(root, f + "REVIEW.md"))
         assert "### F-1 · must-fix · bug · a   [DISPUTED]\n**File**: `src/a.js:1`\n**Dispute**: src/a.js:3 already rejects it\n\n### F-2" in text, text
-        assert addressed_files(text) == ["src/a.js"] and disputed(text) == ["must-fix"]
+        assert addressed_files(text) == [("", "src/a.js")] and disputed(text) == ["must-fix"]
         assert findings(root, "f")[0] == "status: NEEDS-CHANGES · 2 open", "a dispute is open until the reviewer settles it"
         write(root, {f + "REVIEW.md": text.replace("   [DISPUTED]", "").replace("rejects it\n", "rejects it\n**Reply**: it does not\n")})
         assert mark(root, "f", ["F-1"], "DISPUTED", "again") == ["F-1 was confirmed by the reviewer after a dispute: apply it, or ask the user"]
@@ -1460,7 +2250,7 @@ def selftest():
         assert verdict(root, "g")[-1].startswith("feature approved"), verdict(root, "g")
         assert first() == "step: close", step(root, "g", peek=True)
         step(root, "g")  # a real step: the runs folder and the pointer's ignore line
-        assert read(os.path.join(root, ".ai/.gitignore")) == ".current-feature\n"
+        assert read(os.path.join(root, ".ai/.gitignore")) == ".current-feature\nprojects.local.yml\n"
         assert open(os.path.join(root, ".ai/.runs/.gitignore")).read() == "*\n"
         assert not git(root, "status", "--porcelain", "--", ".ai/.runs"), "the agents' messages are never committed"
         idx = os.path.join(root, ".git/index")  # a repository git cannot read is no "nothing to commit"
@@ -1753,13 +2543,6 @@ def selftest():
         runs = os.path.join(root, ".ai/.runs/h")
         files = lambda: [read(os.path.join(root, f + n)) for n in ("REVIEW.md", "SPEC.md")] + [read(os.path.join(runs, "verdicts"))]
 
-        def refused(fn, *args):
-            try:
-                fn(*args)
-            except SystemExit as e:
-                return str(e)
-            raise AssertionError(f"{fn.__name__} went through")
-
         rv = "---\nfeature: h\nstatus: NEEDS-CHANGES\n---\n**Findings**: x\n\n### F-1 · {} · bug · a\n\n### F-2 · nit · dead · b\n"
         write(root, {f + "progress.txt": "# Task Progress - h\n\n01-a: DONE\n02-b: DONE\n"})
         for head in ("### F-1 · Must-fix · bug · a", "### F1 · must-fix · bug · a", "#### F-1 · must-fix · bug · a"):
@@ -1818,40 +2601,27 @@ def selftest():
         write(root, {f + "REVIEW.md": "---\nstatus: APPROVED-WITH-NITS\n---\n### F-1 · Nit · dead · b\n"})
         assert findings(root, "h") == ["status: APPROVED-WITH-NITS · 1 open", "  F-1 · Nit · dead · b"], "findings still lists, never refuses"
 
-    with tempfile.TemporaryDirectory() as hub:  # a closed feature whose contract moved in the hub, on its own or under its epic
-        root, fe = os.path.join(hub, "app"), "app/.ai/features/"
-        hub = os.path.realpath(hub)
-        spec = "---\nfeature: {0}\nstatus: {1}\ncompleted: {2}\n{3}---\n"
-        write(hub, {".ai/projects.yml": "projects:\n  app:\n    path: app\n",
-                    ".ai/features/relay/UMBRELLA.md": "---\numbrella: relay\nversion: 1.1\nstatus: approved\n---\n",
-                    fe + "relay/EPIC.md": "---\nepic: relay\nversion: 1.0\nstatus: approved\numbrella: relay\numbrella-version: 1.0\n---\n",
-                    fe + "relay/STUB.md": "---\numbrella: relay\numbrella-version: 1.0\nstatus: stub\n---\n",
-                    fe + "relay-in/SPEC.md": spec.format("relay-in", "approved", "true", "epic: relay\nepic-version: 1.0\n"),
-                    fe + "solo/SPEC.md": spec.format("solo", "approved", "true", "umbrella: relay\numbrella-version: 1.0\n"),
-                    fe + "plain/SPEC.md": spec.format("plain", "approved", "true", "")})
-        moved = f"contract: contract v1.0, umbrella v1.1 in {hub}/.ai/features/relay/UMBRELLA.md"
-        assert step(root, "relay-in") == ["step: done", "why: closed", moved + " — through epic relay"], step(root, "relay-in")
-        assert step(root, "solo") == ["step: done", "why: closed", moved], step(root, "solo")
-        assert step(root, "plain") == ["step: done", "why: closed"], "no contract, no line"
-        assert step(root, "solo", reported=True)[0] == "step: review", "a report on a closed feature is reviewed, contract moved or not"
-        write(hub, {fe + "relay/EPIC.md": "---\nepic: relay\nversion: 1.1\nstatus: approved\numbrella: relay\numbrella-version: 1.1\n---\n"})
-        assert step(root, "relay-in") == ["step: done", "why: closed"], "the epic absorbed the contract: nothing owed by version"
-        write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", "draft", "false", "epic: relay\nepic-version: 1.0\n"),
-                    fe + "relay-in/progress.txt": "01-a: DONE\n", fe + "relay-in/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
-        assert step(root, "relay-in")[0] == "step: spec", "the feature the revision sent back starts from its spec, whatever was built"
-        assert step(root, "relay-in", reported=True) == step(root, "relay-in") + ["reported: ignored — the feature is not closed"], "an open feature keeps its move"
+    with tempfile.TemporaryDirectory() as root:  # a closed feature, and the artifacts an earlier release left: read by nobody
+        old = os.path.join(root, "project")
+        shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../skills/status/evals/files/earlier-release/project"), old)
+        assert step(old, "shipped") == ["step: done", "why: closed"], step(old, "shipped")
+        assert step(old, "shipped", reported=True)[0] == "step: review", "a report on a closed feature is reviewed"
+        out = step(old, "track", peek=True)
+        assert out[0] == "step: dev 02-b" and out[-1] == "reviews not approved in a row: 0", out
+        write(old, {".ai/features/track/progress.txt": "01-a: DONE\n02-b: DONE\n", ".ai/features/track/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
+        closing = step(old, "track", peek=True)
+        assert closing == ["step: close", "why: the review approved every task"], closing
+        assert step(old, "track", peek=True, reported=True) == closing + ["reported: ignored — the feature is not closed"], "an open feature keeps its move"
+        for status in ("superseded\nsuperseded-by: next", "draft"):  # closed stays closed whatever its status
+            write(old, {".ai/features/shipped/SPEC.md": f"---\nfeature: shipped\nstatus: {status}\ncompleted: true\n---\n"})
+            assert step(old, "shipped") == ["step: done", "why: closed"], step(old, "shipped")
 
-    with tempfile.TemporaryDirectory() as two:  # work across two neighbours, no hub: the closed part names the next one
+    with tempfile.TemporaryDirectory() as two:  # a feature of another project than the session's: its agents run there
         two = os.path.realpath(two)
         web, api = os.path.join(two, "web"), os.path.join(two, "api")
-        part = "---\nfeature: track\nstatus: approved\ncompleted: {0}\numbrella: track\numbrella-version: 1.0\numbrella-home: {1}\n---\n"
-        write(two, {"web/.ai/projects.yml": "projects:\n  web:\n    path: .\n  api:\n    path: ../api\n",
-                    "web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
-                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n",
-                    "web/.ai/features/track/SPEC.md": part.format("false", "."),
-                    "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
-        assert step(api, "track") == ["step: done", "why: closed", f"umbrella: next web · {web}"], step(api, "track")
-        assert step(web, "track", peek=True)[0] == "step: plan", "the next part runs its own loop, from the same session"
+        write(two, {"web/.ai/features/track/SPEC.md": "---\nfeature: track\nstatus: approved\ncompleted: false\n---\n",
+                    "api/.ai/.language": "en\n"})
+        assert step(web, "track", peek=True)[0] == "step: plan"
         assert not any(l.startswith("launch:") for l in step(web, "track", peek=True, home=web)), "the session's own project: an agent of the session"
         cfg2 = os.path.join(two, "cfg")
         fake = os.path.join(two, "bin/claude")
@@ -1897,68 +2667,289 @@ def selftest():
         os.environ.pop("CLAUDE_CONFIG_DIR")
         os.environ["PATH"] = path_was
         shutil.rmtree(os.path.join(web, ".ai/.runs"))
-        write(two, {"api/.ai/features/track/SPEC.md": part.format("false", "../web")})
-        assert step(web, "track", peek=True)[-1] == f"umbrella: waits on api · {api}" and "umbrella" not in " ".join(step(api, "track", peek=True))
-        assert step(web, "track")[-1] == f"umbrella: waits on api · {api}" and step(web, "track", peek=True)[-1] == f"umbrella: waits on api · {api}", "a step without --alone records no answer"
-        shutil.rmtree(os.path.join(web, ".ai/.runs"))
-        assert "umbrella" not in " ".join(step(web, "track", alone=True)) and "umbrella" not in " ".join(step(web, "track", peek=True)), "--alone: asked once"
-        shutil.rmtree(os.path.join(web, ".ai/.runs"))
-        write(two, {"api/.ai/features/track/SPEC.md": part.format("true", "../web"),  # web approved and waiting for its close, api open
-                    "web/.ai/features/track/progress.txt": "01-a: DONE\n", "web/.ai/features/track/tasks/01-a.md": "# Task 01\n## Depends on\nNone\n",
-                    "web/.ai/features/track/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
-        write(two, {"web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
-                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | web | x | x | none |\n| 2 | api | x | x | web |\n",
-                    "api/.ai/features/track/SPEC.md": part.format("false", "../web")})
-        closing = step(web, "track", peek=True)
-        assert closing[0] == "step: close" and "umbrella" not in " ".join(closing), closing  # its own close first, no question
-        write(two, {"web/.ai/features/track/UMBRELLA.md": "---\numbrella: track\nversion: 1.0\nstatus: approved\n---\n## Slices\n"
-                    "| # | Project | Mission | Owns | Depends on |\n|---|---|---|---|---|\n| 1 | api | x | x | none |\n| 2 | web | x | x | api |\n",
-                    "api/.ai/features/track/SPEC.md": part.format("true", "../web")})
-        live = step(web, "track", peek=True)  # web is the last part to close, api closed on the same contract: every part runs together first
-        assert live[:3] == ["step: close", "model: opus", "effort: high"] and "agent: sdd:integrator" in live, live
-        assert "run file: .ai/.runs/track/umbrella-check.md" in live and any(l.startswith("timer:") for l in live), live
-        assert f"job: Umbrella live check: {web}/.ai/features/track/UMBRELLA.md. Parts: api · {api}, web · {web}." in live, live
-        assert any(l.startswith("launch: ") for l in step(web, "track", peek=True, home=api)), "a launch like any other: a session there when it can"
-        assert step(web, "track")[2] == "effort: high" and step(web, "track", peek=True)[1] == "model: opus", "launched, not run yet: launched again"
-        write(web, {".ai/.runs/track/umbrella-check.md": "## Outcome\n"})
-        closes = ["step: close", "why: the review approved every task"]
-        assert step(web, "track") == closes, "the check ran: once per close"
-        # The check found a broken exchange: the part closing now takes the report too, and a review that finds nothing closes it.
-        rep = step(web, "track", reported=True)
-        assert rep[:2] == ["step: review", "model: opus"] and "job: Review pass 1. Reported problems: .ai/.runs/track/reported.md" in rep, rep
-        assert not any(l.startswith("reported:") for l in rep) and "why: problems reported on the feature at its close" in rep, rep
-        assert step(web, "track") == closes, "nothing held: REVIEW.md still APPROVED, the close goes on without a second check"
-        # A part the check reopened and closed again: every part's commit moved since the check, so it runs again.
-        for p in (api, web):
-            git(p, "init", "-qb", "main")
-            commit(p, "part")
-        approved = lambda: write(web, {".ai/features/track/REVIEW.md": f"---\nstatus: APPROVED\nhead: {git(web, 'rev-parse', 'HEAD').strip()}\n---\n"})
-        approved()
-        assert "agent: sdd:integrator" in step(web, "track"), "new commits since the check: it runs again"
-        assert step(web, "track") == closes, "same commits: once"
-        write(web, {".ai/features/track/REVIEW.md": "---\nstatus: x\n---\n**Findings**: ?\n\n### F-1 · must-fix · bug · wrong field sent\n**File**: `src/a.js:1`\n"})
-        assert verdict(web, "track")[0].startswith("status: NEEDS-CHANGES") and step(web, "track", peek=True)[0] == "step: fix", "a problem that holds reopens the part at its close"
-        write(web, {"src/a.js": "fixed\n"})
-        commit(web, "fix")
-        approved()
-        assert "agent: sdd:integrator" in step(web, "track"), "the reopened part approved again at a new commit: the check runs again"
-        write(web, {".ai/.runs/track/umbrella-check.md": "## Outcome\n"})
-        assert step(web, "track") == closes
-        write(api, {"src/b.js": "fixed\n"})
-        commit(api, "fix")
-        assert "agent: sdd:integrator" in step(web, "track"), "another part closed again since: the check runs again"
-        for p in (api, web):
-            shutil.rmtree(os.path.join(p, ".git"))
-        write(web, {".ai/features/track/REVIEW.md": "---\nstatus: APPROVED\n---\n"})
-        shutil.rmtree(os.path.join(web, ".ai/.runs"))
-        for gone in ("progress.txt", "tasks/01-a.md", "REVIEW.md"):
-            os.remove(os.path.join(web, ".ai/features/track", gone))
         assert pulse(web, "track")[-1].startswith("timer:"), "pulse on a neighbour's root"
-        write(two, {"web/.ai/features/track/SPEC.md": part.format("true", ".")})
-        assert step(api, "track") == step(web, "track") == ["step: done", "why: closed"], "every part closed: nothing next"
-        for status in ("superseded\nsuperseded-by: relay-out", "draft"):  # closed stays closed whatever its status
-            write(hub, {fe + "relay-in/SPEC.md": spec.format("relay-in", status, "true", "epic: relay\nepic-version: 1.1\n")})
-            assert step(root, "relay-in") == ["step: done", "why: closed"], step(root, "relay-in")
+
+    with tempfile.TemporaryDirectory() as two:  # a task whose code lives in another project: its agent runs there
+        two = os.path.realpath(two)
+        web, api, cfg, bin_ = (os.path.join(two, n) for n in ("web", "billing app", "cfg", "bin"))
+        f = ".ai/features/shop/"
+        hc_state = os.path.join(two, "hc.json")
+        write(two, {"web/" + f + "SPEC.md": "---\nfeature: shop\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                    "web/" + f + "progress.txt": "# Task Progress - shop\n\n01-a: TODO\n",
+                    "web/" + f + "tasks/01-a.md": task("billing app"),
+                    "web/.ai/projects.yml": "projects:\n  billing app:\n    repo: acme/billing\n  web:\n    repo: acme/web\n",
+                    "billing app/.mcp.json": "{}", "bin/claude": "#!/bin/sh\n", "bin/hc": FAKE_HC,
+                    "cfg/settings.json": '{"permissions": {"defaultMode": "auto"}}'})
+        for p, repo in ((web, "acme/web"), (api, "acme/billing")):
+            git(p, "init", "-qb", "main")
+            git(p, "remote", "add", "origin", f"git@github.com:{repo}.git")
+        for b in ("claude", "hc"):
+            os.chmod(os.path.join(bin_, b), 0o755)
+        fake = os.path.join(bin_, "claude")
+        path_was = os.environ.get("PATH", "")
+        os.environ.update(CLAUDE_CONFIG_DIR=cfg, CLAUDE_CODE_SESSION_ID="go-session", PATH=bin_ + os.pathsep + path_was)
+        local = os.path.join(web, ".ai/projects.local.yml")
+        there = f"repo: billing app · {api}"
+        commit(api, "base")
+        assert step(web, "shop", peek=True)[0] == "step: branch" and not os.path.exists(local), "its start first"
+        take_branch(web, "shop", "billing app", "feature/shop")
+        os.remove(local)
+        peeked = step(web, "shop", peek=True)
+        assert peeked[0] == "step: dev 01-a" and there in peeked and peeked[-2:] == ["launch: session", "runs there: .mcp.json (its MCP servers)"], peeked
+        assert not os.path.exists(local) and not os.path.exists(os.path.join(web, ".ai/.runs")), "peek writes nothing"
+        inside = step(web, "shop", peek=True, home=api)
+        assert there in inside and not any(l.startswith("launch:") for l in inside), "go's session is in that project: its own agent"
+        out = step(web, "shop", home=web)
+        assert there in out and "billing app:" in read(local), "found beside the project: remembered"
+        sid = next(l for l in out if l.startswith("launch: session ")).split()[-1]
+        cmd = next(l for l in out if l.startswith("command: "))[9:]
+        runs = os.path.join(web, ".ai/.runs/shop")
+        q = lambda name: shlex.quote(os.path.join(runs, name))
+        assert cmd.startswith(f"cd {shlex.quote(api)} && {fake} -p \"$(cat {q('dev-01.brief')})\" --agent sdd:developer"), cmd
+        assert f" --add-dir {web} --session-id {sid} " in cmd and cmd.endswith(f"> {q('dev-01.out')} 2> {q('dev-01.err')}"), cmd
+        assert read(os.path.join(runs, "dev-01.brief")) == (f"Plugin: {PLUGIN}\nProject: {web}\nRepo: billing app · {api}\nFeature: shop\n"
+                                                            "Language: en\nRun file: .ai/.runs/shop/dev-01.md\n\nTask: 01-a\n")
+        assert not os.path.exists(os.path.join(api, ".ai")), "run files and progress stay in the starting project"
+        resumed_ = pending(web, "shop", sid, ".ai/.runs/shop/dev-01.md")[1]  # the answer goes back into the same session, there
+        assert resumed_.startswith(f"resume: cd {shlex.quote(api)} && {fake} -p \"$(cat {q('answer.md')} 2>/dev/null || cat {q('answered.md')})\" -r {sid} "), resumed_
+        assert f" --add-dir {web} " in resumed_ and resumed_.endswith(f"> {q('dev-01.out')} 2> {q('dev-01.err')}"), resumed_
+        assert step(web, "shop", home=web)[0] == "step: question", "no second agent for the task"
+        answered(web, "shop")
+        stamp = lambda m: f"2000-01-02T00:{m}:00.000Z"
+        write(cfg, {f"projects/billing/{sid}.jsonl": json.dumps({"type": "user", "timestamp": stamp("00"), "message": {"content": "Plugin: /p"}}) + "\n"})
+        seen = pulse(web, "shop", datetime.datetime(2000, 1, 2, 0, 20, tzinfo=datetime.timezone.utc))
+        assert seen[1].startswith("developer · session in billing app · running 20 min"), seen
+
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
+        os.environ.update(HC_TERMINAL_ID="t1", FAKE_HC=hc_state)
+        out = step(web, "shop", home=web)
+        sid = next(l for l in out if l.startswith("launch: session ")).split()[-1]
+        done = {"reason": "status", "status": "done", "turn": 1, "write": {os.path.join(web, ".ai/.runs/shop/dev-01.md"): "## Outcome\n"}}
+        flags = lambda call: (call[call.index("--cwd") + 1], call[call.index("--add-dir") + 1], call[call.index("--add-dir") + 2])
+        for answer, gone in ((None, False), ("Answer: a", True)):  # launched, then resumed in a new terminal
+            write(two, {"hc.json": json.dumps({"gone": gone, "waits": [dict(done, write=dict(done["write"]))]})})
+            assert session(web, "shop", sid, answer) == ["session: done · .ai/.runs/shop/dev-01.md"]
+            call = next(c for c in json.loads(read(hc_state))["log"] if c[0] == "run")
+            assert flags(call) == (api, web, "--plugin-dir"), call
+            os.remove(os.path.join(web, ".ai/.runs/shop/dev-01.md"))
+        assert launched(web, "shop")[sid][7] == "billing app", "the name, not the folder"
+        for k in ("HC_TERMINAL_ID", "FAKE_HC"):
+            os.environ.pop(k)
+
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
+        write(web, {f + "tasks/01-a.md": task("web")})
+        own = step(web, "shop", peek=True, home=web)
+        assert not any(l.startswith(("repo:", "launch:")) for l in own), "the project itself: built as before"
+        write(web, {f + "tasks/01-a.md": task("`../billing app`")})  # a plan that names the other project by path
+        assert f"repo: ../billing app · {api}" in step(web, "shop", peek=True, home=web), "built the same, without planning again"
+        write(web, {f + "tasks/01-a.md": task("../nowhere")})
+        lost = step(web, "shop", home=web)
+        assert lost[0] == "step: stop" and "../nowhere" in lost[1], lost
+        write(web, {f + "tasks/01-a.md": task("billing app")})
+        os.rename(api, os.path.join(two, "cfg/moved"))
+        for _ in range(2):  # asking where it is never counts as a run that changed nothing
+            lost = step(web, "shop", home=web)
+            assert lost[0] == "step: locate" and "billing app" in lost[1] and lost[2].endswith(f"--root {web} path 'billing app' FOLDER`, then step again"), lost
+        os.environ.pop("CLAUDE_CONFIG_DIR")
+        os.environ["PATH"] = path_was
+
+    with tempfile.TemporaryDirectory() as two:  # another project: the feature's branch there before anything runs in it
+        two = os.path.realpath(two)
+        web, api, plain, hub = (os.path.join(two, n) for n in ("web", "api", "plain", "hub.git"))
+        f = ".ai/features/shop/"
+        write(two, {"web/src/w.js": "w\n", "api/src/a.js": "a\n", "plain/p.js": "p\n"})
+        for p in (web, api):
+            git(p, "init", "-qb", "main")
+            commit(p, "base")
+        main_sha = git(api, "rev-parse", "HEAD").strip()
+        git(web, "switch", "-qc", "feat/shop")
+        write(web, {".ai/projects.yml": "projects:\n  api:\n  plain:\n", "staged.js": "mine\n",
+                    f + "SPEC.md": "---\nfeature: shop\nstatus: approved\ncompleted: false\n---\n- REQ-1: x\n",
+                    f + "progress.txt": "# Task Progress - shop\n\n01-a: TODO\n", f + "tasks/01-a.md": task("api")})
+        git(web, "add", "staged.js")
+        record(web, "api", api)
+        record(web, "plain", plain)
+        now_on = lambda p: git(p, "branch", "--show-current").strip()
+        listing = os.path.join(web, f + "projects.txt")
+
+        stops = lambda *a, **kw: refused(take_branch, *a, **kw)
+        first = step(web, "shop", peek=True, home=web)
+        assert first[:4] == ["step: branch", "why: task 01-a lives in api, where the feature has no branch yet",
+                             f"repo: api · {api}", "state: new · on main"], first
+        assert first[4].startswith("then: ") and f" branch api BRANCH --root {web} --feature shop" in first[4], first
+        assert not os.path.exists(os.path.join(web, ".ai/.runs")) and not os.path.exists(listing), "peek writes nothing"
+        assert step(web, "shop", home=web)[0] == "step: branch" and now_on(api) == "main", "step itself moves nothing"
+
+        # the user's uncommitted changes: nothing moves
+        write(api, {"src/a.js": "the user's\n"})
+        dirty_ = step(web, "shop", home=web)
+        assert dirty_[0] == "step: branch" and dirty_[3] == "state: uncommitted changes · on main" and "ask the user" in dirty_[4], dirty_
+        assert "uncommitted changes" in stops(web, "shop", "api", "feature/shop")
+        assert now_on(api) == "main" and read(os.path.join(api, "src/a.js")) == "the user's\n" and not os.path.exists(listing)
+        git(api, "checkout", "--", ".")
+        assert "a branch of its own" in stops(web, "shop", "api", current=True), "never the long-lived one"
+
+        # a branch with open work there: a new one from the base, or that one — the user's choice
+        git(api, "switch", "-qc", "feat/other")
+        write(api, {"src/other.js": "o\n"})
+        other_sha = commit(api, "other work")
+        opened = step(web, "shop", home=web)
+        assert opened[3] == "state: open work · on feat/other, base main" and " branch api BRANCH --base " in opened[4] and " branch api --current " in opened[4], opened
+        assert "open work" in stops(web, "shop", "api", "feature/shop") and now_on(api) == "feat/other"
+        assert "not a name" in stops(web, "shop", "api", "main") and "not a name" in stops(web, "shop", "api", "a..b")
+        assert take_branch(web, "shop", "api", current=True)[0] == f"branch: feat/other, the current one, is the feature's in api · from {other_sha[:8]}"
+        assert read(listing) == f"api: feat/other {other_sha}\n", read(listing)
+        git(web, "reset", "-q", "--soft", "HEAD~1")
+        os.remove(listing)
+        git(web, "restore", "--staged", ".ai")
+
+        # a commit of the starting project that fails records nothing
+        write(web, {".git/hx/pre-commit": "#!/bin/sh\nexit 1\n"})
+        os.chmod(os.path.join(web, ".git/hx/pre-commit"), 0o755)
+        git(web, "config", "core.hooksPath", ".git/hx")
+        assert "`git commit`" in stops(web, "shop", "api", "feature/shop", base=True) and not os.path.exists(listing)
+        assert now_on(api) == "feature/shop" and git(api, "rev-parse", "HEAD").strip() == main_sha, "created from the base, not from the open work"
+        git(web, "config", "--unset", "core.hooksPath")
+        git(web, "reset", "-q", "--", ".ai")
+        git(api, "switch", "-q", "feat/other")
+
+        # run again: recorded, and committed with the spec and the plan: nothing else goes in
+        assert take_branch(web, "shop", "api", "feature/shop", base=True)[0] == f"branch: feature/shop was already there, the feature's in api · from {main_sha[:8]}"
+        assert now_on(api) == "feature/shop"
+        assert read(listing) == f"api: feature/shop {main_sha}\n", read(listing)
+        assert git(web, "log", "-1", "--format=%s").strip() == "chore(shop): record the start in api"
+        in_head = git(web, "show", "--name-only", "--format=", "HEAD").split()
+        assert {f + "SPEC.md", f + "tasks/01-a.md", f + "projects.txt", ".ai/projects.yml", ".ai/.gitignore"} <= set(in_head), in_head
+        assert "staged.js" not in in_head and git(web, "status", "--porcelain").strip() == "A  staged.js", git(web, "status", "--porcelain")
+        assert step(web, "shop", peek=True, home=web)[0] == "step: dev 01-a"
+
+        # on another branch there: no agent of any kind before the way back
+        git(api, "switch", "-q", "main")
+        away = step(web, "shop", home=web)
+        assert away[:4] == ["step: branch", "why: the feature's branch in api is not the one checked out", f"repo: api · {api}",
+                            "state: switch · on main, the feature's branch is feature/shop"], away
+        assert f" branch api --root {web} " in away[4], away
+        write(web, {f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n"})
+        assert step(web, "shop", peek=True)[0] == "step: branch", "the review too"
+        pending(web, "shop", "s1", f + "none.md")
+        assert step(web, "shop", peek=True)[0] == "step: branch", "and before an agent's question is answered"
+        answered(web, "shop")
+        write(web, {f + "progress.txt": "# Task Progress - shop\n\n01-a: TODO\n"})
+        write(api, {"src/a.js": "the user's\n"})
+        assert step(web, "shop", home=web)[3] == "state: uncommitted changes · on main"
+        assert "uncommitted changes" in stops(web, "shop", "api") and now_on(api) == "main"
+        git(api, "checkout", "--", ".")
+        assert "is feature/shop" in stops(web, "shop", "api", "feature/else")
+        assert take_branch(web, "shop", "api") == ["branch: feature/shop checked out again in api"] and now_on(api) == "feature/shop"
+        write(api, {"src/a.js": "half a task\n"})
+        assert step(web, "shop", peek=True, home=web)[0] == "step: dev 01-a", "on its branch, changes are the task's own"
+        git(api, "checkout", "--", ".")
+
+        # a branch of that name already there: reused, from where it forked
+        shutil.rmtree(os.path.join(web, ".ai/.runs"))
+        os.remove(listing)
+        git(api, "switch", "-q", "feature/shop")
+        write(api, {"src/b.js": "b\n"})
+        commit(api, "work of the feature")
+        git(api, "switch", "-q", "main")
+        assert take_branch(web, "shop", "api", "feature/shop")[0] == f"branch: feature/shop was already there, the feature's in api · from {main_sha[:8]}"
+        assert now_on(api) == "feature/shop" and read(listing) == f"api: feature/shop {main_sha}\n"
+
+        # a new clone of both: the branch comes from the remote, and the first task not done is next
+        git(two, "init", "-q", "--bare", hub + "/web")
+        git(two, "init", "-q", "--bare", hub + "/api")
+        for p, n in ((web, "web"), (api, "api")):
+            git(p, "remote", "add", "origin", os.path.join(hub, n))
+        write(web, {f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: TODO\n", f + "tasks/02-b.md": task("api")})
+        git(web, "add", ".ai")
+        git(web, "commit", "-qm", "task 01")
+        git(web, "push", "-q", "origin", "feat/shop", "main")
+        git(api, "push", "-q", "origin", "main")
+        web2, api2 = os.path.join(two, "clone/web"), os.path.join(two, "clone/api")
+        git(two, "clone", "-qb", "feat/shop", os.path.join(hub, "web"), web2)
+        git(two, "clone", "-qb", "main", "--single-branch", os.path.join(hub, "api"), api2)
+        record(web2, "api", api2)
+        gone = step(web2, "shop", home=web2)
+        assert gone[0] == "step: branch" and gone[3] == "state: missing here · on main, the feature's branch is feature/shop", gone
+        assert "has to push it" in stops(web2, "shop", "api") and now_on(api2) == "main", "never published"
+        git(api2, "remote", "set-url", "origin", os.path.join(two, "nowhere"))
+        unreachable = stops(web2, "shop", "api")
+        assert "could not be reached" in unreachable and "push it" not in unreachable, unreachable
+        git(api2, "remote", "set-url", "origin", os.path.join(hub, "api"))
+        git(api, "push", "-q", "origin", "feature/shop")
+        assert take_branch(web2, "shop", "api") == ["branch: feature/shop taken from origin and checked out in api"]
+        assert now_on(api2) == "feature/shop" and read(os.path.join(api2, "src/b.js")) == "b\n"
+        assert step(web2, "shop", peek=True, home=web2)[0] == "step: dev 02-b", step(web2, "shop", peek=True, home=web2)
+
+        # the other computer builds on the branch and publishes: here it is already there, and behind
+        def published(path):
+            write(api2, {path: "there\n"})
+            commit(api2, "built there")
+            git(api2, "push", "-q", "origin", "feature/shop")
+
+        published("src/c.js")
+        os.environ["CLAUDE_CODE_SESSION_ID"] = "s2"
+        late = step(web, "shop", peek=True, home=web)
+        assert late[:2] == ["step: branch", "why: the feature's branch in api has not been read from its remote in this session, or the feature moved on since"], late
+        assert take_branch(web, "shop", "api") == ["branch: feature/shop already checked out in api",
+                                                   "branch: feature/shop in api brought up to origin: 1 new commit(s)"]
+        assert read(os.path.join(api, "src/c.js")) == "there\n" and step(web, "shop", peek=True, home=web)[0] == "step: dev 02-b"
+        # the session stays open while the other computer finishes a task, and only the feature's project is pulled
+        published("src/c2.js")
+        kept = {p: read(os.path.join(web, f + p)) for p in ("progress.txt", "REVIEW.md")}
+        write(web, {f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n03-c: TODO\n", f + "tasks/03-c.md": task("api")})
+        later = step(web, "shop", peek=True, home=web)
+        assert later[:2] == late[:2], later
+        assert take_branch(web, "shop", "api")[1] == "branch: feature/shop in api brought up to origin: 1 new commit(s)"
+        assert step(web, "shop", peek=True, home=web)[0] == "step: dev 03-c", step(web, "shop", peek=True, home=web)
+        write(web, {f + "progress.txt": kept["progress.txt"]})
+        os.remove(os.path.join(web, f + "tasks/03-c.md"))
+        os.environ.pop("CLAUDE_CODE_SESSION_ID")
+
+        # a remote ref already ahead is enough, whatever the session; uncommitted or diverged, nothing moves
+        published("src/d.js")
+        git(api, "fetch", "-q", "origin")
+        behind = step(web, "shop", peek=True, home=web)
+        assert behind[:2] == ["step: branch", "why: the feature's branch in api is behind its remote"], behind
+        write(api, {"src/c.js": "half\n"})
+        assert "uncommitted changes" in stops(web, "shop", "api") and not os.path.exists(os.path.join(api, "src/d.js"))
+        commit(api, "built here too")
+        assert "has commits the other lacks" in stops(web, "shop", "api") and not os.path.exists(os.path.join(api, "src/d.js"))
+        git(api, "reset", "-q", "--hard", "HEAD~1")
+        git(api, "remote", "set-url", "origin", os.path.join(two, "nowhere"))
+        offline = take_branch(web, "shop", "api")
+        assert "could not be read from its remote" in offline[1] and offline[2].endswith("brought up to origin: 1 new commit(s)"), offline
+        git(api, "remote", "set-url", "origin", os.path.join(hub, "api"))
+
+        # not a repository: listed without a branch, and built all the same
+        write(web, {f + "tasks/02-b.md": task("plain")})
+        bare = step(web, "shop", peek=True, home=web)
+        assert bare[0] == "step: branch" and bare[3] == "state: no git repository", bare
+        assert take_branch(web, "shop", "plain")[0] == "branch: none in plain, not a git repository: its tasks are built without commits"
+        assert read(listing).endswith("plain: -\n") and step(web, "shop", peek=True, home=web)[0] == "step: dev 02-b"
+
+        # a folder of this same repository: the feature's branch is the one there
+        os.makedirs(os.path.join(web, "sub"))
+        write(web, {".ai/projects.yml": "projects:\n  api:\n  plain:\n  sub:\n", f + "tasks/02-b.md": task("sub")})
+        record(web, "sub", os.path.join(web, "sub"))
+        assert step(web, "shop", peek=True, home=web)[0] == "step: dev 02-b"
+        assert take_branch(web, "shop", "sub", "feature/sub")[0].startswith("branch: none") and now_on(web) == "feat/shop"
+
+        # nothing open there (a branch already merged): the new one starts from the base that moves, not one left behind
+        git(api, "branch", "dev", main_sha)
+        git(api, "switch", "-qc", "old", main_sha)
+        git(api, "switch", "-q", "main")
+        write(api, {"src/m.js": "m\n"})
+        os.environ["GIT_COMMITTER_DATE"] = "2099-01-01T00:00:00Z"
+        newer = commit(api, "main moved on")
+        os.environ.pop("GIT_COMMITTER_DATE")
+        git(api, "switch", "-q", "old")
+        write(web, {".ai/features/next/SPEC.md": "---\nfeature: next\n---\n"})
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            assert main(["branch", "api", "feature/next", "-m", "feat(next): start in api", "--root", web, "--feature", "next"]) == 0
+            assert main(["branch", "--root", web, "--feature", "next"]) == 2, "no project named"
+        assert said.getvalue().startswith(f"branch: feature/next created, the feature's in api · from {newer[:8]}\n"), said.getvalue()
+        assert git(web, "log", "-1", "--format=%s").strip() == "feat(next): start in api"
 
     with tempfile.TemporaryDirectory() as root:  # a review that leaves only nits: their fixes get a light verification
         git(root, "init", "-qb", "main")
@@ -2098,6 +3089,97 @@ def selftest():
             os.remove(os.path.join(root, ".ai/.runs/" + ft + "/nits-done"))
             assert step(root, ft, peek=True)[0] == "step: review", "no list and no diff: git cannot tell"
 
+    with tempfile.TemporaryDirectory() as two:  # one review for every project of the feature
+        two = os.path.realpath(two)
+        web, api, plain, f, _, api_start = three_projects(two, {"api/src/gone.js": "g\n"}, {"src/w.js": "new\n"})
+        write(api, {"src/a.js": "api 2\n"})
+        os.remove(os.path.join(api, "src/gone.js"))
+        api_sha = commit(api, "task 02")
+
+        # the files of every project, each under its name and relative to its own repository
+        r = scope(web, "shop")
+        assert "this project: web" in r and "changed lines: 4" in r, r  # 1 here, 3 there
+        at = r.index(f"project: api · {api} · since its start {api_start[:8]} · 1 files · 3 changed lines")
+        assert r[r.index("files:") + 1:at] == ["  src/w.js"] and r[at + 1:at + 3] == ["  deleted: src/gone.js", "  src/a.js"], r
+        assert r[-1] == f"project: plain · {plain} · no git repository: read the files the map sections of its tasks name (03-c), and say so in the review", r
+
+        # the approval holds for the commits it saw, in every project
+        finding = lambda n, sev, repo, path: f"### F-{n} · {sev} · bug · broken\n" + (f"**Repo**: {repo}\n" if repo else "") + f"**File**: `{path}:1`\n\n"
+        review = lambda *found: write(web, {f + "REVIEW.md": "---\nfeature: shop\nstatus: x\n---\n**Findings**: ?\n\n" + "".join(found)})
+        review()
+        assert verdict(web, "shop")[0].startswith("status: APPROVED")
+        assert f'\nproject-heads: {{"api": "{api_sha}"}}\n' in read(os.path.join(web, f + "REVIEW.md"))
+        assert step(web, "shop", peek=True)[0] == "step: close", step(web, "shop", peek=True)
+        git(api, "switch", "-q", "main")
+        assert facts(web, "shop")["move"][0] == "close", "the branch's commit counts, not what is checked out"
+        git(api, "switch", "-q", "feature/shop")
+        git(api, "commit", "-qm", "after the approval", "--allow-empty")
+        assert step(web, "shop", peek=True)[0] == "step: review", "a commit there the review never saw"
+
+        # a fix per project, then one review
+        review(finding(1, "should-fix", "", "src/a.js"), finding(2, "must-fix", "api", "src/a.js"), finding(3, "nit", "", "src/w.js"), finding(4, "nit", "api", "src/a.js"))
+        verdict(web, "shop")
+        r = step(web, "shop", peek=True)
+        assert r[:5] == ["step: fix", "model: sonnet", "effort: medium", "why: a must-fix is open", "open: F-1, F-2, F-3, F-4"], r
+        assert "job: Fix the open review findings: F-1, F-3." in r and not any(l.startswith("repo: ") for l in r), r
+        mark(web, "shop", ["F-1", "F-3"], "ADDRESSED")
+        r = step(web, "shop", peek=True, home=web)
+        assert r[2] == "effort: high" and f"repo: api · {api}" in r and "job: Fix the open review findings in api: F-2, F-4." in r, r
+        assert any(l.startswith("launch: ") for l in r), "its fix runs as a session in that project"
+        mark(web, "shop", ["F-2", "F-4"], "ADDRESSED")
+        assert step(web, "shop", peek=True)[0] == "step: review"
+        review(finding(1, "nit", "apj", "src/a.js"))
+        verdict(web, "shop")
+        assert step(web, "shop", peek=True)[:2] == ["step: stop", "why: finding F-1 is in apj, which is neither a listed project nor a folder on this "
+                                                    "computer — list it with projects.py, or fix its **Repo** line"]
+
+        # only nits: a light verification while no project changed beyond the files of their findings
+        os.remove(os.path.join(web, f + "tasks/03-c.md"))  # a project without git cannot tell what changed
+        write(web, {f + "projects.txt": f"api: feature/shop {api_start}\n",
+                    f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n"})
+        commit(web, "two tasks")
+        shutil.rmtree(os.path.join(web, ".ai/.runs"), ignore_errors=True)
+        review(finding(1, "nit", "api", "src/a.js"))
+        assert verdict(web, "shop")[-1].startswith("nits only:")
+        seen = git(api, "rev-parse", "HEAD").strip()
+        write(api, {"src/a.js": "api 3\n"})
+        commit(api, "fix")
+        mark(web, "shop", ["F-1"], "ADDRESSED")
+        assert step(web, "shop", peek=True)[0] == "step: verify", step(web, "shop", peek=True)
+        r = scope(web, "shop")
+        at = r.index(f"project: api · {api} · since the review's {seen[:8]} · 1 files · 2 changed lines")
+        assert r[at + 1:] == ["  src/a.js"] and "  src/a.js" not in r[:at], r
+        write(web, {"src/a.js": "the same path, this project's\n"})
+        r = step(web, "shop", peek=True)
+        assert r[0] == "step: review" and r[3].endswith("changed beyond the nits' files: src/a.js"), r
+        git(web, "checkout", "--", "src/a.js")
+        write(api, {"src/new.js": "n\n"})
+        r = step(web, "shop", peek=True)
+        assert r[0] == "step: review" and r[3].endswith("changed beyond the nits' files: api: src/new.js"), r
+        os.remove(os.path.join(api, "src/new.js"))
+
+        # a plan from before the starts: nothing says what changed there, the map does
+        os.remove(os.path.join(web, f + "projects.txt"))
+        write(web, {f + "REVIEW.md": "---\nfeature: shop\nstatus: x\n---\n"})
+        r = scope(web, "shop")
+        assert r[-1] == f"project: api · {api} · no start recorded: read the files the map sections of its tasks name (02-b), and say so in the review", r
+
+    with tempfile.TemporaryDirectory() as top:  # a project that is another folder of the same repository
+        top = os.path.realpath(top)
+        web, api, f = os.path.join(top, "web"), os.path.join(top, "api"), ".ai/features/shop/"
+        git(top, "init", "-qb", "main")
+        write(top, {"web/.ai/projects.yml": "projects:\n  api:\n", "api/a.js": "a\n"})
+        base = commit(top, "base")
+        record(web, "api", api)
+        write(top, {"web/" + f + "SPEC.md": f"---\nfeature: shop\nbase: {base}\n---\n", "web/" + f + "tasks/01-a.md": "**Repo**: api\n", "api/a.js": "b\n"})
+        commit(top, "task 01")
+        r = scope(web, "shop")
+        assert r[-2:] == [f"project: api · {api} · since base {base[:8]} · 1 files · 2 changed lines", "  a.js"], r
+        assert not any(l.startswith("changed outside") for l in r), r  # listed under its project: in the scope
+        write(top, {"other.js": "x\n"})
+        git(top, "add", "other.js")
+        assert "changed outside this folder: 1 file(s) elsewhere in the repository, not in the scope" in scope(web, "shop")
+
     with tempfile.TemporaryDirectory() as two:  # in a terminal of the Herdr app: the neighbour's agent runs in a terminal of its own
         global PAUSE, LOOKS
         two = os.path.realpath(two)
@@ -2122,7 +3204,7 @@ def selftest():
         rec = read(os.path.join(web, ".ai/.runs/track/launched")).split()
         term = rec[-1]
         assert rec[5] == "acceptEdits" and re.fullmatch(r"sdd-plan-[0-9a-f]{6}", term), rec
-        assert launched(web, "track")[sid][3:] == (".ai/.runs/track/plan.md", "acceptEdits", rec[6], term)
+        assert launched(web, "track")[sid][3:] == (".ai/.runs/track/plan.md", "acceptEdits", rec[6], term, "")
         run_md, brief_md = os.path.join(web, ".ai/.runs/track/plan.md"), os.path.join(web, ".ai/.runs/track/plan.brief")
         start = {"reason": "status", "status": "idle", "turn": 0}  # herdr-core's wait returns while the session starts
         hc_set(waits=[start, {"reason": "timeout", "turn": 0}, {"reason": "status", "status": "done", "turn": 1, "write": {run_md: "## Outcome\nplanned\n"}}])
@@ -2205,6 +3287,212 @@ def selftest():
         for k in ("HC_TERMINAL_ID", "FAKE_HC", "CLAUDE_CONFIG_DIR"):
             os.environ.pop(k)
         os.environ["PATH"], PAUSE, LOOKS = path_was, 1.0, 60
+
+    with tempfile.TemporaryDirectory() as two:  # the close across projects: records, their commits, no path of this computer
+        two = os.path.realpath(two)
+        web, api, plain, f, _, api_start = three_projects(
+            two, {"api/.ai/.language": "it\n", "api/.ai/memory/api.md": "# Api\n"}, {".ai/.gitignore": "projects.local.yml\n.current-feature\n"})
+        rec = f + "RECORD.md"
+        write(api, {"src/a.js": "api 2\n"})
+        commit(api, "task 02")
+        write(web, {f + "REVIEW.md": "---\nfeature: shop\nstatus: x\n---\n**Findings**: ?\n"})
+        verdict(web, "shop")
+        closing = step(web, "shop", peek=True)
+        assert closing[0] == "step: close", closing
+        assert f"record: api · {api}/{rec} · language it" in closing and f"record: plain · {plain}/{rec} · language en" in closing, closing
+
+        completed = lambda: frontmatter(read(os.path.join(web, f + "SPEC.md")))["completed"]
+        tip = lambda p: git(p, "rev-parse", "HEAD").strip()
+        assert "no record for api" in refused(lambda: handover(web, "shop"))
+        write(plain, {rec: "plain part\n"})
+        write(api, {rec: "api part\nsee ../web-admin and ../api-gateway\n\n## Local changes\n", "notes.txt": "the user's\n",
+                    ".ai/memory/api.md": f"# Api\n\n## Gotchas\n\n- **x**: run it in {web}/src\n"})
+        git(api, "add", "notes.txt")
+        # a path of an involved project in what would be committed stops it, naming file and line, before anything is written
+        write(web, {f + "tasks/01-a.md": task() + "see ../api/src/a.js\n"})
+        said = refused(lambda: close(web, "shop"))
+        assert f"web: {f}tasks/01-a.md:5" in said and "api: .ai/memory/api.md:5" in said and "RECORD" not in said, said
+        assert completed() == "false" and tip(api) != api_start and git(api, "log", "-1", "--format=%s").strip() == "task 02"
+        write(web, {f + "tasks/01-a.md": task()})
+        write(api, {".ai/memory/api.md": "# Api\n\n## Gotchas\n\n- **x**: run it in web, src\n"})
+        # a path already in the last commit of a file the feature did not write does not stop it
+        write(web, {".ai/BACKLOG.md": f"### B-1 · open\n**What**: look at {api}\n"})
+        git(web, "add", ".ai/BACKLOG.md")
+        git(web, "commit", "-qm", "an older item", "--", ".ai/BACKLOG.md")
+        verdict(web, "shop")
+
+        said = handover(web, "shop")[0]
+        sha = git(api, "rev-parse", "--short", "HEAD").strip()
+        assert f"record: api · committed {sha} on feature/shop" in said, said
+        assert f"integrate: api · {api} · branch feature/shop · base main" in said, said
+        assert "record: plain · written, no commit: not a git repository" in said and not any("integrate: plain" in l for l in said), said
+        assert sorted(git(api, "show", "--name-only", "--format=", "HEAD").split()) == [rec, ".ai/memory/api.md"], "the flow's files alone"
+        assert git(api, "diff", "--cached", "--name-only").split() == ["notes.txt"], "the user's staged file stays out"
+        assert step(web, "shop", peek=True)[0] == "step: close", "its own commit is not one the review never saw"
+
+        # a close killed mid-commit: its marks are written and the last commit holds none, so every project is still handed over
+        kept = {n: read(os.path.join(web, f + n)) for n in ("SPEC.md", "projects.txt")}
+        write(web, {f + "SPEC.md": kept["SPEC.md"].replace("completed: false", "completed: true"),
+                    f + "projects.txt": f"api: feature/shop {api_start} done\nplain: - done\n"})
+        cut = step(web, "shop", peek=True)
+        assert cut[0] == "step: close" and any(l.startswith("record: api · ") for l in cut), cut
+        assert any(l.startswith("integrate: api · ") for l in handover(web, "shop")[0])
+        write(web, {f + n: text for n, text in kept.items()})
+        assert handover(web, "shop")[0][0] == f"record: api · already committed on feature/shop", handover(web, "shop")[0]
+
+        lock = os.path.join(web, ".git/index.lock")  # the starting project's commit fails: it stays open, the others done
+        open(lock, "w").close()
+        refused(lambda: close(web, "shop"))
+        os.remove(lock)
+        assert completed() == "false" and read(os.path.join(web, f + "projects.txt")) == f"api: feature/shop {api_start}\nplain: -\n"
+        assert step(web, "shop", peek=True)[0] == "step: close", step(web, "shop", peek=True)
+        assert memory_changes(web, "shop")[-3:] == ["project: api", ".ai/memory/api.md", "+ - **x**: run it in web, src"], memory_changes(web, "shop")
+        assert close(web, "shop").splitlines()[-1] == git(web, "rev-parse", "--short", "HEAD").strip()
+        assert read(os.path.join(web, f + "projects.txt")) == f"api: feature/shop {api_start} done\nplain: - done\n"
+        assert step(web, "shop", peek=True)[0] == "step: done"
+
+        # reopened: a new branch there, the starting commit kept; the merged and deleted one is not asked for
+        git(api, "reset", "-q")
+        os.remove(os.path.join(api, "notes.txt"))
+        git(api, "switch", "-q", "main")
+        git(api, "merge", "-q", "feature/shop")
+        assert "name a new one" in refused(lambda: take_branch(web, "shop", "api", "feature/shop"))
+        git(api, "branch", "-qd", "feature/shop")
+        write(web, {f + "SPEC.md": read(os.path.join(web, f + "SPEC.md")).replace("completed: true", "completed: false")})
+        commit(web, "reopened")
+        verdict(web, "shop")
+        git(api, "commit", "-qm", "someone else's", "--allow-empty")
+        assert step(web, "shop", peek=True) == ["step: close", "why: the review approved every task"], "a concluded project is nobody's to watch"
+        assert handover(web, "shop") == ([], []), "nothing built there since: no record to rewrite"
+        write(web, {f + "tasks/04-d.md": task("api"), f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n03-c: DONE\n04-d: TODO\n",
+                    f + "SPEC.md": read(os.path.join(web, f + "SPEC.md")).replace("completed: true", "completed: false")})
+        r = step(web, "shop", peek=True)
+        assert r[:2] == ["step: branch", "why: task 04-d lives in api, where the feature has no branch yet"], r
+        said = take_branch(web, "shop", "api", "fix/shop")
+        assert said[0].endswith(f"from {api_start[:8]}"), said
+        assert read(os.path.join(web, f + "projects.txt")) == f"api: fix/shop {api_start}\nplain: - done\n", "one line per project"
+        assert step(web, "shop", peek=True)[0] == "step: dev 04-d", step(web, "shop", peek=True)
+
+        # closed again: the record is rewritten, the lines of the changes made there stay
+        write(api, {rec: "api part\n\n## Local changes\n\n- page size: local-paging\n"})
+        commit(api, "a local change")
+        write(web, {f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n03-c: DONE\n04-d: DONE\n"})
+        commit(web, "task 04")
+        verdict(web, "shop")
+        write(api, {rec: "api part, again\n\n## Local changes\n"})
+        assert "- page size: local-paging" in refused(lambda: handover(web, "shop"))
+        write(api, {rec: "api part, again\n\n## Local changes\n\n- page size: local-paging\n"})
+        said = handover(web, "shop")[0]
+        assert said[0].startswith("record: api · committed ") and not any("plain" in l for l in said), "nothing new in plain: " + str(said)
+
+        # `.ai/` ignored there: written, kept on this computer, and said so; another folder of this repository: in the close's commit
+        git(api, "rm", "-rq", "--cached", ".ai")
+        write(api, {".gitignore": ".ai/\n"})
+        commit(api, "ignore .ai")
+        verdict(web, "shop")
+        write(api, {rec: "local only\n\n## Local changes\n\n- page size: local-paging\n"})
+        said = handover(web, "shop")[0]
+        assert "record: api · .ai/ is ignored by git there: the record and memory stay on this computer" in said, said
+        write(web, {".ai/projects.yml": "projects:\n  api:\n  plain:\n  admin:\n", "admin/x.js": "x\n",
+                    f + "tasks/05-e.md": task("admin"), f + "progress.txt": "# Task Progress - shop\n\n01-a: DONE\n02-b: DONE\n03-c: DONE\n04-d: DONE\n05-e: DONE\n"})
+        record(web, "admin", os.path.join(web, "admin"))
+        commit(web, "task 05")
+        verdict(web, "shop")
+        write(web, {"admin/" + rec: "admin part\n"})
+        assert "record: admin · goes in this project's close commit" in handover(web, "shop")[0]
+        close(web, "shop")
+        assert "admin/" + rec in git(web, "show", "--name-only", "--format=", "HEAD").split(), "committed with the close"
+
+        # an answer of the user naming a folder is kept with the project's name instead
+        runs = os.path.join(web, ".ai/.runs/shop")
+        write(web, {".ai/.runs/shop/dev-01.md": f">>> QUESTION\nThe call in {api}/src/a.js or the page in {web}?\n"})
+        pending(web, "shop", "agent-1", ".ai/.runs/shop/dev-01.md")
+        write(web, {".ai/.runs/shop/answer.md": "The one in ../api, not ../api-gateway\n"})
+        answered(web, "shop")
+        log = read(os.path.join(web, f + "ANSWERS.md"))
+        assert "The call in api/src/a.js or the page in web?" in log and "The one in api, not ../api-gateway" in log, log
+
+    with tempfile.TemporaryDirectory() as two:  # a commit that lands in another project while a record's hook runs
+        two = os.path.realpath(two)
+        web, api, plain, f, _, _ = three_projects(two)
+        git(plain, "init", "-qb", "main")
+        commit(plain, "base")
+        write(api, {"src/a.js": "api 2\n"})
+        commit(api, "task 02")
+        write(web, {f + "REVIEW.md": "---\nfeature: shop\nstatus: x\n---\n**Findings**: ?\n"})
+        verdict(web, "shop")
+        for p in (api, plain):
+            write(p, {f + "RECORD.md": "part\n"})
+        write(api, {".git/hx/pre-commit": "#!/bin/sh\nunset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE\n"
+                                          f"git -C {shlex.quote(plain)} commit -qm meanwhile --allow-empty\n"})
+        os.chmod(os.path.join(api, ".git/hx/pre-commit"), 0o755)
+        git(api, "config", "core.hooksPath", ".git/hx")
+        handover(web, "shop")
+        assert step(web, "shop", peek=True)[0] == "step: review", "the commit the review never saw"
+
+    with tempfile.TemporaryDirectory() as two:  # a record: where it comes from, the spec reopened there, the changes made here
+        two = os.path.realpath(two)
+        web, api = (os.path.join(two, n) for n in ("web", "api"))
+        f, rec = ".ai/features/shop/", ".ai/features/shop/RECORD.md"
+        spec = lambda done: f"---\nfeature: shop\nstatus: approved\ncompleted: {done}\n---\n- REQ-1: x\n"
+        write(two, {"web/" + f + "SPEC.md": spec("true"), "web/src/a.js": "a\n",
+                    "web/.ai/.gitignore": "projects.local.yml\n.current-feature\n", "api/.ai/.gitignore": "projects.local.yml\n.current-feature\n",
+                    "api/" + rec: "---\nfeature: shop\nfrom: web\nfrom-repo: acme/web\n---\n\n# Shop\n\n## Local changes\n"})
+        for p in (web, api):
+            git(p, "init", "-qb", "main")
+            git(p, "remote", "add", "origin", f"git@github.com:acme/{os.path.basename(p)}.git")
+            commit(p, "base")
+        r = step(api, "shop")
+        assert r == ["step: record", "why: this project's part of a feature specified in web", f"from: web · {web} · closed"], r
+        assert step(api, "shop", reported=True) == r + ["reported: ignored — a record's spec is in another project"]
+        assert not os.path.exists(os.path.join(api, ".ai/.runs")) and not git(api, "status", "--porcelain").strip(), "no agent, nothing written"
+        write(web, {f + "SPEC.md": spec("false")})
+        assert step(api, "shop", peek=True)[-1] == f"from: web · {web} · open", "reopened: go carries on there"
+        os.remove(os.path.join(web, f + "SPEC.md"))
+        assert step(api, "shop", peek=True)[-1] == f"from: web · {web} · no spec on the branch checked out there"
+        os.makedirs(os.path.join(two, "away"))
+        os.rename(web, os.path.join(two, "away", "web"))
+        assert step(api, "shop", peek=True)[-1] == "from: web · not found on this computer"
+        os.rename(os.path.join(two, "away", "web"), web)
+        git(web, "checkout", "-q", "--", ".")
+
+        # the spec reopened from the other project's session: never a branch over the user's changes there
+        write(web, {"src/a.js": "mine\n"})
+        assert "uncommitted changes" in refused(lambda: take_branch(web, "shop", ".", "feat/shop-2"))
+        assert read(os.path.join(web, "src/a.js")) == "mine\n" and checked_out(web) == "main", "nothing moved"
+        commit(web, "mine")
+        assert "not a name for a new branch" in refused(lambda: take_branch(web, "shop", ".", "main"))
+        assert take_branch(web, "shop", ".", "feat/shop-2") == ["branch: feat/shop-2 created in this project"]
+        assert checked_out(web) == "feat/shop-2" and not git(web, "status", "--porcelain").strip(), "nothing recorded"
+        assert take_branch(web, "shop", ".", "feat/shop-2") == ["branch: feat/shop-2 already checked out"]
+        git(web, "switch", "-q", "main")
+        assert "not a name for a new branch" in refused(lambda: take_branch(web, "shop", ".", "feat/shop-2")), "taken: another name"
+
+        # a local change: a feature of its own here; its close adds one line to the record, and only there
+        g = ".ai/features/paging/"
+        base = git(api, "rev-parse", "HEAD").strip()
+        write(api, {g + "SPEC.md": f"---\nfeature: paging\nstatus: approved\nbase: {base}\nrecord: shop, nope\ncompleted: false\n---\n\n# Page size\n",
+                    g + "progress.txt": "# Task Progress - paging\n\n01-a: DONE\n", g + "tasks/01-a.md": "# Task 01\n"})
+        commit(api, "task 01")
+        write(api, {g + "REVIEW.md": "---\nfeature: paging\nstatus: x\n---\n**Findings**: ?\n"})
+        verdict(api, "paging")
+        web_head, before = git(web, "rev-parse", "HEAD"), read(os.path.join(api, rec))
+        lock = os.path.join(api, ".git/index.lock")
+        open(lock, "w").close()
+        refused(lambda: close(api, "paging"))
+        os.remove(lock)
+        assert read(os.path.join(api, rec)) == before, "a failed commit leaves the record as it was"
+        said = close(api, "paging").splitlines()
+        line = f"- paging ({datetime.date.today()}): Page size"
+        assert said[:2] == ["record: shop · line added", "record: nope · no RECORD.md on this branch: no line added"], said
+        assert read(os.path.join(api, rec)).endswith(f"## Local changes\n\n{line}\n"), read(os.path.join(api, rec))
+        assert rec in git(api, "show", "--name-only", "--format=", "HEAD").split() and not git(api, "status", "--porcelain").strip()
+        assert git(web, "rev-parse", "HEAD") == web_head and not git(web, "status", "--porcelain").strip(), "the origin is not touched"
+        write(api, {g + "SPEC.md": read(os.path.join(api, g + "SPEC.md")).replace("completed: true", "completed: false")})
+        commit(api, "reopened")
+        verdict(api, "paging")
+        close(api, "paging")
+        assert read(os.path.join(api, rec)).count("- paging (") == 1, "cited once"
 
     print("selftest ok")
     return 0

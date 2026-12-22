@@ -43,7 +43,7 @@ go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo ch
 
 | Chiedi | Esempio | Cosa succede |
 |---|---|---|
-| **Una feature** | "i clienti possono salvare i prodotti in una lista dei desideri" | Intervista, specifica, poi piano, task e review. |
+| **Una feature** | "i clienti possono salvare i prodotti in una lista dei desideri" | Intervista, specifica, poi piano, task e review, in un progetto o in [più d'uno](#più-progetti-insieme). |
 | **Un bug** | "il totale dell'ordine ignora lo sconto" | go cerca prima la causa nel codice, poi scrive con te la specifica della correzione. |
 | **Un problema in una feature chiusa** | "lista dei desideri: il contatore resta a zero dopo che aggiungo un prodotto" | Niente nuova specifica e niente nuovo piano. Il revisore controlla quello che hai segnalato; ciò che regge viene corretto su un ramo nuovo e rivisto, poi la feature si chiude come sempre. Una richiesta che cambia cosa la feature deve fare va invece alla sua specifica. |
 | **Un controllo approfondito** | "verifica i permessi delle pagine di amministrazione" | L'auditor fissa le regole di quell'area e controlla ogni punto d'ingresso. Tu scegli quali problemi correggere; diventano la specifica. |
@@ -59,10 +59,10 @@ go si ferma solo per:
 - **la specifica**: leggi e approvi la bozza prima che venga scritto codice. Se sei sul ramo principale, o su un ramo che contiene una feature già chiusa, la bozza indica anche il ramo nuovo su cui si costruirà il lavoro, con i nomi che usa il progetto (`feat/…` per una feature e `fix/…` per un bug, se non ne ha); puoi rinominarlo o restare dove sei. Ogni commit segue lo stile del progetto, i Conventional Commits se non ne ha uno;
 - **la scelta dopo un controllo approfondito**: quali problemi correggere e quali compromessi accettare; le correzioni vanno poi su un ramo nuovo (`fix/…` se il progetto non ha nomi suoi), indicato nel resoconto;
 - **il piano di un lavoro grande**: le feature, il loro ordine e il ramo nuovo su cui si costruiscono;
-- **il piano di una feature su più progetti**: il contratto tra loro e la parte di ogni progetto;
-- **il merge**: pull request, merge in locale o ramo lasciato com'è.
+- **un altro progetto**, quando il lavoro ne attraversa [più d'uno](#più-progetti-insieme): dov'è la sua cartella, chi lo segue e, prima di scriverci, cosa fare delle modifiche non salvate o del lavoro aperto che ci sono;
+- **il merge**: pull request, merge in locale o ramo lasciato com'è, una volta per ogni progetto toccato dalla feature.
 
-Oltre a questi, una domanda ti arriva solo quando un agente incontra una decisione che spetta a te (go verifica sul codice quello che l'agente afferma prima di chiedertelo), dopo tre review di fila senza approvazione (si continua o ci si ferma?), quando il progetto non ha una suite di test e la feature ha un comportamento che un test può controllare (introdurla come primo task, o pianificare senza? la risposta resta nella memoria del progetto e non viene richiesta), quando indichi una feature chiusa il cui contratto con altri progetti nel frattempo è cambiato (riaprirla o lasciarla?), quando la prova del lavoro tra più progetti trova uno scambio che non rispetta il contratto (riaprire le parti responsabili?) e alla chiusura, per scegliere quali idee rimaste mettere nel backlog.
+Oltre a questi, una domanda ti arriva solo quando un agente incontra una decisione che spetta a te (go verifica sul codice quello che l'agente afferma prima di chiedertelo), dopo tre review di fila senza approvazione (si continua o ci si ferma?), quando il progetto non ha una suite di test e la feature ha un comportamento che un test può controllare (introdurla come primo task, o pianificare senza? la risposta resta nella memoria del progetto e non viene richiesta), e alla chiusura, per scegliere quali idee rimaste mettere nel backlog.
 
 Ogni domanda dice il fatto su cui si basa, fa un esempio concreto e consiglia un'opzione, con il motivo. Se qualcosa non è chiaro, dillo: go lo rispiega con parole semplici. Se chiedi come funziona un'opzione, go risponde con il meccanismo: cosa gira, dove, quando e con quali limiti.
 
@@ -73,9 +73,8 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 | Agente | Compito | Modello |
 |---|---|---|
 | **planner** | Divide la specifica approvata in task piccoli e ordinati, ognuno con cosa deve fare e come verificarlo; scrive una mappa tecnica e studia l'impatto dei task rischiosi. | Opus |
-| **developer** | Un task: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli del progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet, che ragiona più a fondo sui task rischiosi e sulle correzioni obbligatorie |
-| **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. | Opus; Sonnet per il controllo leggero dopo le correzioni dei problemi minori |
-| **integrator** | Solo nel lavoro tra più progetti, prima che si chiuda l'ultima parte: avvia l'app di ogni parte, le collega su questa macchina, prova ogni scambio del contratto tra loro, poi rimette tutto com'era. | Opus |
+| **developer** | Un task, nel progetto a cui appartiene il suo codice: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli di quel progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet, che ragiona più a fondo sui task rischiosi e sulle correzioni obbligatorie |
+| **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. Con più progetti li copre tutti, li avvia insieme e prova ogni scambio. | Opus; Sonnet per il controllo leggero dopo le correzioni dei problemi minori |
 | **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
 | **backlog**, **memory** | Manutenzione: pulizia del backlog, preparazione della memoria del progetto. | Sonnet |
 | **Explore** (di Claude Code) | Legge il codice per go durante l'intervista e la ricerca della causa di un bug, e risponde con le righe che ha trovato: la conversazione di go resta corta, così ogni passo successivo costa meno. | Sonnet |
@@ -109,11 +108,12 @@ Esito                a che punto è la feature
 Cosa cambia          per chi usa il prodotto
 Verificato           cosa è passato: test, controlli, app accesa
 Non verificato       cosa non è stato controllato, e perché
-Decisioni            prese con te
+Decisioni            prese con te, poi quelle minori prese da go da solo
 Aspettano te         numerato: cosa puoi fare solo tu (un deploy, la
                      produzione, un accesso che go non ha), poi cosa
-                     devi valutare (una scelta presa da go da solo,
-                     qualcosa mai provato sul vero)
+                     devi valutare (una scelta presa da go da solo che
+                     può farti cambiare idea, qualcosa di importante
+                     mai provato sul vero)
 ```
 
 Ogni parte è un elenco, un fatto per riga. Ciò che tocca a te fare o valutare sta sempre nell'ultimo blocco, mai in mezzo al testo.
@@ -125,7 +125,7 @@ I passi in locale non toccano mai a te: go e i suoi agenti avviano i servizi che
 Quando la review approva, go:
 
 1. chiede quali idee rimaste mettere nel backlog: non entra niente senza il tuo sì;
-2. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così. La domanda si apre con ciò che non è mai stato provato sul vero (per esempio un servizio che i test sostituiscono con uno finto), poi dice le scelte che un agente ha preso da solo e cosa cambia. Se il ramo porta un'altra feature con la pull request ancora aperta e tutta contenuta nel ramo, la domanda nomina quella pull request e dice che la nuova la sostituisce: scelta la pull request, go chiude la vecchia con un commento che rimanda alla nuova;
+2. se la feature è su un ramo suo, fa l'ultima domanda, una volta per ogni progetto toccato: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così. La domanda si apre con ciò che non è mai stato provato sul vero (per esempio un servizio che i test sostituiscono con uno finto), poi dice le scelte che un agente ha preso da solo e che possono farti fermare il merge: al massimo cinque righe. Quelle minori lì sono solo contate, e le trovi nel resoconto. Se il ramo porta un'altra feature con la pull request ancora aperta e tutta contenuta nel ramo, la domanda nomina quella pull request e dice che la nuova la sostituisce: scelta la pull request, go chiude la vecchia con un commento che rimanda alla nuova;
 3. fa il commit di chiusura ed esegue la tua scelta;
 4. chiude con il resoconto, in un solo messaggio: cosa cambia con la feature in parole semplici, le righe che gli agenti hanno aggiunto o tolto dalla memoria del progetto, parola per parola, e come provarla: i comandi che avviano l'app, le pagine da aprire e cosa controllare in ognuna. Un push o una pull request che non riesce non ferma il resoconto: ci trovi l'errore.
 
@@ -138,6 +138,8 @@ Tutto sta in `.ai/` dentro il progetto, in testo semplice che puoi leggere e mod
 ├── .language               la lingua di domande e documenti
 ├── .current-feature        la feature in corso, fuori da git
 ├── BACKLOG.md              le idee messe da parte, solo con il tuo sì
+├── projects.yml            gli altri progetti del lavoro: nome, repository
+├── projects.local.yml      le loro cartelle su questo computer, fuori da git
 ├── memory/                 memoria del progetto, nel repository
 ├── memory.local/           la tua memoria personale, fuori da git
 └── features/{feature}/
@@ -145,9 +147,13 @@ Tutto sta in `.ai/` dentro il progetto, in testo semplice che puoi leggere e mod
     ├── ARCHITECTURE.md     la mappa tecnica di ogni task
     ├── tasks/NN-name.md    un file per task
     ├── progress.txt        lo stato di ogni task
+    ├── projects.txt        ramo e commit di partenza in ogni altro progetto
+    ├── REQUEST-{project}.md  cosa deve fornire un progetto seguito da altri
     ├── ANSWERS.md          le tue risposte alle domande degli agenti, parola per parola
     └── REVIEW.md           i problemi trovati e il verdetto
 ```
+
+Un progetto toccato da una feature specificata in un altro ne tiene un solo file, `.ai/features/{feature}/RECORD.md`: [la sua parte di quella feature](#più-progetti-insieme).
 
 Finché una feature è aperta, `.ai/.runs/` tiene il messaggio finale di ogni agente, fuori da git; alla chiusura viene cancellata.
 
@@ -165,16 +171,76 @@ Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e
 
 ## Interruzioni e ripresa
 
-Lo stato è su disco, mai solo nella chat. Se la sessione finisce, viene compattata o la chiudi apposta, `/sdd:go` senza argomenti legge `.ai/` e riparte dal passo successivo, compresa una domanda rimasta in sospeso o una chiusura interrotta a metà. `/sdd:status` mostra il punto in cui siamo senza cambiare niente.
+Lo stato è su disco, mai solo nella chat. Se la sessione finisce, viene compattata o la chiudi apposta, `/sdd:go` senza argomenti legge `.ai/` e riparte dal passo successivo, compresa una domanda rimasta in sospeso o una chiusura interrotta a metà. Una feature su più progetti riparte anche su un altro computer: go prende il ramo della feature di ogni progetto dal suo remoto, aggiorna quello già presente (solo in avanti: quando i due sono divergenti lo dice e si ferma) e, quando nessuno lo ha pubblicato, lo dice e si ferma. `/sdd:status` mostra il punto in cui siamo senza cambiare niente.
 
 C'è una feature attiva per progetto. Per lavorarne due in parallelo, usa due rami o due worktree.
 
 ## Più progetti insieme
 
-Quando una feature attraversa più progetti (per esempio un backend e un'app), lancia `/sdd:go` da quello in cui sei. Ti chiede una volta dov'è l'altro repository, e se riceve solo codice (una spec sola, qui) o se gli serve una parte propria, con la sua spec e la sua review là. Per le parti proprie go ti intervista sulla feature intera e sul contratto tra i progetti (cosa manda, riceve e possiede ciascuno, e cosa succede quando uno scambio fallisce). Approvi il piano; go lascia un punto di partenza in ogni progetto e poi costruisce ogni parte dalla stessa sessione, prima chi produce i dati, ognuna con spec, review e chiusura nel suo repository, e con la sua domanda sul merge alla sua chiusura. Il contratto resta nel progetto da cui sei partito, che ricorda i suoi vicini in `.ai/projects.yml`.
+Lancia `/sdd:go` nel progetto in cui vuoi tenere la specifica e nomina gli altri nella descrizione. Per esempio, dal sito:
 
-Prima che si chiuda l'ultima parte, con tutte le altre chiuse sul contratto corrente, un agente a sé avvia l'app di ogni parte, le collega con indirizzi e segreti locali (solo in file che git ignora, mai le credenziali di un ambiente condiviso, nemmeno se un file locale le contiene) e prova ogni scambio del contratto. Uno scambio che non può provare viene letto nel codice di entrambe le parti e nominato tra ciò che non è mai stato provato sul vero. Alla fine ferma ciò che ha avviato e rimette ogni file locale com'era. Un'impostazione locale sbagliata finisce nella memoria del progetto e nel report; uno scambio che non rispetta il contratto viene segnalato sulla parte responsabile, e go ti chiede una volta se riaprire quelle parti. Il revisore di ognuna controlla il problema nel suo codice e riapre la parte solo se regge, anche quella che si sta chiudendo; con un no, le parti si chiudono come sono e i problemi restano nel report, da valutare. La prova gira una volta per chiusura, e di nuovo quando una parte riaperta si richiude. Con un solo progetto che ha una parte (gli altri sistemi fuori), non c'è niente da avviare insieme e la prova non gira.
+```text
+/sdd:go la pagina dell'ordine mostra il tracciamento che manda shop-api
+```
 
-Planner, developer e reviewer della parte di un altro progetto girano come una sessione di Claude Code a sé dentro quel progetto, quindi hanno i suoi server MCP, le sue skill, impostazioni, hook e memoria, come se l'avessi aperto lì. Per questo i suoi server e i suoi hook vengono eseguiti: il piano che approvi nomina ogni progetto che ne ha, e la riga che annuncia ciascuno dei suoi agenti lo dice. Nell'[app Herdr](https://herdr.dev), che fa girare ogni terminale in herdr-core, ognuna di queste sessioni si apre in un terminale suo sotto quello di go: la vedi lavorare e rispondi lì alle sue richieste di permesso, quindi va bene qualunque modalità dei permessi. go ti avvisa quando una ti aspetta (un permesso, o la fiducia in una cartella che Claude Code non ha mai aperto, che carica anche i suoi server MCP), aspetta, riparte appena riparte la sessione e chiude il terminale quando ha letto il suo lavoro. Herdr TUI, la vecchia app da terminale, non è l'app Herdr: lì, come in ogni altro caso, serve che la sessione sia in modalità dei permessi automatica, o con i controlli dei permessi disattivati (una sessione a sé non ha nessuno che risponda a una richiesta di permesso); in ogni altra modalità gli agenti girano dentro la tua sessione, senza gli strumenti dell'altro progetto, e go lo dice. Se allora la tua modalità dei permessi ferma le scritture fuori dalla cartella di partenza, go ti chiede di aggiungere l'altra con `/add-dir`, o di ripartire con `--add-dir`. I passi di go nell'altro progetto, l'intervista e la chiusura, girano sempre nella tua sessione.
+go chiede dov'è la cartella di `shop-api` e chi lo segue (rispondi "Lo seguiamo noi"), ti intervista e mostra una sola specifica per i due progetti. Dopo la tua approvazione gli agenti la costruiscono, e le loro righe dicono dove lavorano:
 
-Quando il contratto viene rivisto dopo che un progetto ci ha costruito sopra, `/sdd:status` lo dice dove vive il contratto e dentro quel progetto, su ogni feature costruita sulla versione precedente, comprese quelle chiuse. `/sdd:go` su una di queste feature chiuse ti dice cosa è cambiato e ti chiede se riaprirla. Se la parte del progetto era stata pianificata come lavoro grande, go rivede prima quel piano: parte dalle modifiche al contratto, indica le feature che toccano e, dopo la tua conferma, le rimanda alla loro specifica, così il prossimo `/sdd:go` le riprende senza che tu debba ricordartele.
+```text
+▶ Task 01 — tracciamento nella risposta dell'ordine · sonnet, medium · in shop-api
+✓ Task 01 — commit 1a2b3c4
+▶ Task 02 — tracciamento nella pagina dell'ordine · sonnet, medium
+✓ Task 02 — commit 5d6e7f8
+▶ Review 1 · opus, high
+✓ Review 1 — APPROVED
+```
+
+Alla fine go chiede come integrare il ramo del sito e come integrare quello di `shop-api`.
+
+È una sola feature: un'intervista, una specifica, un'approvazione, una review. La specifica ha una sezione **Exchanges** (chi chiama chi, quali dati passano, quando, cosa succede se fallisce) e ogni task appartiene a un solo progetto, quello che fornisce un dato prima di quello che lo usa. Un lavoro grande si divide in feature che attraversano ognuna i progetti che servono.
+
+### Cosa ti viene chiesto
+
+| Domanda | Quando | Cosa rispondere |
+|---|---|---|
+| Dov'è il progetto | La prima volta che serve a go e non l'hai detto | La sua cartella sul tuo computer |
+| Chi lo segue | Una volta per progetto | **Lo seguiamo noi**: il suo codice si costruisce con la feature. **Lo seguono altri**: lì non si tocca niente e go scrive una richiesta da consegnare |
+| Modifiche non salvate in quel progetto | Prima di creare il ramo | Fai commit o stash tu, oppure fermati. go non le sposta mai |
+| Lavoro aperto sul suo ramo | Prima di creare il ramo | Un ramo nuovo dalla base (consigliato) o quello corrente |
+| Il merge | Alla chiusura, per progetto | Pull request, merge o ramo lasciato com'è |
+
+Un requisito che dipende da un progetto seguito da altri non ferma la feature: si chiude, e il resoconto nomina quel requisito tra le cose non verificate.
+
+### Mentre si costruisce
+
+go crea il ramo della feature in ogni progetto, con i nomi che quel progetto usa. I task di un altro progetto, e le loro correzioni, li costruisce una sessione di Claude Code avviata dentro quel progetto, con i suoi server MCP, le sue skill, impostazioni, hook e memoria, e con i suoi controlli. Per questo i suoi server e i suoi hook vengono eseguiti: la specifica che approvi nomina ogni progetto coinvolto, e la riga che annuncia i suoi agenti dice cosa gira lì.
+
+- Nell'[app Herdr](https://herdr.dev), che fa girare ogni terminale in herdr-core, ognuna di queste sessioni si apre in un terminale suo sotto quello di go: la vedi lavorare e rispondi lì alle sue richieste di permesso, quindi va bene qualunque modalità dei permessi. go ti avvisa quando una ti aspetta (un permesso, o la fiducia in una cartella che Claude Code non ha mai aperto).
+- In ogni altro caso, compreso Herdr TUI (la vecchia app da terminale), una sessione a sé ha bisogno che la tua modalità dei permessi sia automatica, o che i controlli dei permessi siano disattivati: non ha nessuno che risponda a una richiesta. In ogni altra modalità l'agente gira dentro la tua sessione, senza gli strumenti dell'altro progetto, e go lo dice. Se le scritture fuori dalla tua cartella vengono poi rifiutate, go ti chiede di aggiungere l'altra con `/add-dir`, o di ripartire con `--add-dir`.
+
+L'unica review legge le modifiche di tutti i progetti e lancia i controlli di ciascuno. Avvia le app insieme, le collega con indirizzi e segreti locali (solo in file che git ignora, mai quelli di un ambiente condiviso) e prova ogni scambio; quello che non può provare lo legge nel codice dei due lati e lo elenca tra le cose non verificate. Ogni file locale che ha cambiato torna com'era.
+
+### Cosa resta in ogni progetto
+
+| Progetto | Tiene |
+|---|---|
+| Quello da cui sei partito | Specifica, piano, task, review e le tue risposte |
+| Ogni altro | Il suo codice, la sua memoria e una **scheda** della sua parte (`RECORD.md`): il motivo, i suoi requisiti e scambi, le decisioni, dove vive la specifica |
+
+Schede e memoria si scrivono alla chiusura, senza domande, e vanno in un commit sul ramo della feature di quel progetto prima della sua domanda sul merge. Il resoconto dice quali rami restano da integrare e in che ordine rilasciare.
+
+Nessun file condiviso contiene una cartella del tuo computer: un progetto è il suo nome e il suo repository (`.ai/projects.yml`), e le cartelle restano in un file che git ignora (`.ai/projects.local.yml`). Il go di un collega cerca il repository tra le cartelle accanto al progetto e chiede solo quando non lo trova. La chiusura si ferma se un file della feature contiene una di quelle cartelle.
+
+### Dopo
+
+Lancia `/sdd:go` in un progetto che ha una scheda e nomina la feature, con cosa cambiare:
+
+```text
+/sdd:go order-tracking il tracciamento si mostra con il nome del corriere
+```
+
+go dice prima da quale progetto viene la feature. Poi:
+
+- Una modifica che resta dentro questo progetto, bug compresi, è una nuova feature qui; alla sua chiusura la scheda riceve una riga che la cita.
+- Una modifica a ciò che i progetti si scambiano riapre la specifica originale, dalla stessa sessione. Serve il progetto di partenza sul tuo computer; senza, si può fare solo una modifica interna a questo progetto.
+
+`/sdd:status` mostra una feature su più progetti come una sola, con gli altri progetti e i loro rami.

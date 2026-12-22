@@ -85,6 +85,8 @@ sdd builds features on a codebase; it does not choose your stack.
 | `.claude/skills/verify/SKILL.md` | first review of an app: how to start, reach and stop it | yes, once: port, start command, test users from your seed data |
 | `.ai/memory/`, plus a block in `AGENTS.md`, an `@AGENTS.md` line in `CLAUDE.md`, a line in `.gitignore` | first close (or the memory set-up) | the project memory and its rules, for any coding agent |
 | `.ai/BACKLOG.md` | at a close, only what you say yes to | nothing to do |
+| `.ai/projects.yml`, and `.ai/projects.local.yml` (git-ignored) | a feature that spans several repositories: their names, and where they are on your computer | nothing to do |
+| `.ai/features/{feature}/RECORD.md` in the other repository | at the close of such a feature: that project's part of it | nothing to do |
 
 ## Everyday use
 
@@ -94,7 +96,7 @@ sdd builds features on a codebase; it does not choose your stack.
 | A bug fixed | `/sdd:go the order total ignores the discount` |
 | An area checked in depth | `/sdd:go check permissions on the admin pages` |
 | A large piece of work | `/sdd:go a customer area: orders, returns and invoices` |
-| A feature that needs another repository | `/sdd:go the site shows the tracking number the backend in ../shop-api sends`: go asks whether that repository only receives code or needs its own spec and review, then builds every part from this session |
+| A feature that spans two repositories | `/sdd:go the order page shows the tracking number that shop-api sends`: one spec and one review here, each task built in the project it belongs to; go asks where `shop-api` is and who follows it ([how it works](./docs/how-it-works.md#several-projects-at-once)) |
 | A change to a closed feature | `/sdd:go {feature} {the change}` |
 | A problem found in a closed feature | `/sdd:go {feature} {the problem}`: no new spec, the review checks what you reported |
 | To resume after a break | `/sdd:go` |
@@ -103,7 +105,7 @@ sdd builds features on a codebase; it does not choose your stack.
 
 go recognises the kind of work from your words; when it can't, it asks once. One feature is active per project: for two in parallel, use two branches or two worktrees.
 
-Working in the [Herdr app](https://herdr.dev)? The agents that build a part in another repository open in terminals of their own under your session: you watch them and answer their permission prompts there, whatever your permission mode.
+Working in the [Herdr app](https://herdr.dev)? The agents that build in another repository open in terminals of their own under your session: you watch them and answer their permission prompts there, whatever your permission mode.
 
 ## What happens after `/sdd:go`
 
@@ -121,9 +123,9 @@ flowchart LR
 
 1. **The interview**: one question at a time, each with a recommended answer.
 2. **The spec**: requirements, edge cases, out of scope and, when you are on the main branch, the new branch it will be built on. No code is written before you approve it.
-3. **The merge**: open a pull request, merge, or leave the branch as it is.
+3. **The merge**: open a pull request, merge, or leave the branch as it is, once for every project the feature touched.
 
-Plus a question an agent cannot settle on its own, and which leftover ideas go into the backlog.
+Plus a question an agent cannot settle on its own, what go needs about another repository (where it is, who follows it, open work in it), and which leftover ideas go into the backlog.
 
 **In between**, go posts one line per milestone:
 

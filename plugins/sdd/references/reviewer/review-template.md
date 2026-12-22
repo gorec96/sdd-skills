@@ -5,6 +5,7 @@ reviewed: YYYY-MM-DD
 head: 8bd6039f2c1e4a7b9d0e3f5a6b7c8d9e0f1a2b3c   # git rev-parse HEAD when this file was written; the next DRAFT pass diffs against it
 ---
 <!-- Prose in the .ai/.language language: titles, Scope/Findings line words, Issue, Change, Why, Runtime observations. Ids, enums, bold labels, headings, paths and code stay as written here. -->
+<!-- A feature with other projects adds the lines of `{plugin}/_shared/satellite-repos.md` § Reviewer: the files of each project under Scope, **Gates** per project, **Repo** on a finding. With `## Exchanges` in the SPEC, an `**Exchanges**:` line goes under **Runtime** (`live-exchanges.md` §6). `flow.py verdict` adds `project-heads:` beside `head:`: never write it. -->
 
 # Review — feature-name
 

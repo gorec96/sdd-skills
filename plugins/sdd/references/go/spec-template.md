@@ -23,6 +23,14 @@ completed: false
 - REQ-1: [Specific, testable behavior the user can observe]
 - REQ-2: [Specific, testable behavior the user can observe]
 
+## Exchanges
+
+[What the projects exchange, one row per exchange, projects by name. The heading and column labels stay English. Omit the section when nothing crosses between projects (one project, or the same change in two).]
+
+| From → To | What passes | When | On failure |
+|-----------|-------------|------|------------|
+| [who calls → who is called] | [the data, by meaning] | [what starts it; the caller waits or not] | [what each side does] |
+
 ## Data & Dependencies
 
 ### Information the feature must retain

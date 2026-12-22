@@ -14,6 +14,10 @@
 
 Format of an area file and the rules for writing entries: `memory-protocol.md`. That file is the single source; this one adds only what the skills need.
 
+## Which project
+
+An entry belongs to the project whose code it is about. In a feature that touches other projects, a term, decision or gotcha about another one's code goes to that project's `.ai/memory/` (`memory.py init` and `index` there, the prose in its `.ai/.language`), never to the one the feature started from.
+
 ## Terms
 
 The `## Terms` section of each area is the project's glossary.

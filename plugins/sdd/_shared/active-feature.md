@@ -1,6 +1,6 @@
 # Moving the active feature
 
-**Consult this file when**: go is about to point a project's `.ai/.current-feature` at another feature: before a new feature's first file (spec save, audit launch, epic save), before the fixes of a closed feature that reported problems reopened (go §3d), and before seeding an umbrella's stubs in each target project (`references/go/umbrella.md`); nothing copies it.
+**Consult this file when**: go is about to point a project's `.ai/.current-feature` at another feature: before a new feature's first file (spec save, audit launch, epic save), before the fixes of a closed feature that reported problems reopened (go §3d), and before reopening the original spec from a record (`references/go/from-record.md` §3).
 
 ## No question
 

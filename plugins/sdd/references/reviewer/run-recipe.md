@@ -4,6 +4,8 @@
 
 ## Which recipe
 
+One recipe per project that starts: with exchanges to try, each project involved has its own, at `.claude/skills/verify/SKILL.md` in its folder. Another project's existing recipe is used as it is, not even the frontmatter line added; a missing one is written in the check's scratch folder, never in that project (`live-exchanges.md` §3). The bullets below are about `{root}`'s.
+
 - **One exists** (written by hand, or by an earlier review) → use it as it is, never rewrite it. Its frontmatter lacks `disable-model-invocation: true` → add that line, nothing else: Claude must never run it on its own.
 - **None, and there is an app** → write it now, without asking, from what the project says. Read only what tells how it runs: the scripts of `package.json` (and its workspaces), `compose.yaml`/`docker-compose.yml`, `Makefile`, `Procfile`, the framework's own entry point, the run section of `README` and `CLAUDE.md`, `.env.example` for the port and the external services, the seed data for the test users.
 
@@ -50,7 +52,7 @@ disable-model-invocation: true
 
 ## When the app doesn't start
 
-The recipe was followed and the address never answered: read its error output and the project again, fix **the recipe only** — no other file of the project, even if the app would start after editing it — and try once more. A second failure → no third attempt, one line with the reason, and the review continues in full.
+The recipe was followed and the address never answered: read its error output and the project again, fix **the recipe only** — no other file of the project, even if the app would start after editing it — and try once more. A second failure → no third attempt, one line with the reason, and the review continues in full. Another project's recipe (`live-exchanges.md`) stays as it is: the fix goes in a copy of it in that check's scratch folder.
 
 ## Committing it
 

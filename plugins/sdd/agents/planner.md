@@ -40,11 +40,13 @@ go sends the protocol's keys; the job line is `Plan the feature.` On a re-run it
 
 ## 2. Breakdown
 
-Per task: a kebab-case name (lowercase, ≤ 4 words), the one-sentence user-visible capability, the `REQ-N` it satisfies, the spec edge cases it absorbs, its prerequisites. A task that produces a document for readers outside the team gets the criteria of `{plugin}/_shared/outside-docs.md` among its acceptance criteria. A task whose code lives in another repository is a **satellite task**: read `{plugin}/_shared/satellite-repos.md`.
+Per task: a kebab-case name (lowercase, ≤ 4 words), the one-sentence user-visible capability, the `REQ-N` it satisfies, the spec edge cases it absorbs, its prerequisites. A task that produces a document for readers outside the team gets the criteria of `{plugin}/_shared/outside-docs.md` among its acceptance criteria. Code in another repository → read `{plugin}/_shared/satellite-repos.md` before cutting the tasks: it names each **satellite task**'s project and orders them.
 
 **Test suite** — a project or monorepo part the tasks touch whose `CLAUDE.md` names no test command → read `{plugin}/references/planner/test-suite.md` before writing any task file.
 
-**Coverage** — a `REQ-N` or spec edge case no task owns → assign it; one no task can own → a question: the SPEC needs a change.
+**Followed by others** — a `REQUEST-{project}.md` in the feature's folder: others follow that project. No task there, no `**Repo**:` line naming it, nothing written in its folder. Tasks cover our side of what depends on it; a `REQ-N` or edge case only that project can meet is owned by no task — list it under Not verified.
+
+**Coverage** — a `REQ-N` or spec edge case no task owns → assign it; one no task can own (and no request covers) → a question: the SPEC needs a change.
 
 ## 3. Write the task files
 

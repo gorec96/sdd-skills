@@ -10,11 +10,11 @@ metadata:
 
 # Go — from the description to the closed feature
 
-Mission: the user describes the work once, answers only the decisions that are theirs, and receives the feature closed. You hold the conversation; every phase runs in a **phase agent** — a fresh context, the model and effort the job needs, rules no compaction can cut — and you relay its questions. `{plugin}` is `${CLAUDE_PLUGIN_ROOT}`, `{root}` is the project being built: the current directory, or a neighbour's folder for a part of work across projects (§1) — then every path and command of this file and of the files it sends you to holds there: `cd {root} && …` in each Bash call, `{root}/…` on each path, and what is written there in its language (`cat {root}/.ai/.language`; a hidden file, `ls` does not show it). `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
+Mission: the user describes the work once, answers only the decisions that are theirs, and receives the feature closed. You hold the conversation; every phase runs in a **phase agent** — a fresh context, the model and effort the job needs, rules no compaction can cut — and you relay its questions. `{plugin}` is `${CLAUDE_PLUGIN_ROOT}`, `{root}` is the project being built: the current directory, or another project's folder when a record sends you there (`{plugin}/references/go/from-record.md`) — then every path and command of this file and of the files it sends you to holds there: `cd {root} && …` in each Bash call, `{root}/…` on each path, and what is written there in its language (`cat {root}/.ai/.language`; a hidden file, `ls` does not show it). `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
 
 ## Principles
 
-- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work or of work across projects, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, the reopening of a closed feature whose shared contract moved, and the backlog question at the end. Everything else runs on.
+- **The user stops only for**: the spec, the choice after an audit, the plan of a large piece of work, the final merge — plus a question an agent cannot settle, the continue-question after 3 reviews, another project's branch (uncommitted changes or open work there), and the backlog question at the end. Everything else runs on.
 - **Every question of yours** goes through `AskUserQuestion` (none in a headless session: §5) — never numbered options in prose.
 - **The disk is the state.** `{flow} step` decides the next move from `.ai/`; a session interrupted or compacted picks up from there, never from memory.
 - **Agents' messages are the record.** Each agent writes its closing message to `.ai/.runs/{feature}/`; the report at every stop is built from those files, until the close deletes them.
@@ -27,24 +27,23 @@ Read `.ai/.language`; missing → ask once, recommending the language of the use
 
 English-only regardless of target language: YAML keys, `REQ-N`/`F-N`/`B-N`/`Task NN` labels, the workflow's nouns task, spec, review, commit and backlog (chat included), status enums, canonical headings, slugs, code identifiers and the `(Recommended)` suffix.
 
-**Plain words in every message to the user** (questions, reports, plans): write for someone who has seen neither the code nor this session, leading with what changes for the product or what they must decide. No label stands alone — `REQ-N`, task numbers, contract or version codes, env vars, paths, symbols: the thing in words first, the label in parentheses only when the user needs it. Full sentences, one idea each, no arrows or shorthand. A question opens, in its own text, with the fact it rests on — what the product does today, or the rule or finding that forces the choice — since the chat above the dialog may be hidden; three sentences at most: the fact, one example case, the question (the continue question of §4 and the merge question of §7 name every fact they rest on, one sentence each). A finding that contradicts what they asked for or take for granted is a message of its own, and the dialog waits for their reply. Each option says in two sentences what people can do in that case and what they no longer can; exactly one is `(Recommended)` (a selector: none), listed first, with why; an alternative a rule or an earlier answer already excludes is no option — state the rule. On a clarify request or "I don't understand": never ask what is unclear nor reopen the dialog — explain in prose what is true today, why you ask and what each option changes, without the terms that failed, and let the user reply. On a question about how an option works: answer with the mechanism — what runs, where, when, its limits, no metaphor — after reading the code it depends on; a mixed question gets the mechanism first.
+**Plain words in every message to the user** (questions, reports, plans): write for someone who has seen neither the code nor this session, leading with what changes for the product or what they must decide. No label stands alone — `REQ-N`, task numbers, contract or version codes, env vars, paths, symbols: the thing in words first, the label in parentheses only when the user needs it. Full sentences, one idea each, no arrows or shorthand. A question opens, in its own text, with the fact it rests on — what the product does today, or the rule or finding that forces the choice — since the chat above the dialog may be hidden; three sentences at most: the fact, one example case, the question (the continue question of §4 names every fact it rests on, one sentence each; the merge question of §7 has its own shape). A finding that contradicts what they asked for or take for granted is a message of its own, and the dialog waits for their reply. Each option says in two sentences what people can do in that case and what they no longer can; exactly one is `(Recommended)` (a selector: none), listed first, with why; an alternative a rule or an earlier answer already excludes is no option — state the rule. On a clarify request or "I don't understand": never ask what is unclear nor reopen the dialog — explain in prose what is true today, why you ask and what each option changes, without the terms that failed, and let the user reply. On a question about how an option works: answer with the mechanism — what runs, where, when, its limits, no metaphor — after reading the code it depends on; a mixed question gets the mechanism first.
 
 ## 1. Where we are
 
-- **Across projects** — the work needs a part of its own in another repository (code alone there is a satellite task of this feature, `{plugin}/_shared/satellite-repos.md`), the argument names a folder holding `UMBRELLA.md`, or no argument while one is `status: draft` → `{plugin}/references/go/umbrella.md`: the contract is planned here, then every part is built from this session, §3 and §4 with `{root}` on its project and `--home {the folder this session started in}` on each `step`. `{flow}` printing a line `umbrella:`, `launch:` or `resume:` → read `{plugin}/references/go/across-projects.md` now, and again after a compaction.
+- **Other projects** — work that touches other repositories is one feature here, however many they are: one interview, one spec (`{plugin}/_shared/satellite-repos.md`). `{flow}` printing a line `repo:`, `launch:` or `resume:` → read `{plugin}/references/go/across-projects.md` now, and again after a compaction.
 - **Memory block** — the Context's line starts with `outdated`: say what it says, in plain words, in your first message, and go on — no question.
 - **Pending question** — `{flow} step` says `question` (an agent stopped on a question and the session ended): its `agent:` and `run file:` lines name it. Ask that question again (§5), then send the answer to that agent (§5, or its `resume:` line) and run `{flow} answered`; if it no longer answers, launch a new agent of the same kind with the brief plus `Earlier answer: {question} → {answer}`.
 
 ## 2. What the user asks
 
-No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A first word that is a folder of `.ai/features/` names that feature, even when the sentence reads on from it: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question); naming a closed feature with problems found using it — it does not do what its spec says, another review's findings — and nothing new to build → §3d. A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). A description that names no feature is new work, even when it extends the active feature or a closed one: only a feature named in the arguments is changed or reopened. Otherwise classify the description:
+No argument and an active feature not closed (`.ai/.current-feature`, its `step` not `done`) → resume it at §4. A first word that is a folder of `.ai/features/` names that feature, even when the sentence reads on from it. One holding only `RECORD.md` (another project's feature, `step: record`) → `{plugin}/references/go/from-record.md`, whatever follows. Otherwise: alone, resume it at §4; with a change to what it must do (a new rule, a requirement to drop), or naming a closed feature with a change → §3 on that feature (`spec.md`'s spec-strategy question); naming a closed feature with problems found using it — it does not do what its spec says, another review's findings — and nothing new to build → §3d. A folder holding `EPIC.md` → `epic.md`. A `STUB.md` in the named or active feature's folder → a feature whose spec starts from the stub (`{plugin}/references/go/stub-priming.md`). A description that names no feature is new work, even when it extends the active feature or a closed one: only a feature named in the arguments is changed or reopened. Otherwise classify the description:
 
 | Kind | Signal | What runs |
 |---|---|---|
-| **Feature** | a missing capability | §3 interview and spec, then §4 |
+| **Feature** | a missing capability, in one project or several | §3 interview and spec, then §4 |
 | **Bug** | behavior that exists and is wrong: an error, a wrong result, a regression | §3 after `{plugin}/references/go/bug-intake.md`, then §4 |
 | **Audit** | a deep check of an existing area ("verifica i permessi", "audit auth") — not a diff | §3b, then §4 on the selected findings |
-| **Across projects** | a part needs its own spec in another repository | §1 |
 | **Large** | 3 or more parts each usable on its own (`{plugin}/references/go/epic.md` § The cut) | `epic.md`: plan, approval, then each feature in order through §3 and §4 |
 | **Maintenance** | the backlog, the project memory | §3c |
 | **Docs** | documentation of the code for people | none: say `/sdd:docs` writes it, then stop |
@@ -75,11 +74,11 @@ Repeat until a stop:
 
 1. `{flow} step` prints the next move, the model and effort, why, for a launch the `agent:`, `run file:` and `job:` of its brief, and the reviews in a row that did not approve.
 2. Act on it:
-   - `spec` → §3. `stop` → report the reason (§6) and stop. `question` → §1's pending question. `branch` → do its `then:` line, then step again.
+   - `spec` → §3. `stop` → report the reason (§6) and stop. `question` → §1's pending question. `branch`, `locate` → do its `then:` line, then step again.
    - `plan`, `dev NN-slug`, `fix`, `verify`, `review` → a **new** agent of the step's `agent:` (§5), the step's `run file:` and `job:` in its brief as they are.
    - `ask-continue` → ask, the question's text naming each finding still open: continue for another round of fixes and reviews (`{flow} step --continue`, then go on), or stop here (the report, §6; the feature stays open, `/sdd:go` resumes it).
    - `close` → §7.
-   - `done` → with an `umbrella: next` line, §1; otherwise say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature. With a `contract:` line, the contract shared with other projects changed after the feature was built: read the `UMBRELLA.md` the line names, say what changed for this feature, and ask (§5, `header: "Contract"`) whether to reopen it (Recommended) or leave it closed. Reopen → when the line ends `through epic {name}`, `epic.md` on that epic, never §3 first: its revision absorbs the contract and sends the feature back to its spec; otherwise §3 on it (`spec.md`'s Update).
+   - `done` → say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature.
 3. One line in chat per milestone and per timer tick (§5), nothing more: `▶ Task 03 — export to csv · sonnet, medium` when it starts, `✓ Task 03 — commit 1a2b3c4` when it ends; `▶ Review 2 · opus, high`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit`; `▶ Fixes after review 2 · sonnet, high`, `✓ Fixes — commit 5d6e7f8`. A question still unanswered appears once, in the report: never again in these lines or after an answer about something else.
 4. An agent that stopped at its turn limit (never resume it): read its run file, report (§6) and stop. One that changed nothing makes the next `step` say `stop`.
 5. The user writes while an agent runs: answer from `{flow} pulse` — who is running, since when, the call it waits on; a call waiting over ten minutes is said as a likely stall. Then end your turn: no `step`, no launch, no second timer.
@@ -95,6 +94,7 @@ Call the native `Agent` tool — never a host's delegation tool, which loses the
 ```
 Plugin: {plugin}
 Project: {root}
+Repo: {the step's repo: line, only when it prints one}
 Feature: {feature}
 Language: {code}
 Run file: {the step's run file; §3b and §3c name their own}
@@ -129,19 +129,19 @@ Read the run files of this feature (`.ai/.runs/{feature}/*.md`, the ones written
 - {what was not checked, and why}
 **Decisions**
 - {taken with you}
+- Taken alone: {a minor choice of an agent, one line each}
 **Waiting on you**
 1. Do: {a step only you can take — a deploy, a shared or production setting, an access the session lacks}
-2. Judge: {a decision taken alone and what it changes; behavior never tried against the real thing; a problem that needs the spec}
+2. Judge: {what weighs: a decision taken alone and what it changes, behavior never tried against the real thing, a problem that needs the spec}
 ```
 
-A list under every label, one fact per line, never a paragraph; a label with nothing under it is left out. What the user must do or judge appears only under **Waiting on you**, numbered, the report's last block: never inside another section. Never a section about how the work went. A local step an agent left under Manual steps (a local value, test data, a service it did not try): do it before the report (`{plugin}/_shared/agent-protocol.md` § Boundaries); a service that would not start stays, with its command. The report is the last message of its turn, no tool call after it: of a long text written before a call the user sees only a two-line gist. So a stop that asks puts in the question's own text what the answer rests on, and the report follows the answer; only a question asked as a block (§5, headless) comes under the report, in the same message.
+The labels, `Do`, `Judge` and `Taken alone` included, are written in the user's language. What weighs is defined in `{plugin}/references/go/closing.md` §3: a choice that does not is a `Taken alone` line, never a `Judge`. A list under every label, one fact per line, never a paragraph; a label with nothing under it is left out. What the user must do or judge appears only under **Waiting on you**, numbered, the report's last block: never inside another section. Never a section about how the work went. A local step an agent left under Manual steps (a local value, test data, a service it did not try): do it before the report (`{plugin}/_shared/agent-protocol.md` § Boundaries); a service that would not start stays, with its command. The report is the last message of its turn, no tool call after it: of a long text written before a call the user sees only a two-line gist. So a stop that asks puts in the question's own text what the answer rests on, and the report follows the answer; only a question asked as a block (§5, headless) comes under the report, in the same message.
 
 ## 7. Close
 
 `step: close` — the review approved a feature with every task done. Read `{plugin}/references/go/closing.md` and follow it: the backlog question (once, every candidate of every run file and of the interview), the merge question off the base branch, `{flow} close`, the report.
 
 ## Context
-- Draft across projects: !`grep -ls '^status: draft' .ai/features/*/UMBRELLA.md 2>/dev/null || echo "(none)"`
 - Language: !`cat .ai/.language 2>/dev/null || echo "(none)"`
 - Active feature: !`cat .ai/.current-feature 2>/dev/null || echo "(none)"`
 - Memory block: !`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/memory.py" check . 2>/dev/null || echo "(unknown)"`

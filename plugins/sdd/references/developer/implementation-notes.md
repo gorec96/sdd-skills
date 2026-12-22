@@ -14,12 +14,13 @@
 | A test still red after 3 different fixes (trigger 6), once the user decided how to go on | **yes** — the attempts and what each showed, so the next run starts from them |
 | A flaky test with no cause found, deleted on the user's yes (trigger 7) | **yes** — the attempts and the agreement: the note is what lets the reviewer accept the deletion |
 | Ambiguous AC resolved by picking one reading (trigger 4); file/helper renamed; task vs `ARCHITECTURE.md` contradiction | **no** — implementation detail, the closing message (`developer.md` §6) is enough |
-| A satellite task's commit in its own repository | **yes** — the `**Repo commit**` line of `{plugin}/_shared/satellite-repos.md`, which the reviewer scopes from |
 | Work outside this feature's scope ("the logical next step is X") | **no** — a backlog candidate in the closing message; go proposes it at the close and appends it only if the user selects it (`{plugin}/_shared/backlog.md`, YAGNI) |
 
 **Agreed with the user** — only a choice the user made in answer to your question: go records each answer in the feature's `ANSWERS.md`, and the reviewer exempts a `divergence` only when that file holds the answer that chose it. A choice you would make without asking because the question seems unnecessary is a `**From code**` note when the SPEC settles the case, otherwise a question — never a note that records a decision nobody agreed to.
 
 ## How to record
+
+A file of another project is cited as `{plugin}/_shared/satellite-repos.md` § The marker says, never by a path to that repository.
 
 Append a bullet to the `## Notes from implementation` section of `.ai/features/{feature}/tasks/NN-{task-name}.md`, created at the end of the file if absent. The section is append-only and the only part of the file the developer touches: the sections the planner owns (Objective, Context, Depends on, Expected Behavior, Acceptance Criteria, Edge Cases) stay byte-identical — they are what the review holds the code to.
 

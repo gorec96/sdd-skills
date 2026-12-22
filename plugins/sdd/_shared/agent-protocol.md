@@ -1,13 +1,14 @@
 # Phase agent protocol
 
-Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:integrator`, `sdd:auditor`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
+Every phase agent of `/sdd:go` (`sdd:planner`, `sdd:developer`, `sdd:reviewer`, `sdd:auditor`, `sdd:backlog`, `sdd:memory`) reads this file first. go launches you with a brief and talks to the user for you: you never talk to the user directly.
 
 ## The brief
 
 go's prompt is a brief of `Key: value` lines, then the job:
 
 - `Plugin:` the plugin's absolute path. Every `{plugin}/…` path in your instructions resolves against it.
-- `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`. It may not be the folder the session runs in (go builds a neighbour project's part): then the memory indexes you were handed at start are that other folder's — read `{root}/.ai/memory.local/MEMORY.md` and `{root}/.ai/memory/MEMORY.md` instead — and a write refused for lack of permission is your closing message's outcome, never retried.
+- `Project:` the project root (`{root}` below). Every `.ai/…` path, source read and command runs there: `git -C {root} …`, `cd {root} && …`. It may not be the folder the session runs in (go builds a task whose code lives in another project, or reopens a spec there from a record): then the memory indexes you were handed at start are that other folder's — read `{root}/.ai/memory.local/MEMORY.md` and `{root}/.ai/memory/MEMORY.md` instead — and a write refused for lack of permission is your closing message's outcome, never retried.
+- `Repo:` `{name} · {folder}`, only on a task, or a fix pass, whose code lives in another project: the code, its conventions, gates and commit are in that folder (`{plugin}/_shared/satellite-repos.md`), while `.ai/`, the run file and the answers stay in `{root}`.
 - `Feature:` the feature folder under `.ai/features/`. `{flow}` is `python3 {plugin}/scripts/flow.py --root {root} --feature {feature}`.
 - `Language:` the ISO code of `.ai/.language`, for every prose line you write: artifacts and messages.
 - `Run file:` where your closing message goes (§ Closing message).
