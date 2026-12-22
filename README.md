@@ -132,7 +132,7 @@ Plus a question an agent cannot settle on its own, and which leftover ideas go i
 ✓ Task 02 — commit 1a2b3c4
 ▶ Review 2 · opus, high
 ✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit
-▶ Fixes after review 2 · opus, high
+▶ Fixes after review 2 · sonnet, high
 ✓ Fixes — commit 5d6e7f8
 ```
 
@@ -183,7 +183,7 @@ _Avoid_: coupon (the marketing team uses it for printed vouchers)
 | Every agent starts | It gets the same indexes. Spec and plan use the settled terms, never their synonyms. |
 | In any session, once the rules are in `AGENTS.md` | When you correct the agent, state a preference or settle a term, it writes it down without being asked: in `.ai/memory/` if a teammate needs it, otherwise in `.ai/memory.local/`. |
 | A review approves a feature | The reviewer adds the decisions and traps the feature taught, and deletes the entries the new code made wrong. |
-| The close | You see every line added or removed, word for word, before the merge question. The memory is committed with the close. |
+| The close | You see every line added or removed, word for word, in the final report. The memory is committed with the close. |
 | Another coding agent works on the project | It follows the same rules, written in the project's `AGENTS.md`. |
 
 It never holds secrets, credentials or customer data, nor what the repository already says (code structure, git history, specs).

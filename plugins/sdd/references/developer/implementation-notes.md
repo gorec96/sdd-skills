@@ -6,14 +6,14 @@
 
 | Discovery | Record |
 |---|---|
-| A `REQ-N` is wrong, incomplete, or internally inconsistent (trigger 7) | **yes** |
-| An edge case implies behaviour `SPEC.md` does not cover (trigger 3) | **yes** |
+| A `REQ-N` is wrong, incomplete, or internally inconsistent (trigger 5) | **yes** |
+| An edge case implies behaviour `SPEC.md` does not cover (trigger 1) | **yes** |
 | A gap in the code the SPEC settles, handled without a question (`developer.md` §4) | **yes** — as `**From code**`, never as a new row of `## Edge Cases`: the reviewer judges it against the `REQ-N` it cites |
-| A design choice with downstream impact was settled — API shape, DB schema, error contract, new public interface (trigger 5) — or a new external dependency was taken on (trigger 4) | **yes** |
+| A design choice with downstream impact was settled — API shape, DB schema, error contract, new public interface (trigger 3) — or a new external dependency was taken on (trigger 2) | **yes** |
 | A self-review item carried forward as a **known limitation** (`developer.md` §3, self-review) | **yes** |
-| A test still red after 3 different fixes (trigger 8), once the user decided how to go on | **yes** — the attempts and what each showed, so the next run starts from them |
-| A flaky test with no cause found, deleted on the user's yes (trigger 9) | **yes** — the attempts and the agreement: the note is what lets the reviewer accept the deletion |
-| Ambiguous AC resolved by picking one reading; file/helper renamed; task vs `ARCHITECTURE.md` contradiction (triggers 1, 2, 6) | **no** — implementation detail, the closing message (`developer.md` §6) is enough |
+| A test still red after 3 different fixes (trigger 6), once the user decided how to go on | **yes** — the attempts and what each showed, so the next run starts from them |
+| A flaky test with no cause found, deleted on the user's yes (trigger 7) | **yes** — the attempts and the agreement: the note is what lets the reviewer accept the deletion |
+| Ambiguous AC resolved by picking one reading (trigger 4); file/helper renamed; task vs `ARCHITECTURE.md` contradiction | **no** — implementation detail, the closing message (`developer.md` §6) is enough |
 | A satellite task's commit in its own repository | **yes** — the `**Repo commit**` line of `{plugin}/_shared/satellite-repos.md`, which the reviewer scopes from |
 | Work outside this feature's scope ("the logical next step is X") | **no** — a backlog candidate in the closing message; go proposes it at the close and appends it only if the user selects it (`{plugin}/_shared/backlog.md`, YAGNI) |
 

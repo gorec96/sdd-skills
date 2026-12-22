@@ -32,8 +32,9 @@ flowchart TD
     dev -->|all tasks done| review["reviewer<br/>code vs spec, tests, live app check"]
     review -->|findings| fix["developer<br/>fixes → commit"]
     fix --> review
-    review -->|approved| close["go: report + backlog proposals"]
+    review -->|approved| close["go: backlog proposals"]
     close --> merge{{"You choose<br/>pull request / merge / leave"}}
+    merge --> report["go: report and how to try it"]
 ```
 
 ## Kinds of work
@@ -72,7 +73,7 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 | Agent | Job | Model |
 |---|---|---|
 | **planner** | Splits the approved spec into small ordered tasks, each with what it must do and how to check it; writes a technical map and studies the impact of risky tasks. | Opus |
-| **developer** | One task: a failing test for each criterion a test can observe, then the code, then a commit once the project's checks are green. After a review, it fixes the findings. | Sonnet; Opus for risky tasks and must-fix fixes |
+| **developer** | One task: a failing test for each criterion a test can observe, then the code, then a commit once the project's checks are green. After a review, it fixes the findings. | Sonnet, thinking harder on risky tasks and must-fix fixes |
 | **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. | Opus; Sonnet for the light check after nit fixes |
 | **integrator** | Work across projects only, before the last part closes: starts every part's app, connects them on this machine, tries every exchange of the contract between them, then puts everything back as it was. | Opus |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
@@ -101,7 +102,7 @@ The agent runs in the background. go writes one line per milestone, and you can 
 
 To get that `⏱` line on its own every few minutes, write the minutes in `.ai/.pulse` (at most 30). Without the file go stays quiet until the agent ends.
 
-At every stop go reports:
+When a feature closes, or go stops on something other than a question, it reports as below. A question carries in its own text what you need to answer it:
 
 ```text
 Outcome         where the feature stands
@@ -122,12 +123,10 @@ Local steps are never yours: go and its agents start the services they need, set
 
 When the review approves, go:
 
-1. sums up what the feature changes, in plain words;
-2. shows, word for word, the lines the agents added to or removed from the project memory;
-3. asks which leftover ideas go into the backlog: nothing enters without your yes;
-4. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it. When the branch carries another feature whose pull request is still open and fully contained in it, the question names that pull request and says the new one replaces it: after you choose a pull request, go closes the old one with a comment pointing to the new one. The question opens with what was never tried against the real thing, for example a service the tests replace with a stand-in;
-5. commits the close and carries out your choice;
-6. ends with how to try the feature: the commands that start the app, the pages to open and what to check on each.
+1. asks which leftover ideas go into the backlog: nothing enters without your yes;
+2. when the feature is on its own branch, asks the last question: open a pull request, merge into the base branch, or leave it. The question opens with what was never tried against the real thing (for example a service the tests replace with a stand-in), then gives the choices an agent made alone and what changes. When the branch carries another feature whose pull request is still open and fully contained in it, the question names that pull request and says the new one replaces it: after you choose a pull request, go closes the old one with a comment pointing to the new one;
+3. commits the close and carries out your choice;
+4. ends with the report, in one message: what the feature changes in plain words, the lines the agents added to or removed from the project memory, word for word, and how to try it: the commands that start the app, the pages to open and what to check on each. A push or a pull request that fails does not stop the report: it gives the error.
 
 ## What stays in your repository
 

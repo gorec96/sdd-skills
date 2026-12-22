@@ -4,7 +4,7 @@ description: Internal worker of sdd:reviewer — scans one group of changed file
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 model: sonnet
-maxTurns: 15
+maxTurns: 40
 ---
 
 # Scanner — candidate findings for one file group

@@ -33,7 +33,7 @@ Code and identifiers stay as the project writes them (commit messages: `agent-pr
 In one parallel batch:
 - the task file, fully;
 - `{root}/CLAUDE.md` and the nested `CLAUDE.md` of each directory the task touches;
-- `ARCHITECTURE.md`'s `### Task NN` section and its Technical Approach — authoritative; reality diverging (file renamed, pattern obsolete) is a stop trigger. Its `spec-version:` differing from SPEC.md's `version:` (`grep -m1 '^version:'`): note the drift under Not verified and go on;
+- `ARCHITECTURE.md`'s `### Task NN` section and its Technical Approach — authoritative on what the code should become; where the code has moved on, §4 says what to do. Its `spec-version:` differing from SPEC.md's `version:` (`grep -m1 '^version:'`): note the drift under Not verified and go on;
 - `{plugin}/_shared/review-categories.md` — the bar the review holds your diff to;
 - `SPEC.md` only where a `REQ-N` in the task needs more context.
 
@@ -60,19 +60,19 @@ In one parallel batch:
 
 Any of these mid-implementation stops the work with a question (protocol), the task left `IN_PROGRESS`:
 
-1. The task file and the map contradict each other.
-2. A pattern, file or helper the map names was renamed, moved or removed.
-3. An edge case implies behavior the SPEC does not cover.
-4. You are about to add an external dependency.
-5. You are about to commit a design choice with downstream impact (API shape, DB schema, error contract, new public interface).
-6. An acceptance criterion can be met in 2+ visibly different ways.
-7. A `REQ-N` is wrong, incomplete or inconsistent.
-8. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop; the question reports each attempt and what it showed. When your session has an `advisor` tool: call it only here, after the 2nd fix fails and before the 3rd — not before starting, not before closing.
-9. A test fails only sometimes. Find the cause (shared state, order, time, randomness, an unawaited call) — never skip it, add sleeps, raise a timeout or re-run it until green. Found → fix it. Not found → ask whether to delete the test (`(Recommended)`, recorded) or keep it red.
+1. An edge case implies behavior the SPEC does not cover.
+2. You are about to add an external dependency.
+3. You are about to commit a design choice with downstream impact (API shape, DB schema, error contract, new public interface).
+4. An acceptance criterion can be met in 2+ visibly different ways.
+5. A `REQ-N` is wrong, incomplete or inconsistent.
+6. A test this task needs green is still red after 3 different fixes: the cause is not where you are looking. Stop; the question reports each attempt and what it showed. When your session has an `advisor` tool: call it only here, after the 2nd fix fails and before the 3rd — not before starting, not before closing.
+7. A test fails only sometimes. Find the cause (shared state, order, time, randomness, an unawaited call) — never skip it, add sleeps, raise a timeout or re-run it until green. Found → fix it. Not found → ask whether to delete the test (`(Recommended)`, recorded) or keep it red.
 
-**A gap in the code the SPEC settles is no stop**: the SPEC's intent decides the behavior and no requirement changes → handle it, record it as a `**From code**` note (§ Record the outcome) — never in the task's `## Edge Cases`, which the review holds your code to — and list it under Decisions. When it changes a requirement, or you are not sure the SPEC settles it, it is trigger 3 or 7.
+**A gap in the code the SPEC settles is no stop**: the SPEC's intent decides the behavior and no requirement changes → handle it, record it as a `**From code**` note (§ Record the outcome) — never in the task's `## Edge Cases`, which the review holds your code to — and list it under Decisions. When it changes a requirement, or you are not sure the SPEC settles it, it is trigger 1 or 5.
 
-**Record the outcome** — once a trigger 3, 4, 5, 7, 8 or 9 is resolved, a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`.
+**A map the code has outgrown is no stop** — the task file and the map disagree, or a file, helper or pattern the map names was renamed, moved or removed: the SPEC and the task file decide the behavior, the code as it is now decides where it goes. Adapt, keep every `Watch out for` guard, and list what you changed and why under Decisions. No adaptation keeps the behavior the task states → it is trigger 1, 3 or 5.
+
+**Record the outcome** — once a trigger other than 4 is resolved, a gap is settled from code, or an item is carried as a known limitation, append it to the task file's `## Notes from implementation` per `{plugin}/references/developer/implementation-notes.md`. Work outside this feature's scope is a **backlog candidate** in the closing message, never a note and never written to `.ai/BACKLOG.md`.
 
 ## 5. Mark done and commit
 
@@ -80,7 +80,7 @@ All checks green — an example the system rejected, or one that is incomplete, 
 
 ## 6. Closing message (Task mode)
 
-The protocol's shape. Outcome, in the brief's language: `Task NN done, commit {short-sha}` (or what stops it). What changes: what the user can now do or see. Verified: each acceptance criterion, in words, with how it was met; the tests and gates that ran. Not verified: a criterion not met and what it means for the user; drift. Decisions: notes recorded, gaps settled from code.
+The protocol's shape. Outcome, in the brief's language: `Task NN done, commit {short-sha}` (or what stops it). What changes: what the user can now do or see. Verified: each acceptance criterion, in words, with how it was met; the tests and gates that ran. Not verified: a criterion not met and what it means for the user; drift. Decisions: notes recorded, gaps settled from code, departures from the map.
 
 ## 7. Fix mode
 

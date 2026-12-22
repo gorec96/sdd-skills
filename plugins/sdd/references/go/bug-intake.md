@@ -32,4 +32,4 @@ Confirm in plain words with the user: the cause, and what the fix changes for th
 - **`REQ-N`** — the correct behavior, never "fix the bug": usually one or two. One more for each other caller §2 found with the same flaw.
 - **Edge-case table** — the input that triggers the bug is the first row, then the usual walk.
 
-Every `REQ-N` of a bug is behavior a test can observe, so the planner turns it into a regression test and the developer sees that test fail first (its test-first step). A test that fails for another reason, or passes before the fix, means the cause in the SPEC is wrong — the developer stops on it with a question (its stop trigger 7).
+Every `REQ-N` of a bug is behavior a test can observe, so the planner turns it into a regression test and the developer sees that test fail first (its test-first step). A test that fails for another reason, or passes before the fix, means the cause in the SPEC is wrong — the developer stops on it with a question (its stop trigger on a wrong `REQ-N`).

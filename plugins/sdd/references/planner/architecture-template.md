@@ -33,7 +33,7 @@ When the per-task sections below reference a Shared Concern, they cite it by nam
 
 ### Task 01: task-name
 
-**Risk**: [`high — {the triage signals that apply}` or `low` — `planner.md` §6; go picks the task's model from this line, so `Risk`, `high` and `low` stay in English.]
+**Risk**: [`high — {the triage signals that apply}` or `low` — `planner.md` §6; go picks the task's effort from this line, so `Risk`, `high` and `low` stay in English.]
 
 [≤ 200 words for the whole section except `Watch out for`: paths and one-line reasons.]
 

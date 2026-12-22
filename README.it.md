@@ -132,7 +132,7 @@ Più una domanda che un agente non può risolvere da solo, e quali idee rimaste 
 ✓ Task 02 — commit 1a2b3c4
 ▶ Review 2 · opus, high
 ✓ Review 2 — NEEDS-CHANGES: 2 da correggere, 1 nit
-▶ Correzioni dopo la review 2 · opus, high
+▶ Correzioni dopo la review 2 · sonnet, high
 ✓ Correzioni — commit 5d6e7f8
 ```
 
@@ -183,7 +183,7 @@ _Avoid_: coupon (il marketing lo usa per i buoni stampati)
 | Quando parte un agente | Riceve gli stessi indici. Specifica e piano usano i termini fissati, mai i loro sinonimi. |
 | In qualsiasi sessione, quando le regole sono in `AGENTS.md` | Quando correggi l'agente, esprimi una preferenza o chiarisci un termine, lo annota senza che tu lo chieda: in `.ai/memory/` se serve a un collega, altrimenti in `.ai/memory.local/`. |
 | Una review approva una feature | Il reviewer aggiunge le decisioni e le trappole che la feature ha insegnato e cancella le voci che il nuovo codice ha reso false. |
-| La chiusura | Vedi ogni riga aggiunta o tolta, parola per parola, prima della domanda sul merge. La memoria entra nel commit di chiusura. |
+| La chiusura | Vedi ogni riga aggiunta o tolta, parola per parola, nel resoconto finale. La memoria entra nel commit di chiusura. |
 | Un altro agente di programmazione lavora sul progetto | Segue le stesse regole, scritte nell'`AGENTS.md` del progetto. |
 
 Non contiene mai segreti, credenziali o dati dei clienti, né ciò che il repository dice già (struttura del codice, storia git, specifiche).

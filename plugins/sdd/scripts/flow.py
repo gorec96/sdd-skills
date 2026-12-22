@@ -20,7 +20,7 @@
 step     /sdd:go's next move: state.py's move() — spec, plan, dev TASK, fix, verify, review, close, done or stop — plus
          ask-continue after three reviews in a row without APPROVED (until --continue records the user's go-ahead),
          branch before the fixes of a closed feature reported problems reopened on a long-lived branch,
-         the model and effort of the agent (high on Opus, medium on Sonnet), and for a launch the `agent:`, `run file:`
+         the model and effort of the agent (high on Opus, medium on Sonnet, high on Sonnet for a high-risk task and for a fix pass with a must-fix), and for a launch the `agent:`, `run file:`
          and `job:` lines of its brief. A fix prints an `open:` line, the findings left to fix. verify is the light pass on
          the fixes of a review that left only nits (REVIEW.md `nits-only: true`, back in DRAFT) when nothing beyond the
          files of its findings changed since its `head:` and no task was finished since: the reviewer on Sonnet, `verify-P.md` after review P (the review
@@ -146,13 +146,13 @@ from state import (NITS_DONE, RECIPE, SHA, addressed_files, contract, done_since
 MAX_FILES = 150
 FEATURE = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?")  # a folder under .ai/features: never `..`, never absolute
 OPUS, SONNET = "opus", "sonnet"
-EFFORT = {OPUS: "high", SONNET: "medium"}  # effort follows the model; xhigh only once an eval measures a gain
+EFFORT = {OPUS: "high", SONNET: "medium"}  # effort follows the model, a high-risk task (task_model) and a must-fix aside; xhigh only once an eval measures a gain
 CHECK = "umbrella-check.md"  # the run file of the umbrella's live check
 CHECKED = "umbrella-check.heads"  # every part's commit when it was launched
 
 
-def launch(model):
-    return [f"model: {model}", f"effort: {EFFORT[model]}"]
+def launch(model, effort=None):
+    return [f"model: {model}", f"effort: {effort or EFFORT[model]}"]
 
 
 POINTER = ".ai/.current-feature"  # personal: two branches committing it would conflict on its one line at every merge
@@ -425,16 +425,16 @@ RISK = re.compile(r"^(?:- )?\*\*Risk:?\*\*:?[ \t]*(high|low)\b", re.M | re.I)  #
 
 
 def task_model(d, slug):
-    """Opus for a task whose map section the planner marked `**Risk**: high`, Sonnet for `low`. A section without
-    the line (a plan older than the marker, a planner that forgot it) is read the careful way: any `Watch out for`
-    → Opus. A low-risk task keeps its `Watch out for` block and still runs on Sonnet."""
+    """Model, effort and why. Sonnet at `high` for a task whose map section the planner marked `**Risk**: high`, at
+    `medium` for `low`. A section without the line (a plan older than the marker, a planner that forgot it) is read
+    the careful way: any `Watch out for` → `high`. A low-risk task keeps its `Watch out for` block at `medium`."""
     arch = read(os.path.join(d, "ARCHITECTURE.md")) or ""
     num = slug.split("-", 1)[0]
     m = re.search(rf"^### Task {num}\b.*?(?=^### Task |^## |\Z)", arch, re.M | re.S)
     risk = RISK.search(m.group(0)) if m else None
     if risk:
-        return (OPUS, "marked high-risk in its technical map") if risk.group(1).lower() == "high" else (SONNET, "marked low-risk in its technical map")
-    return (OPUS, "Watch out for in its technical map, no Risk line") if m and "Watch out for" in m.group(0) else (SONNET, "no risk flagged")
+        return (SONNET, "high", "marked high-risk in its technical map") if risk.group(1).lower() == "high" else (SONNET, "medium", "marked low-risk in its technical map")
+    return (SONNET, "high", "Watch out for in its technical map, no Risk line") if m and "Watch out for" in m.group(0) else (SONNET, "medium", "no risk flagged")
 
 
 def brief(root, feature, verb, arg, why, reported=False):
@@ -847,16 +847,19 @@ def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
     if not peek and not reported and stalled(root, feature, verb, arg):  # a second report at the same commit is new input, not a stall
         return ["step: stop", f"why: the last {verb} run changed nothing (same commit, same tasks and findings); "
                 "/sdd:go again retries it once"] + tail
+    effort = None
     if verb == "dev":
-        model, why = task_model(f["dir"], arg)
+        model, effort, why = task_model(f["dir"], arg)
     else:
-        model = OPUS if verb in ("plan", "review") or f["fix_must"] > 0 else SONNET
+        model = OPUS if verb in ("plan", "review") else SONNET
+        if verb == "fix" and f["fix_must"] > 0:
+            effort = "high"
     light = os.path.join(runs_dir(root, feature), "verifying")  # verdict reads it: a light pass never marks nits-only
     if not peek and verb == "verify":
         open(light, "w").close()
     elif not peek and verb == "review" and os.path.exists(light):  # a full review: a light launch that never reached its verdict
         os.remove(light)
-    head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model), f"why: {why}"]
+    head = [f"step: {verb}" + (f" {arg}" if verb == "dev" else ""), *launch(model, effort), f"why: {why}"]
     if verb == "fix":
         head.append(f"open: {arg}")
     return head + brief(root, feature, verb, arg, why, reported) + tail
@@ -1420,14 +1423,15 @@ def selftest():
                      f + "ARCHITECTURE.md": "### Task 01: a\n- Watch out for: x\n\n### Task 02: b\nfiles\n"})
         assert step(root, "g", peek=True)[:3] == ["step: dev 02-b", "model: sonnet", "effort: medium"], step(root, "g", peek=True)
         write(root, {f + "ARCHITECTURE.md": "### Task 01: a\nfiles\n\n### Task 02: b\n**Watch out for**\n- y\n"})
-        assert step(root, "g", peek=True)[:2] == ["step: dev 02-b", "model: opus"], "no Risk line: a Watch out for block is read the careful way"
+        assert step(root, "g", peek=True)[:3] == ["step: dev 02-b", "model: sonnet", "effort: high"], "no Risk line: a Watch out for block is read the careful way"
         risk = lambda line: (write(root, {f + "ARCHITECTURE.md": f"### Task 01: a\n**Risk**: high — auth\n\n### Task 02: b\n{line}\nA high-risk caller.\n\n**Watch out for:**\n- y\n"}),
-                             step(root, "g", peek=True)[1])[1]
-        assert risk("**Risk**: low") == "model: sonnet", "a low-risk task keeps its block and runs on Sonnet"
-        assert risk("**Risk:** low") == "model: sonnet" and risk("- **Risk**: low") == "model: sonnet"
-        assert risk("**Risk**: high — changes a contract others consume") == "model: opus" and risk("**Risk:** high") == "model: opus"
-        assert risk("**Risk**: Low") == "model: sonnet" and risk("**Risk**:\nlow") == "model: opus", "the value sits on the label's line"
-        assert risk("**Rischio**: basso") == "model: opus", "a translated label is no marker: back to the careful reading"
+                             step(root, "g", peek=True)[1:3])[1]
+        low, high = ["model: sonnet", "effort: medium"], ["model: sonnet", "effort: high"]
+        assert risk("**Risk**: low") == low, "a low-risk task keeps its block and runs at medium"
+        assert risk("**Risk:** low") == low and risk("- **Risk**: low") == low
+        assert risk("**Risk**: high — changes a contract others consume") == high and risk("**Risk:** high") == high
+        assert risk("**Risk**: Low") == low and risk("**Risk**:\nlow") == high, "the value sits on the label's line"
+        assert risk("**Rischio**: basso") == high, "a translated label is no marker: back to the careful reading"
         set_status(root, "g", "02", "DONE")
         assert step(root, "g", peek=True)[:2] == ["step: review", "model: opus"], step(root, "g", peek=True)
         review = lambda sev: (f"---\nfeature: g\nstatus: DRAFT\n---\n**Findings**: x\n\n## Findings\n\n"
@@ -1436,14 +1440,14 @@ def selftest():
         commit(root, "work")
         for n in (1, 2):
             verdict(root, "g")
-            assert step(root, "g", peek=True)[:2] == ["step: fix", "model: opus"] and step(root, "g", peek=True)[-1].endswith(str(n)), step(root, "g", peek=True)
+            assert step(root, "g", peek=True)[:3] == ["step: fix", "model: sonnet", "effort: high"] and step(root, "g", peek=True)[-1].endswith(str(n)), step(root, "g", peek=True)
             mark(root, "g", ["F-1"], "ADDRESSED")
             assert first() == "step: review", step(root, "g", peek=True)
             write(root, {f + "REVIEW.md": review("nit" if n == 2 else "must-fix")})
         two = review("must-fix") + "\n### F-2 · nit · dead · unused helper\n**File**: src/a.js:2\n"  # a fix pass leaves the nit unmarked
         saved = read(os.path.join(root, f + "REVIEW.md"))
         write(root, {f + "REVIEW.md": two.replace("status: DRAFT", "status: NEEDS-CHANGES")})
-        assert step(root, "g", peek=True)[:5] == ["step: fix", "model: opus", "effort: high", "why: a must-fix is open", "open: F-1, F-2"], step(root, "g", peek=True)
+        assert step(root, "g", peek=True)[:5] == ["step: fix", "model: sonnet", "effort: high", "why: a must-fix is open", "open: F-1, F-2"], step(root, "g", peek=True)
         assert mark(root, "g", ["F-1"], "ADDRESSED")[-1].endswith("status: NEEDS-CHANGES"), "one finding is still to fix"
         assert step(root, "g", peek=True)[:5] == ["step: fix", "model: sonnet", "effort: medium", "why: only should-fix and nits open", "open: F-2"], "another fix, not a review"
         assert mark(root, "g", ["F-2"], "ADDRESSED")[-1].endswith("status: DRAFT") and first() == "step: review"

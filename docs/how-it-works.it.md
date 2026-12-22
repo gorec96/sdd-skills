@@ -32,8 +32,9 @@ flowchart TD
     dev -->|tutti i task fatti| review["reviewer<br/>codice vs specifica, test, prova dell'app accesa"]
     review -->|problemi trovati| fix["developer<br/>correzioni → commit"]
     fix --> review
-    review -->|approvata| close["go: resoconto + proposte per il backlog"]
+    review -->|approvata| close["go: proposte per il backlog"]
     close --> merge{{"Scegli<br/>pull request / merge / lascia"}}
+    merge --> report["go: resoconto e come provarla"]
 ```
 
 ## Tipi di lavoro
@@ -72,7 +73,7 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 | Agente | Compito | Modello |
 |---|---|---|
 | **planner** | Divide la specifica approvata in task piccoli e ordinati, ognuno con cosa deve fare e come verificarlo; scrive una mappa tecnica e studia l'impatto dei task rischiosi. | Opus |
-| **developer** | Un task: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli del progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet; Opus per i task rischiosi e le correzioni obbligatorie |
+| **developer** | Un task: un test che fallisce per ogni criterio che un test può osservare, poi il codice, poi un commit quando i controlli del progetto sono verdi. Dopo una review, corregge i problemi trovati. | Sonnet, che ragiona più a fondo sui task rischiosi e sulle correzioni obbligatorie |
 | **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. | Opus; Sonnet per il controllo leggero dopo le correzioni dei problemi minori |
 | **integrator** | Solo nel lavoro tra più progetti, prima che si chiuda l'ultima parte: avvia l'app di ogni parte, le collega su questa macchina, prova ogni scambio del contratto tra loro, poi rimette tutto com'era. | Opus |
 | **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
@@ -101,7 +102,7 @@ L'agente lavora in background. go scrive una riga per ogni tappa e puoi scriverg
 
 Per ricevere la riga `⏱` da sola ogni tanto, scrivi i minuti in `.ai/.pulse` (al massimo 30). Senza il file go resta in silenzio finché l'agente non finisce.
 
-A ogni fermata go riporta:
+Quando una feature si chiude, o go si ferma per qualcosa che non è una domanda, scrive il resoconto qui sotto. Una domanda porta nel suo testo ciò che ti serve per rispondere:
 
 ```text
 Esito                a che punto è la feature
@@ -123,12 +124,10 @@ I passi in locale non toccano mai a te: go e i suoi agenti avviano i servizi che
 
 Quando la review approva, go:
 
-1. riassume cosa cambia con la feature, in parole semplici;
-2. mostra, parola per parola, le righe che gli agenti hanno aggiunto o tolto dalla memoria del progetto;
-3. chiede quali idee rimaste mettere nel backlog: non entra niente senza il tuo sì;
-4. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così. Se il ramo porta un'altra feature con la pull request ancora aperta e tutta contenuta nel ramo, la domanda nomina quella pull request e dice che la nuova la sostituisce: scelta la pull request, go chiude la vecchia con un commento che rimanda alla nuova. La domanda si apre con ciò che non è mai stato provato sul vero, per esempio un servizio che i test sostituiscono con uno finto;
-5. fa il commit di chiusura ed esegue la tua scelta;
-6. chiude con come provare la feature: i comandi che avviano l'app, le pagine da aprire e cosa controllare in ognuna.
+1. chiede quali idee rimaste mettere nel backlog: non entra niente senza il tuo sì;
+2. se la feature è su un ramo suo, fa l'ultima domanda: aprire una pull request, fare il merge nel ramo di partenza o lasciarlo così. La domanda si apre con ciò che non è mai stato provato sul vero (per esempio un servizio che i test sostituiscono con uno finto), poi dice le scelte che un agente ha preso da solo e cosa cambia. Se il ramo porta un'altra feature con la pull request ancora aperta e tutta contenuta nel ramo, la domanda nomina quella pull request e dice che la nuova la sostituisce: scelta la pull request, go chiude la vecchia con un commento che rimanda alla nuova;
+3. fa il commit di chiusura ed esegue la tua scelta;
+4. chiude con il resoconto, in un solo messaggio: cosa cambia con la feature in parole semplici, le righe che gli agenti hanno aggiunto o tolto dalla memoria del progetto, parola per parola, e come provarla: i comandi che avviano l'app, le pagine da aprire e cosa controllare in ognuna. Un push o una pull request che non riesce non ferma il resoconto: ci trovi l'errore.
 
 ## Cosa resta nel tuo repository
 
