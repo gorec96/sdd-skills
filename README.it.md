@@ -202,6 +202,27 @@ Non contiene mai segreti, credenziali o dati dei clienti, né ciò che il reposi
 | Accorciare le voci diventate troppo lunghe | `/sdd:go compatta la memoria del progetto`. Riscrive solo le voci che il controllo segnala (quelle lunghe): il significato resta nel termine, una regola diventa una decisione a sé, la storia se ne va, e una frase esce perché già nel codice solo dopo averla trovata lì. Chiede prima del commit. |
 | L'indice caricato per intero a ogni avvio | Tieni poche aree e l'indice corto: ogni sessione e ogni agente lo legge tutto. |
 
+## Regole per il codice in ogni sessione
+
+Anche quando scrivi a Claude senza `/sdd:go`, in qualsiasi progetto, sdd gli dà poche regole per scrivere solo il codice che serve:
+
+- non costruire ciò che nessuno ha chiesto;
+- usare prima ciò che il progetto ha già, poi la libreria standard, e solo dopo codice nuovo;
+- correggere un bug alla causa, non dove si vede;
+- mai tagliare controlli sui dati, gestione degli errori, sicurezza, accessibilità o test per fare più corto.
+
+Le tue istruzioni e quelle del progetto vengono prima. Con una richiesta vaga ottieni una versione più piccola: «fammi un'app per le spese» arriva senza modifica delle voci né esportazione, e Claude ti dice cosa ha lasciato fuori.
+
+Per spegnerle, apri `/config` e disattiva **Code rules in every session**, oppure aggiungi questo al tuo `~/.claude/settings.json`:
+
+```json
+{
+  "pluginConfigs": { "sdd@sdd-skills": { "options": { "code_rules": false } } }
+}
+```
+
+Vale dalla sessione successiva. Gli agenti di `/sdd:go` hanno regole proprie e non cambiano.
+
 ## Aggiornamenti
 
 I plugin installati si aggiornano quando esce una nuova versione. Per restare su una versione, aggiungi `"ref": "vX.Y.Z"` (un [tag di release](https://github.com/gorec96/sdd-skills/releases)) alla `source` nelle impostazioni sopra.

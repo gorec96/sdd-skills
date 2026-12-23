@@ -202,6 +202,27 @@ It never holds secrets, credentials or customer data, nor what the repository al
 | To shorten entries that grew too long | `/sdd:go compact the project memory`. It rewrites only the entries the check flags (the long ones): the meaning stays in the term, a rule becomes a decision of its own, history goes, and a sentence leaves as already in the code only once it is found there. It asks before committing. |
 | The whole index loaded at every start | Keep the areas few and the index short: every session and every agent reads all of it. |
 
+## Code rules in every session
+
+Also when you write to Claude without `/sdd:go`, in any project, sdd gives it a few rules for writing only the code that is needed:
+
+- do not build what nobody asked for;
+- use what the project already has first, then the standard library, and only then new code;
+- fix a bug at its cause, not where it shows;
+- never cut input checks, error handling, security, accessibility or tests to make it shorter.
+
+Your instructions and the project's come first. A vague request gets a smaller version: "build me an app to track expenses" comes without editing entries or exporting them, and Claude tells you what it left out.
+
+To turn them off, open `/config` and switch off **Code rules in every session**, or add this to your `~/.claude/settings.json`:
+
+```json
+{
+  "pluginConfigs": { "sdd@sdd-skills": { "options": { "code_rules": false } } }
+}
+```
+
+It takes effect from the next session. The agents of `/sdd:go` have rules of their own and do not change.
+
 ## Updates
 
 Installed plugins update when a new version is published. To stay on one version, add `"ref": "vX.Y.Z"` (a [release tag](https://github.com/gorec96/sdd-skills/releases)) to the `source` in the settings above.
