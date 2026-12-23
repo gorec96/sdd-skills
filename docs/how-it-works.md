@@ -73,7 +73,7 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 | Agent | Job | Model |
 |---|---|---|
 | **planner** | Splits the approved spec into small ordered tasks, each with what it must do and how to check it; writes a technical map and studies the impact of risky tasks. | Opus |
-| **developer** | One task, in the project its code belongs to: a failing test for each criterion a test can observe, then the code, then a commit once that project's checks are green. After a review, it fixes the findings. | Sonnet, thinking harder on risky tasks and must-fix fixes |
+| **developer** | One task, in the project its code belongs to: one behaviour at a time, a failing test for each criterion and edge case a test can observe, then its code; a commit once that project's checks are green. After a review, it fixes the findings, a bug starting from a test that reproduces it. | Sonnet, thinking harder on risky tasks and must-fix fixes |
 | **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. With several projects it covers them all, runs them together and tries every exchange. | Opus; Sonnet for the light check after nit fixes |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
 | **backlog**, **memory** | Maintenance: backlog triage, project memory set-up. | Sonnet |
@@ -87,7 +87,7 @@ Every finding, nits included, is fixed before the next task and before the next 
 
 A task that writes a document for readers outside the team (another team, users, operators) opens it with what to do and a complete example, with no code file names. The developer runs every example against the real system before committing, and the review runs them again: an example that does not work blocks the approval.
 
-The reviewer judges the developer's work, so it takes nothing the developer writes about it as proof. A requirement the developer changed counts as agreed only when your answer to its question is on record; a new test counts only if it would fail when the behaviour it covers breaks; after the fixes, the reviewer checks that each problem is gone, not that its own suggested fix was applied. A feature closed with an earlier version of the plugin has no record of your answers: if you reopen it, the choices agreed back then come back as findings, for you to confirm or have fixed.
+The reviewer judges the developer's work, so it takes nothing the developer writes about it as proof. A requirement the developer changed counts as agreed only when your answer to its question is on record; a new test counts only if it would fail when the behaviour it covers breaks; a criterion, an edge case or a fixed bug that a test could check and none does is a finding; after the fixes, the reviewer checks that each problem is gone, not that its own suggested fix was applied. A feature closed with an earlier version of the plugin has no record of your answers: if you reopen it, the choices agreed back then come back as findings, for you to confirm or have fixed.
 
 ## While the agents work
 

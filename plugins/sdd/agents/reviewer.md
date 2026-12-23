@@ -48,7 +48,7 @@ Above **30 files**: read whole the new files and those of auth and data, the res
 
 ### 3. Acceptance-criteria coverage
 
-Read `progress.txt`, then walk every `REQ-N` of the SPEC and every criterion of every task. For each — is it satisfied by the diff?
+Read `progress.txt`, then walk every `REQ-N` of the SPEC, every criterion and every edge case of every task (the SPEC's rows when the task points there). For each — is it satisfied by the diff?
 
 - Satisfied — nothing.
 - Its task is still `TODO` — **not a finding**: list it in the closing message as "not yet built (task NN)".
@@ -58,7 +58,7 @@ Read `progress.txt`, then walk every `REQ-N` of the SPEC and every criterion of 
   - It also needs the user's answer: an entry of `ANSWERS.md` whose answer chose what the note records. A note that says "agreed" with no such entry — no file, no matching question, or an answer that chose otherwise — grants nothing: judge it as the next bullet says and list it under Decisions as "recorded as agreed, no answer on record (task NN): {the choice}".
   - Any other note that records a choice with no answer of the user in `ANSWERS.md` that chose it — whatever its label, or none, a `**From code**` note aside (next bullet) — grants nothing either: nobody agreed to it. Judge its code on the diff against the `REQ-N` it touches — by what the option does, not by what was asked: a case in which it breaks a `REQ-N`, the consequence the note itself states included, is a finding at that requirement's severity. No finding when no `REQ-N` covers what the option does (the SPEC left that detail to the developer; a bug in its code is still a bug), or when two `REQ-N` contradict each other, so no code meets both (only the user can fix the SPEC). List each under Decisions as "decided without you (task NN): {the question} → {the option taken}", then the `F-N` it raised or why it raised none.
 - A `**From code**` note — a gap the developer settled from the SPEC without asking — grants nothing: it is the developer's reading. Check that the `REQ-N` it cites does settle the case that way; behavior that breaks that requirement, or one no reading of it supports, is a finding at that requirement's severity. List each under Decisions as "settled from code (task NN): {the case} → {the behavior}".
-- Satisfied but untested — the project has a test suite, the criterion states behavior a test can observe (logic, an API response, a fixed bug — not layout, config, migrations or copy), and no test in the diff exercises it → `convention` `should-fix`, anchored on the suite's nearest test file.
+- Satisfied but untested — the project has a test suite, the criterion or edge case states behavior a test can observe (logic, a refused input, an API response, a fixed bug — not layout, config, migrations or copy), and no test, in the diff or already in the suite, exercises it → `convention` `should-fix`, anchored on the suite's nearest test file; a task's untested edge cases make one finding, naming each.
 - Satisfied, but its test proves nothing — `{plugin}/_shared/review-categories.md` § Tests that prove nothing.
 - Missing or partial (its task `DONE` or `IN_PROGRESS`) → `must-fix`, `bug` or `convention`; the **Why** cites the `REQ-N` or criterion.
 - Over-built (YAGNI) — behavior or generality no `REQ-N` or criterion asked for, and no note accounts for → `simplify` (`should-fix` or `nit`), prescribing removal.

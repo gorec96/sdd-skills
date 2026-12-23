@@ -19,7 +19,7 @@ A test that existed at `base` and the diff made weaker: an assertion loosened, e
 
 ## Tests that prove nothing
 
-A test the diff added for an acceptance criterion that would still pass if the behavior broke: it asserts only that something was returned or did not throw, it compares the result with a value computed by the code under test, it mocks the very unit it claims to test, or its assertion does not reach what the criterion states (the criterion says sorted, the test checks the count). The check: name the smallest change to the code that breaks the criterion — a condition inverted, a write dropped, the old value returned — and read whether an assertion of the test fails on it. None does → `should-fix` · `bug`, `File:` the test, the **Issue** naming that change, the **Change** the assertion that would catch it. A criterion with such a test is satisfied but untested.
+A test the diff added for an acceptance criterion, an edge case or a fixed finding that would still pass if the behavior broke: it asserts only that something was returned or did not throw, it compares the result with a value computed by the code under test, it mocks the very unit it claims to test, or its assertion does not reach what the criterion states (the criterion says sorted, the test checks the count). The check: name the smallest change to the code that breaks the criterion — a condition inverted, a write dropped, the old value returned — and read whether an assertion of the test fails on it. None does → `should-fix` · `bug`, `File:` the test, the **Issue** naming that change, the **Change** the assertion that would catch it. A criterion with such a test is satisfied but untested.
 
 ## Before the developer commits a diff
 
@@ -31,4 +31,4 @@ The actions that keep `dead`, `dup` and `convention` findings from reaching the 
 - A new comment, beyond what `CLAUDE.md` mandates, says only what the code can't — an invariant, a constraint, a trap — about the code it sits on: no list of callers or of other files' order, no history (the commit carries it).
 - No workflow reference added (the `convention` row): state the rule in words; the trace lives in the task file and the commit.
 - No test that existed before the task is weakened, skipped or deleted to get green (§ Weakened tests): fix the code, or record the agreed change in the task notes.
-- Every test you added for a criterion fails when that behavior breaks (§ Tests that prove nothing): test first showed it failing for the criterion's reason.
+- Every test you added fails when its behavior breaks (§ Tests that prove nothing): test first showed it failing for that reason.
