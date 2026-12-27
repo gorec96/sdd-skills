@@ -49,7 +49,10 @@ step     /sdd:go's next move: state.py's move() — record, spec, plan, dev TASK
          above, the run files, brief and answers staying in ROOT, which the session is given (`--add-dir`). `step: locate`
          with `then:` when the project is not found on this computer (go asks where it is); `step: stop` when the line
          names neither a listed project nor a folder.
-         --peek prints the same and writes nothing (go's load-time context). A question an agent asked and the user has
+         Every launch prints `say:`, the `▶` line go writes in chat first, with the project the agent works in and what of
+         that project's own its session runs (.mcp.json, hooks); a `command:` or `resume:`
+         prints `how:` go runs it.
+         --peek prints the same but `say:` and writes nothing (go's load-time context). A question an agent asked and the user has
          not answered yet (`pending`) makes it `step: question`, with
          the agent and its run file, before any launch. A REVIEW.md finding heading the parser
          cannot read (`### F-1 · Must-fix`, `### F1`, `#### F-1`) exits 1 with `step: stop` and the headings, before
@@ -1169,6 +1172,10 @@ def flow_cmd(root, feature, *words):
                      "--root", shlex.quote(root), "--feature", feature])
 
 
+# go shortened a launch command with variables of its own and chained the next step to it (2026-12-27)
+ALONE = "how: alone in its Bash call, copied as it is: no variable in place of a path, no command before or after it"
+
+
 def session_cmd(root, feature, sid, *extra):
     """The flow.py command that starts, answers or waits again for an agent go runs in a terminal of the Herdr app."""
     return " ".join([flow_cmd(root, feature, "session", sid), *extra])
@@ -1196,7 +1203,7 @@ def session_launch(root, feature, lines_, peek, home, repo, where):
     if not hc and perm not in ("auto", "bypassPermissions"):  # a session of its own has nobody to answer a permission prompt
         return [f"launch: agent — this session's permission mode is {perm or 'unknown'}: a session of its own could not ask for permissions"]
     if peek:
-        return ["launch: session"] + runs_there(where)
+        return ["launch: session"]
     get = lambda key: next(l.split(": ", 1)[1] for l in lines_ if l.startswith(key + ": "))
     agent, run_file, model, effort = get("agent"), get("run file"), get("model"), get("effort")
     runs = runs_dir(root, feature, create=True)
@@ -1210,13 +1217,13 @@ def session_launch(root, feature, lines_, peek, home, repo, where):
     with open(os.path.join(runs, "launched"), "a", encoding="utf-8") as f:
         f.write(f"{sid} {agent} {model} {effort} {run_file} {perm or '-'} {now()} {term}" + (f" {repo}" if repo else "") + "\n")
     if hc:
-        return [f"launch: session {sid}", f"command: {session_cmd(root, feature, sid)}"] + runs_there(where)
+        return [f"launch: session {sid}", f"command: {session_cmd(root, feature, sid)}", ALONE]
     at = session_files(root, feature, repo)
     add = f"--add-dir {shlex.quote(root)} " if repo else ""
     cmd = (f"cd {shlex.quote(where)} && {shlex.quote(binary)} -p \"$(cat {at(stem + '.brief')})\" --agent {agent} --model {model} --effort {effort} "
            f"--permission-mode {perm} --plugin-dir {shlex.quote(PLUGIN)} {add}--session-id {sid} --output-format json "
            f"> {at(stem + '.out')} 2> {at(stem + '.err')}")
-    return [f"launch: session {sid}", f"command: {cmd}"] + runs_there(where)
+    return [f"launch: session {sid}", f"command: {cmd}", ALONE]
 
 
 def terminal_name(stem):
@@ -1383,7 +1390,7 @@ def runs_there(root):
     """What of the project's own a session there executes: the user approves code of others running."""
     hooked = [n for n in (".claude/settings.json", ".claude/settings.local.json") if '"hooks"' in (read(os.path.join(root, n)) or "")]
     found = ([".mcp.json (its MCP servers)"] if os.path.exists(os.path.join(root, ".mcp.json")) else []) + [f"{n} (its hooks)" for n in hooked]
-    return [f"runs there: {', '.join(found)}"] if found else []
+    return ", ".join(found)
 
 
 def launched(root, feature):
@@ -1423,7 +1430,7 @@ def resume(root, feature, sid):
         return []
     if session[6] and herdr():  # the same interactive session, through herdr-core
         answer = '"$(cat ' + shlex.quote(os.path.join(root, ".ai/.runs", feature, "answer.md")) + ' 2>/dev/null)"'
-        return [f"resume: {session_cmd(root, feature, sid, '--answer', answer)}"]
+        return [f"resume: {session_cmd(root, feature, sid, '--answer', answer)}", ALONE]
     repo = session[7]
     where = folder(root, repo)[0] if repo else root
     if not where:
@@ -1435,7 +1442,7 @@ def resume(root, feature, sid):
     kept = f"{at('answer.md')} 2>/dev/null || cat {at('answered.md')}"  # run after `answered` too
     return [f"resume: cd {shlex.quote(where)} && {shlex.quote(binary)} -p \"$(cat {kept})\" -r {sid} --agent {session[0]} "
             f"--model {session[1]} --effort {session[2]} {perm}--plugin-dir {shlex.quote(PLUGIN)} {add}"
-            f"--output-format json > {at(stem + '.out')} 2> {at(stem + '.err')}"]
+            f"--output-format json > {at(stem + '.out')} 2> {at(stem + '.err')}", ALONE]
 
 
 def answered(root, feature):
@@ -1526,9 +1533,25 @@ def step(root, feature, cont=False, peek=False, reported=False, home=None):
     out = step_open(root, feature, f, verb, arg, why, cont, peek, reported)
     repo, where = next((l[len("repo: "):].split(" · ", 1) for l in out if l.startswith("repo: ")), ("", root))
     home = home or root  # go's session folder
-    if os.path.realpath(home) != os.path.realpath(where) and any(l.startswith("model: ") for l in out):  # a launch, not a question's "agent:" record
-        out += session_launch(root, feature, out, peek, home, repo, where)  # work in another project: a session there
-    return out
+    if not any(l.startswith("model: ") for l in out):  # not a launch: a question's "agent:" record is none
+        return out
+    session = []
+    if os.path.realpath(home) != os.path.realpath(where):
+        session = session_launch(root, feature, out, peek, home, repo, where)  # work in another project: a session there
+    if not peek:
+        out.append(say(verb, arg, out, repo, runs_there(where) if session and session[0].startswith("launch: session") else ""))
+    return out + session
+
+
+def say(verb, arg, lines_, repo, runs):
+    """The `▶` line go writes in chat before a launch: left to go's own wording, a whole run had none (2026-12-27)."""
+    get = lambda key: next(l.split(": ", 1)[1] for l in lines_ if l.startswith(key + ": "))
+    n = re.search(r"-(\d+)[a-z]?\.md$", get("run file"))
+    num, _, title = (arg or "").partition("-")
+    what = {"plan": "Plan", "dev": f"Task {num} — {title.replace('-', ' ')}", "fix": f"Fixes after review {n and n[1]}",
+            "verify": f"Light check of the fixes after review {n and n[1]}", "review": f"Review {n and n[1]}"}[verb]
+    return (f"say: ▶ {what} · {get('model')}, {get('effort')}" + (f" · in {repo}" if repo else "")
+            + (f" · runs its {runs}" if runs else ""))
 
 
 def step_open(root, feature, f, verb, arg, why, cont, peek, reported):
@@ -2323,7 +2346,9 @@ def selftest():
         set_status(root, "k", "01", "DONE")
         write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})
         write(root, {".ai/.runs/k/review-1.md": "r\n"})
-        assert step(root, "k")[-4:-2] == ["run file: .ai/.runs/k/fix-1.md", "job: Fix the open review findings."], step(root, "k", peek=True)
+        out = step(root, "k")
+        assert out[-5:-3] == ["run file: .ai/.runs/k/fix-1.md", "job: Fix the open review findings."], out
+        assert out[-1].startswith("say: ▶ Fixes after review 1 · sonnet, "), out
         write(root, {".ai/.runs/k/fix-1.md": "x\n"})
         mark(root, "k", ["F-1"], "ADDRESSED")
         write(root, {f + "REVIEW.md": "---\nfeature: k\nstatus: NEEDS-CHANGES\n---\n### F-1 · nit · dead · a\n"})  # reopened
@@ -2644,9 +2669,10 @@ def selftest():
         cmd = next(l for l in out if l.startswith("command: "))[9:]
         assert cmd.startswith(f"cd {web} && {fake} -p \"$(cat .ai/.runs/track/plan.brief)\" --agent sdd:planner --model opus --effort high --permission-mode auto") and f"--session-id {sid}" in cmd and cmd.endswith("> .ai/.runs/track/plan.out 2> .ai/.runs/track/plan.err"), cmd
         brief_text = read(os.path.join(web, ".ai/.runs/track/plan.brief"))
-        assert not any(l.startswith("runs there:") for l in out), "nothing of its own to run"
+        assert "say: ▶ Plan · opus, high" in out, "nothing of its own to run"
+        assert out[-1].startswith("how: alone in its Bash call"), out
         write(web, {".mcp.json": "{}", ".claude/settings.json": '{"hooks": {}}'})
-        assert step(web, "track", peek=True, home=api)[-2:] == ["launch: session", "runs there: .mcp.json (its MCP servers), .claude/settings.json (its hooks)"]
+        assert runs_there(web) == ".mcp.json (its MCP servers), .claude/settings.json (its hooks)"
         assert brief_text == f"Plugin: {PLUGIN}\nProject: {web}\nFeature: track\nLanguage: en\nRun file: .ai/.runs/track/plan.md\n\nPlan the feature.\n", brief_text
         rec = pending(web, "track", sid, ".ai/.runs/track/plan.md")
         assert rec[1].startswith(f"resume: cd {web} && ") and f" -r {sid} " in rec[1], "the resume command comes with the record: go may clear it before its next step"
@@ -2695,12 +2721,13 @@ def selftest():
         take_branch(web, "shop", "billing app", "feature/shop")
         os.remove(local)
         peeked = step(web, "shop", peek=True)
-        assert peeked[0] == "step: dev 01-a" and there in peeked and peeked[-2:] == ["launch: session", "runs there: .mcp.json (its MCP servers)"], peeked
+        assert peeked[0] == "step: dev 01-a" and there in peeked and peeked[-1] == "launch: session", peeked
         assert not os.path.exists(local) and not os.path.exists(os.path.join(web, ".ai/.runs")), "peek writes nothing"
         inside = step(web, "shop", peek=True, home=api)
         assert there in inside and not any(l.startswith("launch:") for l in inside), "go's session is in that project: its own agent"
         out = step(web, "shop", home=web)
         assert there in out and "billing app:" in read(local), "found beside the project: remembered"
+        assert "say: ▶ Task 01 — a · sonnet, medium · in billing app · runs its .mcp.json (its MCP servers)" in out, out
         sid = next(l for l in out if l.startswith("launch: session ")).split()[-1]
         cmd = next(l for l in out if l.startswith("command: "))[9:]
         runs = os.path.join(web, ".ai/.runs/shop")

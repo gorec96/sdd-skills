@@ -65,8 +65,8 @@ Read `progress.txt`, then walk every `REQ-N` of the SPEC, every criterion and ev
 
 ### 3b. Live check
 
-Only when the project has an app (a recipe at `{root}/.claude/skills/verify/SKILL.md`, a start or dev script, a server entry point, a compose or Procfile service) and something to try (a task `DONE`; on a `DRAFT` pass, one on the `tasks finished since:` line or an `[ADDRESSED]` finding whose **Evidence** opens with `browser:`, `call:` or `command:`): read and follow `{plugin}/references/reviewer/live-verification.md`.
-Otherwise skip that read; the `**Runtime**` line says why: `Live check skipped: {nothing in the project starts an app | no finished task | nothing finished or fixed live since the last review}.`
+Only when the project has an app (a recipe at `{root}/.claude/skills/verify/SKILL.md`, a start or dev script, a server entry point, a compose or Procfile service) or a finished task's criterion is about an HTML page opened as a file, and something to try (a task `DONE`; on a `DRAFT` pass, one on the `tasks finished since:` line or an `[ADDRESSED]` finding whose **Evidence** opens with `browser:`, `call:` or `command:`): read and follow `{plugin}/references/reviewer/live-verification.md`.
+Otherwise skip that read; the `**Runtime**` line says why: `Live check skipped: {nothing in the project starts an app or opens as a page | no finished task | nothing finished or fixed live since the last review}.`
 
 A SPEC with a `## Exchanges` section (`grep -q '^## Exchanges'` on it): also read `{plugin}/references/reviewer/live-exchanges.md`, which starts the projects involved together and gives every exchange an outcome. It applies on every pass with a finished task, whether or not `{root}` itself has an app.
 
@@ -74,7 +74,7 @@ A finished task that produces a document for readers outside the team: also reru
 
 ### 3c. Gates
 
-The one integration check across the tasks the developers gated one by one, on every pass. Run **in `{root}`**, project-wide, the gate commands (protocol § Boundaries) that `CLAUDE.md` named at `base` (`git -C {root} show {base}:CLAUDE.md`) plus those the current one adds, so a change never softens its own gates: one it removed or changed runs in its `base` form, with one line. No `base:` or unresolvable → the current file. The full test suite included. Never invent one, never add a flag that writes (`--fix`, `--write`, `-u`). Each runs **once**: a red result stands. None named → one line, `Gates skipped: no gate command in CLAUDE.md.`
+The one integration check across the tasks the developers gated one by one, on every pass. Run **in `{root}`**, project-wide, the gate commands that the project's instructions named at `base` (protocol § Boundaries: how to read them as of a commit, imports included) plus those the current ones add, so a change never softens its own gates: one it removed or changed runs in its `base` form, with one line. No `base:` or unresolvable → the current ones. The full test suite included. Never invent one, never add a flag that writes (`--fix`, `--write`, `-u`). Each runs **once**: a red result stands. None named → one line, `Gates skipped: no gate command in CLAUDE.md.`
 
 A `base` command that no longer runs because the feature removed its tool → `should-fix` · `bug`, unless a `REQ-N` asks for the removal. Other red inside the §2 scope (a failing test is inside when its file or the code its trace fails in is) → an `F-N` (`must-fix` · `bug`, or `convention` for a lint or format rule) with the failing location as `File:` and the command as its `**Evidence**` line; outside it, or already red on `base` (its file unchanged since: `git diff --quiet {base} -- {file}`; never check `base` out) → `## Runtime observations`.
 

@@ -11,9 +11,11 @@
     guard.py stop   SubagentStop: sends a phase agent back once when its brief names a `Run file:` that it did
                     not write during this run (agent-protocol.md § Closing message) — since go's last message to
                     it when go resumed it with an answer: the file written for the question does not count.
+    guard.py launch PreToolUse on Agent and on the Bash command that starts an agent's session: sends go back once when it
+                    launches an agent without having written the step's `say:` line in chat (flow.py say()).
     guard.py --selftest
 
-Silent (exit 0) for the main session, for any agent that is not `sdd:*`, for a write to no project's file from a
+Silent (exit 0) for the main session (but `launch`, which is for it alone), for any agent that is not `sdd:*`, for a write to no project's file from a
 session in none (no `.ai/` above either), and on
 anything it cannot read: a guard that breaks the loop costs more than the slip it catches. Writes through Bash
 (`sed -i`) are not seen: the prohibition lines stay in the agent files as the guide, this is the sensor.
@@ -24,10 +26,16 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 REVIEWER_WRITES = re.compile(r"^(\.ai/features/.+/REVIEW\.md|\.ai/memory(\.local)?/.+|\.ai/\.runs/.+|\.claude/skills/verify/SKILL\.md)$")
 PROGRESS = re.compile(r"^\.ai/features/.+/progress\.txt$")
 ANSWERS = re.compile(r"^\.ai/features/.+/ANSWERS\.md$")
+SAY = re.compile(r"^say: (▶ .+)$", re.M)  # flow.py say()
+SESSION = re.compile(r" --agent sdd:|flow\.py session ")  # the `command:` of flow.py session_launch(), outside herdr and in it
+RESUMED = re.compile(r" -r | --(answer|wait)\b")  # its `resume:` and `then:` start no agent
+UNSAID = "The user has not been told of this launch."
+WAIT = 3  # seconds
 DRAFT = re.compile(r"^status:\s*DRAFT\s*$", re.M)
 
 
@@ -154,7 +162,52 @@ def stop(d):
             f"(agent-protocol.md § Closing message), then end with the same text.")
 
 
+def launch(d):
+    """The reason to send go back before a launch it has not announced, or None. Once per launch: a second try goes through."""
+    inp = d.get("tool_input") or {}
+    command = inp.get("command") or ""
+    starts = (inp.get("subagent_type") or "").startswith("sdd:") or (SESSION.search(command) and not RESUMED.search(command))
+    if not starts or (d.get("agent_type") or "").startswith("sdd:"):
+        return None
+    until = time.monotonic() + WAIT
+    while True:
+        line = unsaid(d.get("transcript_path") or "", d.get("tool_use_id"))
+        if line is not None or time.monotonic() > until:
+            break
+        time.sleep(0.1)
+    return line and (f"{UNSAID} Write this line in chat as text of yours, in the user's language, then launch again exactly as before: {line}")
+
+
+def unsaid(transcript, call):
+    """The last step's `▶` line when nothing after it announced a launch, "" when one did or no step printed any; None while
+    `call` is not in the transcript: Claude Code writes it with a delay, so the text before that call may be missing too."""
+    line, arrived = "", False
+    try:
+        with open(transcript, encoding="utf-8") as f:
+            for raw in f:
+                try:
+                    d = json.loads(raw)
+                except ValueError:  # its last line, still being written
+                    continue
+                content = (d.get("message") or {}).get("content")
+                if d.get("isSidechain") or not isinstance(content, list):
+                    continue
+                for b in content:
+                    if b.get("type") == "tool_result":
+                        c = b.get("content") or ""
+                        text = c if isinstance(c, str) else "\n".join(x.get("text") or "" for x in c)
+                        said = SAY.findall(text)
+                        line = "" if UNSAID in text else said[-1] if said else line
+                    elif b.get("type") == "text" and d.get("type") == "assistant" and "▶" in b["text"]:
+                        line = ""
+                    arrived = arrived or (b.get("type") == "tool_use" and b.get("id") == call)
+    except (OSError, AttributeError, TypeError, KeyError):
+        return ""
+    return line if arrived else None
+
+
 def selftest():
+    global WAIT
     os.environ.pop("CLAUDE_PROJECT_DIR", None)  # the session running the selftest may set it
     tmp = os.path.realpath(tempfile.gettempdir())
     with tempfile.TemporaryDirectory() as root:
@@ -286,6 +339,32 @@ def selftest():
         assert stop({"hook_event_name": "Stop", "transcript_path": mt, "cwd": root}) is None, "go's own session: no agent type"
         assert stop({"agent_type": "sdd:scanner", "agent_transcript_path": "/nope"}) is None, "no brief"
         assert stop({"agent_type": "Explore", "agent_transcript_path": tr}) is None
+
+        # go's launches: announced in chat after the step that printed the line
+        gt, WAIT = os.path.join(root, "go.jsonl"), 0
+        result = lambda text: ("user", {"type": "tool_result", "content": text})
+        said = lambda text: ("assistant", {"type": "text", "text": text})
+        call = ("assistant", {"type": "tool_use", "id": "t1", "name": "Agent", "input": {}})
+        step = result("step: review\nsay: ▶ Review 1 · opus, high")
+
+        def go(*blocks, agent=None, tail="", **inp):
+            with open(gt, "w", encoding="utf-8") as f:
+                f.write("".join(json.dumps({"type": t, "message": {"content": [b]}}) + "\n" for t, b in blocks) + tail)
+            return launch({"agent_type": agent, "transcript_path": gt, "tool_use_id": "t1", "tool_input": inp or {"subagent_type": "sdd:reviewer"}})
+
+        assert go(said("▶ Plan"), step, call).endswith(": ▶ Review 1 · opus, high"), "the line of an earlier launch is not this one's"
+        assert go(result([{"type": "text", "text": "say: ▶ Review 1"}]), said("Ecco."), call), "a text without the line"
+        assert go(step, said("▶ Revisione 1 · opus, high"), call) == "", "said, in the user's language"
+        assert go(step, call, result("PreToolUse hook error: " + go(step, call)), call) == "", "sent back once"
+        assert go(step) is None, "the call is not in the transcript yet: never a block on a guess"
+        assert go(step, call, tail='{"type": "ass'), "a last line half written"
+        assert not go(call), "no step printed a line: an audit, the maintenance"
+        session = 'cd /api && /bin/claude -p "$(cat x.brief)" --agent sdd:developer --session-id 1'
+        assert go(step, call, command=session) and go(step, call, command="python3 /p/flow.py session 1 --root /w")
+        for other in (session.replace("--session-id 1", "-r 1"), "python3 /p/flow.py session 1 --answer x", "python3 /p/flow.py session 1 --wait", "npm test"):
+            assert go(step, call, command=other) is None, other
+        assert go(step, call, subagent_type="Explore") is None and go(step, call, agent="sdd:reviewer", subagent_type="sdd:scanner") is None
+        assert launch({"transcript_path": "/nope", "tool_use_id": "t1", "tool_input": {"subagent_type": "sdd:planner"}}) == ""
     print("guard selftest ok")
     return 0
 
@@ -293,14 +372,14 @@ def selftest():
 def main():
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
-    if sys.argv[1:] not in (["pre"], ["stop"]):
+    if sys.argv[1:] not in (["pre"], ["stop"], ["launch"]):
         print(__doc__)
         return 0
     try:
         d = json.loads(sys.stdin.read())
     except ValueError:
         return 0
-    reason = (pre if sys.argv[1] == "pre" else stop)(d)
+    reason = {"pre": pre, "stop": stop, "launch": launch}[sys.argv[1]](d)
     if reason:
         print(reason, file=sys.stderr)
         return 2

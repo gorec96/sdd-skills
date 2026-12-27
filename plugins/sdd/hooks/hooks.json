@@ -45,6 +45,33 @@
         ]
       },
       {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" launch",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(* --agent sdd:*)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" launch",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(*flow.py session *)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" launch",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "mcp__plugin_sdd_playwright__browser_evaluate",
         "hooks": [
           {

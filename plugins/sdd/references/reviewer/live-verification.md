@@ -11,16 +11,26 @@ The live check starts the app in the background, tries the acceptance criteria a
 
 - **First pass**, or a `DRAFT` pass that fell back to a full one: every acceptance criterion and every `## Edge Cases` row of the tasks `DONE` in `progress.txt` — an edge case is where a build that passes its happy path breaks; try it with the input or state the row names. Below, a *criterion* is either. `TODO` and `IN_PROGRESS` tasks are not tried.
 - **`DRAFT` pass**: the criteria and edge cases of the tasks on the `tasks finished since:` line, plus the `[ADDRESSED]` findings whose **Evidence** opens with a live medium (§5).
-- **Medium, per criterion** — the one closest to the user: something a page shows → the browser; an API answer or a command's output → a direct call (`curl` to the local address, or the command); nothing visible from outside (an internal refactor, a type, a log line) → not tried, listed in one line. A migration or a setting with a visible effect is tried as visible. A project with no web interface never opens the browser. A task mixing both → only its visible criteria.
+- **Medium, per criterion** — the one closest to the user: something a page shows → the browser; an API answer or a command's output → a direct call (`curl` to the local address, or the command); nothing visible from outside (an internal refactor, a type, a log line) → not tried, listed in one line. A migration or a setting with a visible effect is tried as visible. A project with no web interface and no local page (§2) never opens the browser. A task mixing both → only its visible criteria.
 - **Design** — the SPEC's `Project Context` names a design: every page or screen a finished task touches is also compared with it, on every size and in every state the design shows (menus, dropdowns and dialogs open; empty and error states). Resize the browser, take a screenshot of the page, open the design through the means the bullet names, and look at both. Each visible difference — an element missing or extra, order, position, size, colour, type, something open that hides behind other content — that no edge-case row allows is an `F-N` · `must-fix` · `bug` on the design's `REQ-N`. The design can't be opened → that requirement is not verified, one line: reading the code never approves it.
 
 ## 2. Start the app
 
-1. **Recipe** — `run-recipe.md` says which one to use, when to write it and when there is no app (one line, no live check).
+1. **Recipe** — `run-recipe.md` says which one to use, when to write it and when there is no app (one line, no live check). A local page needs none: § Local pages below.
 2. **Address** — local or private network only (`localhost`, `127.0.0.1`, `*.localhost`, `10.`, `172.16–31.`, `192.168.`). Anything else in the recipe → `"Live check skipped: {address} is not local."`
 3. **Before starting** — note `git -C {root} status --porcelain`: §4 restores from it.
 4. **Already answering** (`curl -s -o /dev/null -w '%{http_code}' {address}` gets an answer) → use it as it is and leave it on, whoever started it. When the recipe says it doesn't reload code, it may run old code: its failures go under `## Runtime observations`, never become findings. An answer that is not this app (another program on the port) → `"Live check skipped: {address} is taken by another program."`
 5. **Otherwise start it** — each Start step of the recipe through `Bash` with `run_in_background: true`, then poll the address until it answers, 120 seconds at most. No answer → stop what you started (§4), then the recipe's one fix and one retry (`run-recipe.md`); a second failure → one line with the reason. The app starts only if a project file is edited → never edit it: one line, no live check.
+
+### Local pages
+
+A criterion about an HTML page meant to be opened as a file (an offline site, a generated report): the browser refuses `file://`, so serve the page's folder for the length of the check, app or no app. No recipe is read or written for it.
+
+1. **Folder** — the smallest one holding the page and the files it loads. `find {folder} -type l` lists a symbolic link leading outside it → don't serve: the server would follow it; its criteria are not verified, one line.
+2. **Serve** — `python3 -u -m http.server 0 --bind 127.0.0.1 --directory {folder}` through `Bash` with `run_in_background: true`. Always `--bind`: without it the whole network can read the folder. Port 0 takes a free one, printed on the first output line. No server → one line with the reason, never `file://` by another tool.
+3. **Try** — open `http://127.0.0.1:{port}/{page}` and try the criteria as in §3. For one that says the page works offline, `browser_network_requests` with `static: true` (without it, loaded scripts, styles and fonts are left out) right after the page loads: a request to any other address breaks it, a CDN or font included.
+4. **What the server hides** — these work served and fail from a file: `fetch` or `XMLHttpRequest` on a neighbouring file, `<script type="module" src>`, `import` of a file, a path starting with `/`. Search the page and its scripts for them. One is used → a criterion that says the page opens as a file (a double-click, no server) is not verified live, one line naming it; §3 of `reviewer.md` judges it from the code. None → the served page counts for it.
+5. **Stop** — `TaskStop` on the server, with the rest of §4.
 
 ## 3. Try the criteria
 

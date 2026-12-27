@@ -34,7 +34,7 @@ Fine. go ti fa delle domande, ti mostra la specifica e, una volta approvata, lav
 | [Claude Code](https://code.claude.com) | sdd è un plugin di Claude Code. |
 | Un repository git | Ogni task finisce in un commit; la review legge le modifiche dall'inizio della feature. |
 | Python 3 | Gli script che tengono traccia di dove si trova ogni feature. |
-| Node.js (`npx`) | Il browser senza interfaccia con cui la review prova l'app avviata. |
+| Node.js (`npx`) | Il browser senza interfaccia con cui la review prova l'app avviata e le pagine HTML da aprire come file. |
 | [GitHub CLI](https://cli.github.com) (facoltativa) | Permette a go di aprire una pull request quando la feature si chiude. |
 
 Si installa con i due comandi sopra. Perché Claude Code lo proponga a chiunque apra un progetto, aggiungi questo al `.claude/settings.json` di quel progetto:
@@ -50,7 +50,7 @@ Si installa con i due comandi sopra. Perché Claude Code lo proponga a chiunque 
 
 ## Primo avvio in un progetto
 
-sdd impara come controllare il tuo codice dal `CLAUDE.md` del progetto: developer e reviewer lanciano i comandi che vi trova (lint, controllo dei tipi, test). **Nessun comando nel `CLAUDE.md` vuol dire che non gira niente**: i task vengono committati senza controlli e la review segnala `Gates skipped`.
+sdd impara come controllare il tuo codice dal `CLAUDE.md` del progetto e dai file che importa (per esempio `@AGENTS.md`): developer e reviewer lanciano i comandi che vi trova (lint, controllo dei tipi, test). **Nessun comando lì vuol dire che non gira niente**: i task vengono committati senza controlli e la review segnala `Gates skipped`.
 
 ### Progetto esistente
 

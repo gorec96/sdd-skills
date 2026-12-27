@@ -72,14 +72,14 @@ Read `{plugin}/references/go/closed-feature-problems.md` and follow it.
 
 Repeat until a stop:
 
-1. `{flow} step` prints the next move, the model and effort, why, for a launch the `agent:`, `run file:` and `job:` of its brief, and the reviews in a row that did not approve.
+1. `{flow} step` prints the next move and why, for a launch its model, effort, brief lines and `say:`, and the reviews in a row that did not approve.
 2. Act on it:
    - `spec` → §3. `stop` → report the reason (§6) and stop. `question` → §1's pending question. `branch`, `locate` → do its `then:` line, then step again.
    - `plan`, `dev NN-slug`, `fix`, `verify`, `review` → a **new** agent of the step's `agent:` (§5), the step's `run file:` and `job:` in its brief as they are.
    - `ask-continue` → ask, the question's text naming each finding still open: continue for another round of fixes and reviews (`{flow} step --continue`, then go on), or stop here (the report, §6; the feature stays open, `/sdd:go` resumes it).
    - `close` → §7.
    - `done` → say the feature is closed, then stop. The next step you offer, even when one is asked for, is describing the change to it, `/sdd:go {feature} {the change}` (§2 reopens it), never the next feature.
-3. One line in chat per milestone and per timer tick (§5), nothing more: `▶ Task 03 — export to csv · sonnet, medium` when it starts, `✓ Task 03 — commit 1a2b3c4` when it ends; `▶ Review 2 · opus, high`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit`; `▶ Fixes after review 2 · sonnet, high`, `✓ Fixes — commit 5d6e7f8`. A question still unanswered appears once, in the report: never again in these lines or after an answer about something else.
+3. One line in chat per milestone and per timer tick (§5), nothing more. Each is text you write between two tool calls, in a headless session too: before every launch the step's `say:` line, in the user's language, with the model and effort you launch; when the agent ends `✓ Task 03 — commit 1a2b3c4`, `✓ Review 2 — NEEDS-CHANGES: 2 must-fix, 1 nit` or `✓ Fixes — commit 5d6e7f8`. A question still unanswered appears once, in the report: never again in these lines or after an answer about something else.
 4. An agent that stopped at its turn limit (never resume it): read its run file, report (§6) and stop. One that changed nothing makes the next `step` say `stop`.
 5. The user writes while an agent runs: answer from `{flow} pulse` — who is running, since when, the call it waits on; a call waiting over ten minutes is said as a likely stall. Then end your turn: no `step`, no launch, no second timer.
 
@@ -139,7 +139,7 @@ The labels, `Do`, `Judge` and `Taken alone` included, are written in the user's 
 
 ## 7. Close
 
-`step: close` — the review approved a feature with every task done. Read `{plugin}/references/go/closing.md` and follow it: the backlog question (once, every candidate of every run file and of the interview), the merge question off the base branch, `{flow} close`, the report.
+`step: close` — the review approved a feature with every task done. Read `{plugin}/references/go/closing.md` and follow it: the backlog question, the merge question, `{flow} close`, the report.
 
 ## Context
 - Language: !`cat .ai/.language 2>/dev/null || echo "(none)"`

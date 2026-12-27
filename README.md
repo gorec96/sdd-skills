@@ -34,7 +34,7 @@ That's it. go asks you questions, shows you the spec, and once you approve it, i
 | [Claude Code](https://code.claude.com) | sdd is a Claude Code plugin. |
 | A git repository | Every task ends in a commit; the review reads the diff since the feature started. |
 | Python 3 | The scripts that track where each feature stands. |
-| Node.js (`npx`) | The headless browser the review uses to try the running app. |
+| Node.js (`npx`) | The headless browser the review uses to try the running app and the HTML pages meant to be opened as files. |
 | [GitHub CLI](https://cli.github.com) (optional) | Lets go open a pull request when the feature closes. |
 
 Install with the two commands above. To have Claude Code offer it to everyone who opens a project, add this to that project's `.claude/settings.json`:
@@ -50,7 +50,7 @@ Install with the two commands above. To have Claude Code offer it to everyone wh
 
 ## First run in a project
 
-sdd learns how to check your code from the project's `CLAUDE.md`: the developer and the reviewer run the commands it names (lint, typecheck, tests). **No commands in `CLAUDE.md` means nothing is run**: tasks are committed unchecked and the review reports `Gates skipped`.
+sdd learns how to check your code from the project's `CLAUDE.md` and the files it imports (such as `@AGENTS.md`): the developer and the reviewer run the commands they name (lint, typecheck, tests). **No commands there means nothing is run**: tasks are committed unchecked and the review reports `Gates skipped`.
 
 ### Existing project
 
