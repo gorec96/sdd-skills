@@ -30,5 +30,5 @@ Then ask, per high-risk task: *if the developer implements exactly this section 
 
 ## Output shapes
 
-- **Bullet** (≤ 40 words): `{what breaks, in which scenario} — path:line → {guard}; test: {the case that proves it}`. The path is the existing line that shows the risk, or the file the change lands in when the risk lives in new code. Drop `test:` only when no test can show it (deploy order, a config value).
+- **Bullet** (≤ 40 words): `{what breaks, in which scenario} — path:line → {guard}; test: {the case that proves it}`. The path is the existing line that shows the risk, or the file the change lands in when the risk lives in new code. Drop `test:` only when no test can show it (deploy order, a config value) or `{plugin}/_shared/review-categories.md` § Browser tests gives the case none.
 - **Gap** (one line, in the closing message or the question of `planner.md` §7): the situation in behavior words, the `path:line` that shows it, the task it belongs to.

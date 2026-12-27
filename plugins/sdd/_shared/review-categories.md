@@ -32,3 +32,17 @@ The actions that keep `dead`, `dup` and `convention` findings from reaching the 
 - No workflow reference added (the `convention` row): state the rule in words; the trace lives in the task file and the commit.
 - No test that existed before the task is weakened, skipped or deleted to get green (§ Weakened tests): fix the code, or record the agreed change in the task notes.
 - Every test you added fails when its behavior breaks (§ Tests that prove nothing): test first showed it failing for that reason.
+
+## Browser tests
+
+A **page flow** is what a user does on a page and what the page then shows: signing in, submitting a form, a menu that opens, a deletion confirmed. It gets a test in a real browser when all three hold:
+
+- the project already has a browser test tool with tests of its own (Pest browser tests, Dusk, Playwright, Cypress): use it, never add one nor ask for one here;
+- the flow is one the task exists for: breaking it leaves the user unable to do what the feature promises;
+- no cheaper test can prove it, because it depends on the page's JavaScript or on moving across pages. What a request and its response already show stays an HTTP or component test.
+
+One test per flow, never one per criterion nor per `test:` case of `Watch out for`; its edge cases go to the cheaper tests. An edge case only the page can show gets no browser test and is not folded into the flow's, with one exception per flow: a second test for the case that would lose the user's data or work (a deletion refused, a failed save that must keep the text). The developer lists the others under Not verified, as cases no test repeats; the reviewer tries them live, and their missing test is no finding at any severity. A fixed bug only the page can show is added to its flow's test.
+
+A browser test waits for what the page shows, never for a fixed time, and before checking the database or a fake it waits for the page to show the result. The app it runs on may be shared with the other browser tests: it looks for its own data, never for a total or a full list that another test can change. The project's instructions do not name the command that runs these tests (`agent-protocol.md` § Boundaries) → no gate will run them, so the developer who adds one runs them all once before the commit, the new one green among the others, and gives that command under Manual steps, as the line the user may add to `CLAUDE.md`, a file no agent edits for this: until it is there no later review runs them.
+
+The browser can't run here (not installed and the tool's own install command, tried once and never with `sudo`, fails; system libraries missing) → no browser test is written: the developer covers what the cheaper tests can and records the flow as a **Known limitation** in the task's notes. The reviewer does not take the note's word: it starts one of the project's own browser tests that already existed, that test alone, with the project's own command even when `CLAUDE.md` does not name it, and deletes the untracked files the run leaves. That one can't start either → the flow goes under Not verified, no finding; it runs → the missing test is a finding like any other.

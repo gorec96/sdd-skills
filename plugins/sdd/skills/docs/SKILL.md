@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Writes per-feature technical docs for a directory of the project — one Markdown page per macro feature, an architecture page, an index and a single-file HTML site under <target>/docs/ — for a newcomer who doesn't know the framework. Also updates docs it generated before.
+description: Writes per-feature technical docs for a directory of the project — one Markdown page per macro feature, an architecture page, an index and a single-file HTML site, in its docs/ folder — for a newcomer who doesn't know the framework. Also updates docs it generated before.
 argument-hint: "[target directory] [instructions]"
 disable-model-invocation: true
 allowed-tools: AskUserQuestion Read Write Edit Bash Grep Glob
