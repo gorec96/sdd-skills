@@ -48,7 +48,7 @@ go reads your request and picks the path. When it cannot tell, it asks you once.
 | **A problem in a closed feature** | "wishlist: the counter stays at zero after I add an item" | No new spec and no new plan. The reviewer checks what you reported; what holds is fixed on a new branch and reviewed again, then the feature closes as usual. A request that changes what the feature must do goes to its spec instead. |
 | **An audit** | "check permissions on the admin pages" | The auditor states the rules of that area and checks every entry point against them. You choose which findings to fix; those become the spec. |
 | **Large work** | "a customer area: orders, returns and invoices" | go plans it as three or more features, each usable on its own, in order. You approve the plan; then each feature goes through its own spec and cycle. |
-| **Maintenance** | "tidy up the backlog", "set up the project memory" | The matching agent does the job and reports. No spec, no review. |
+| **Maintenance** | "tidy up the backlog", "set up the project memory", "check the project memory" | The matching agent does the job and reports. No spec, no review. |
 
 Technical docs of the code, for people, are a separate command: `/sdd:docs` writes them in the session, out of the feature cycle.
 
@@ -76,7 +76,7 @@ Each phase runs in its own agent: a clean context, its own rules (no compaction 
 | **developer** | One task, in the project its code belongs to: one behaviour at a time, a failing test for each criterion and edge case a test can observe, then its code; a commit once that project's checks are green. After a review, it fixes the findings, a bug starting from a test that reproduces it. | Sonnet, thinking harder on risky tasks and must-fix fixes |
 | **reviewer** | Compares the diff with the spec and the tasks, runs the project's checks and full test suite, starts the app and tries the finished behaviour in a headless browser, compares each page with the design when you gave one, writes the verdict. With several projects it covers them all, runs them together and tries every exchange. | Opus; Sonnet for the light check after nit fixes |
 | **auditor** | Deep check of one area of existing code, not of a diff. | Opus |
-| **backlog**, **memory** | Maintenance: backlog triage, project memory set-up. | Sonnet |
+| **backlog**, **memory** | Maintenance: backlog triage, project memory set-up and check. | Sonnet |
 | **Explore** (built into Claude Code) | Reads the code for go during the interview and the search for a bug's cause, and answers with the lines it found: go's own conversation stays short, so every later step costs less. | Sonnet |
 
 Name another model in the conversation and it wins.
@@ -172,7 +172,7 @@ The rules for reading and writing it go into the project's `AGENTS.md`, so any c
 { "autoMemoryEnabled": false }
 ```
 
-When a feature closes, the reviewer records its decisions and gotchas and removes the entries the new code made wrong. Entries that grew too long are shortened only when you ask `/sdd:go` to compact the memory: nothing true leaves unless the code already says it.
+When a feature closes, the reviewer records its decisions and gotchas and corrects or removes the entries the new code made wrong. Every agent checks an entry against the code before writing it, and `/sdd:go check the project memory` checks the existing ones. Entries that grew too long are shortened only when you ask `/sdd:go` to compact the memory: nothing true leaves unless the code already says it.
 
 ## Interruptions and resuming
 

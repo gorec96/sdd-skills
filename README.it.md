@@ -184,7 +184,7 @@ _Avoid_: coupon (il marketing lo usa per i buoni stampati)
 | All'inizio di ogni sessione | L'`AGENTS.md` del progetto importa i due indici, così Claude Code li carica; l'agente apre il file di un'area prima di lavorarci. |
 | Quando parte un agente | Riceve gli stessi indici. Specifica e piano usano i termini fissati, mai i loro sinonimi. |
 | In qualsiasi sessione, quando le regole sono in `AGENTS.md` | Quando correggi l'agente, esprimi una preferenza o chiarisci un termine, lo annota senza che tu lo chieda: in `.ai/memory/` se serve a un collega, altrimenti in `.ai/memory.local/`. |
-| Una review approva una feature | Il reviewer aggiunge le decisioni e le trappole che la feature ha insegnato e cancella le voci che il nuovo codice ha reso false. |
+| Una review approva una feature | Il reviewer aggiunge le decisioni e le trappole che la feature ha insegnato, ognuna controllata prima sul codice, e corregge o cancella le voci che il nuovo codice ha reso false. |
 | La chiusura | Vedi ogni riga aggiunta o tolta, parola per parola, nel resoconto finale. La memoria entra nel commit di chiusura. |
 | Un altro agente di programmazione lavora sul progetto | Segue le stesse regole, scritte nell'`AGENTS.md` del progetto. |
 
@@ -194,12 +194,13 @@ Non contiene mai segreti, credenziali o dati dei clienti, né ciò che il reposi
 
 | Vuoi | Fai così |
 |---|---|
-| Impostarla subito e portarci la memoria di Claude Code | `/sdd:go imposta la memoria del progetto`. Scrive le regole in `AGENTS.md`, aggiunge `@AGENTS.md` al `CLAUDE.md` e `.ai/memory.local/` al `.gitignore`, sposta i ricordi di Claude Code nei file di area, spegne la memoria propria di Claude Code (`"autoMemoryEnabled": false` in `.claude/settings.json`) e chiede prima di fare commit. Senza questo passo la memoria nasce alla prima chiusura che ha qualcosa da registrare, senza importare nulla. |
-| Un progetto con la memoria impostata da una versione precedente | go lo dice nel primo messaggio. `/sdd:go aggiorna il blocco memoria` riscrive le regole in `AGENTS.md` perché importino i due indici e chiede prima di fare commit; nient'altro cambia. Fino ad allora gli agenti partono senza gli indici e possono perdere ciò che la memoria dice di un'area. |
+| Impostarla subito e portarci la memoria di Claude Code | `/sdd:go imposta la memoria del progetto`. Scrive le regole in `AGENTS.md`, aggiunge `@AGENTS.md` al `CLAUDE.md` e `.ai/memory.local/` al `.gitignore`, sposta i ricordi di Claude Code nei file di area correggendo ciò che il codice smentisce, spegne la memoria propria di Claude Code (`"autoMemoryEnabled": false` in `.claude/settings.json`) e chiede prima di fare commit. Senza questo passo la memoria nasce alla prima chiusura che ha qualcosa da registrare, senza importare nulla. |
+| Un progetto con la memoria impostata da una versione precedente | go lo dice nel primo messaggio. `/sdd:go aggiorna il blocco memoria` riscrive le regole sulla memoria in `AGENTS.md` e chiede prima di fare commit; nient'altro cambia. Fino ad allora le sessioni fuori da go seguono le regole vecchie e, con quelle più vecchie, gli agenti partono senza gli indici e possono perdere ciò che la memoria dice di un'area. |
 | Tenere accesa anche la memoria di Claude Code | Metti `"autoMemoryEnabled": true` in `.claude/settings.json` prima dell'impostazione: un valore già presente viene mantenuto. |
 | La memoria solo sulla tua macchina | Aggiungi `.ai/memory/` al `.gitignore`. |
 | Correggere o cancellare una voce | Modifica a mano il file di area, oppure dillo all'agente ("dimentica che…", "d'ora in poi…"). Aggiorna anche l'indice. |
-| Accorciare le voci diventate troppo lunghe | `/sdd:go compatta la memoria del progetto`. Riscrive solo le voci che il controllo segnala (quelle lunghe): il significato resta nel termine, una regola diventa una decisione a sé, la storia se ne va, e una frase esce perché già nel codice solo dopo averla trovata lì. Chiede prima del commit. |
+| Accorciare le voci diventate troppo lunghe | `/sdd:go compatta la memoria del progetto`. Riscrive solo le voci che il controllo segnala (quelle lunghe): il significato resta nel termine, una regola diventa una decisione a sé, la storia se ne va, una frase esce perché già nel codice solo dopo averla trovata lì, e una che il codice smentisce viene corretta. Chiede prima del commit. |
+| Controllare le voci sul codice | `/sdd:go controlla la memoria del progetto`, o solo alcune aree (`controlla la memoria sui pagamenti`). Legge il codice dietro ogni voce, corregge ciò che è falso e toglie le voci su codice che non esiste più. Una regola che il codice non segue può essere un bug: resta, con una nota che lo dice, e il resoconto la elenca. Chiede prima del commit. Su una memoria grande consuma molti token, quindi oltre le 60 voci chiede prima se controllarle tutte o solo alcune aree. |
 | L'indice caricato per intero a ogni avvio | Tieni poche aree e l'indice corto: ogni sessione e ogni agente lo legge tutto. |
 
 ## Regole per il codice in ogni sessione

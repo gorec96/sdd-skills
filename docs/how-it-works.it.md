@@ -48,7 +48,7 @@ go legge la richiesta e sceglie la strada. Quando non riesce a capirlo, te lo ch
 | **Un problema in una feature chiusa** | "lista dei desideri: il contatore resta a zero dopo che aggiungo un prodotto" | Niente nuova specifica e niente nuovo piano. Il revisore controlla quello che hai segnalato; ciò che regge viene corretto su un ramo nuovo e rivisto, poi la feature si chiude come sempre. Una richiesta che cambia cosa la feature deve fare va invece alla sua specifica. |
 | **Un controllo approfondito** | "verifica i permessi delle pagine di amministrazione" | L'auditor fissa le regole di quell'area e controlla ogni punto d'ingresso. Tu scegli quali problemi correggere; diventano la specifica. |
 | **Un lavoro grande** | "un'area clienti: ordini, resi e fatture" | go lo pianifica come tre o più feature, ognuna utile da sola, in ordine. Approvi il piano; poi ogni feature fa la sua specifica e il suo ciclo. |
-| **Manutenzione** | "sistema il backlog", "prepara la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
+| **Manutenzione** | "sistema il backlog", "prepara la memoria del progetto", "controlla la memoria del progetto" | L'agente giusto fa il lavoro e riporta. Niente specifica, niente review. |
 
 La documentazione tecnica del codice, per le persone, è un comando a parte: `/sdd:docs` la scrive nella sessione, fuori dal ciclo della feature.
 
@@ -76,7 +76,7 @@ Ogni fase gira in un agente suo: un contesto pulito, le sue regole (nessuna comp
 | **developer** | Un task, nel progetto a cui appartiene il suo codice: un comportamento alla volta, un test che fallisce per ogni criterio e caso limite che un test può osservare, poi il suo codice; un commit quando i controlli di quel progetto sono verdi. Dopo una review, corregge i problemi trovati, partendo per un bug da un test che lo riproduce. | Sonnet, che ragiona più a fondo sui task rischiosi e sulle correzioni obbligatorie |
 | **reviewer** | Confronta le modifiche con la specifica e i task, lancia i controlli e tutti i test del progetto, avvia l'app e prova il comportamento finito in un browser senza interfaccia, confronta ogni pagina con il design quando l'hai dato, scrive il verdetto. Con più progetti li copre tutti, li avvia insieme e prova ogni scambio. | Opus; Sonnet per il controllo leggero dopo le correzioni dei problemi minori |
 | **auditor** | Controllo approfondito di un'area del codice esistente, non di una modifica. | Opus |
-| **backlog**, **memory** | Manutenzione: pulizia del backlog, preparazione della memoria del progetto. | Sonnet |
+| **backlog**, **memory** | Manutenzione: pulizia del backlog, preparazione e controllo della memoria del progetto. | Sonnet |
 | **Explore** (di Claude Code) | Legge il codice per go durante l'intervista e la ricerca della causa di un bug, e risponde con le righe che ha trovato: la conversazione di go resta corta, così ogni passo successivo costa meno. | Sonnet |
 
 Se nella conversazione indichi un altro modello, vale il tuo.
@@ -173,7 +173,7 @@ Le regole per leggerla e scriverla finiscono nell'`AGENTS.md` del progetto, cos�
 { "autoMemoryEnabled": false }
 ```
 
-Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e toglie le voci che il nuovo codice ha reso sbagliate. Le voci diventate troppo lunghe si accorciano solo quando chiedi a `/sdd:go` di compattare la memoria: niente di vero se ne va, a meno che il codice non lo dica già.
+Quando una feature si chiude, il reviewer registra le sue decisioni e trappole e corregge o toglie le voci che il nuovo codice ha reso sbagliate. Ogni agente controlla una voce sul codice prima di scriverla, e `/sdd:go controlla la memoria del progetto` controlla quelle esistenti. Le voci diventate troppo lunghe si accorciano solo quando chiedi a `/sdd:go` di compattare la memoria: niente di vero se ne va, a meno che il codice non lo dica già.
 
 ## Interruzioni e ripresa
 

@@ -28,6 +28,24 @@ The `## Terms` section of each area is the project's glossary.
 - **Term headings** use the word as the project uses it, often an English identifier even when the prose follows `.ai/.language`.
 - **One term, one entry.** A term doing two jobs is the finding: split it and record both.
 
+## Truth
+
+A wrong entry costs more than a missing one: every later session believes it.
+
+**Before writing or rewriting an entry**, check each claim the code can settle against the lines that do it. A name that still exists, a task's note, a comment or another entry proves nothing.
+- The words that turn out false most often are the absolute ones: always, only, never, "the last step", a count, a list of cases. Look for the case that breaks them in every caller and every screen, and never replace one absolute with another you did not check.
+- The code says otherwise → write what it does now, by saying less rather than by adding a list of exceptions: a claim no one working there would act on is dropped. This covers definitions and descriptions of how something works.
+- What the product must or must never do ("an issued invoice is never edited", "one vote per person") and the code does not follow is kept, with or without a reason, because the code may be the one that is wrong; so is a sentence that could be either. Its words stay and it gains, at the end, where it is not followed today (`path`), so nobody relies on it; the closing message names it under Not verified with `path:line`. The mark goes when the code follows it.
+- What the entry is about is gone (the file, function or module it names is nowhere in the code, under another name either) → the entry is deleted, whichever change removed it, and the closing message quotes it.
+- Not found either way → a new entry leaves the claim out; an existing one keeps it, and the closing message says so.
+- What a feature is still to build is checked when that feature closes, below.
+
+**After a change to the code**, look for the entries it made false by their subject, not only by the files they cite: most entries cite none.
+1. Every area whose index line covers something the change touches: read its file to the end (in parts when one command does not show it all) and hold each entry against the diff.
+2. In the other areas, the entries `grep` finds for each path changed, each path an entry cites that is no longer on disk, each name the diff removes, renames or gives another value (a field, a status, a role, a constant, a label people read), and the words people use for the behavior it changed.
+
+An entry the change made false is rewritten to what holds now, or deleted when nothing is left that the code does not say. One that repeats another is merged into it, the reason kept.
+
 ## Size
 
 An entry holds what makes its information true, and nothing an agent finds in the code when it goes to look: every extra detail is one more claim that can turn false unseen. `memory.py lint {dir}` warns on every entry past its guide, for a compaction (`agents/memory.md` §3): a term's definition past 600 characters (its `_Avoid_` lines apart), a bullet past 500. A warning, not an error: is it one piece of information or several? Several → split: the meaning and what tells it apart stay in the term, a rule with its reason becomes a Decision bullet naming the term in **bold**, what the code states goes. One piece that needs every word stays as it is.

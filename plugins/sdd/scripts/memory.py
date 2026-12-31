@@ -89,8 +89,11 @@ def check(root):
     if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
         print("none")
     elif with_block(text) != text:
-        print("outdated — AGENTS.md holds the memory protocol of an older release of the plugin, so agents start without "
-              "the project memory's indexes until it is updated: `/sdd:go update the memory block` does it once")
+        held = text[text.index(BEGIN):text.index(END)].splitlines()
+        effect = ("sessions outside go follow its older rules on writing the memory" if "@.ai/memory/MEMORY.md" in held
+                  else "agents start without the project memory's indexes")
+        print(f"outdated — AGENTS.md holds the memory protocol of an older release of the plugin, so {effect} "
+              "until it is updated: `/sdd:go update the memory block` does it once")
     else:
         print("current")
     return 0
@@ -522,8 +525,13 @@ def selftest():
         write(os.path.join(ck, "AGENTS.md"), f"# Rules\n\n{BEGIN}\n**Read.** At the start of every session read both indexes.\n{END}\n")
         said = out_of(main, ["check", ck])[1]
         assert said.startswith("outdated — ") and "/sdd:go update the memory block" in said, said
+        assert "without the project memory's indexes" in said, said
         init(ck)
         assert out_of(check, ck) == (0, "current\n"), "init brings it up to date"
+        fresh = read(os.path.join(ck, "AGENTS.md"))
+        write(os.path.join(ck, "AGENTS.md"), fresh.replace("**Keep it true.**", "**Keep it.**"))
+        said = out_of(check, ck)[1]
+        assert said.startswith("outdated — ") and "older rules" in said and "indexes" not in said, said
         write(os.path.join(ck, "AGENTS.md"), f"{END}\n{BEGIN}\n")
         assert out_of(check, ck) == (0, "none\n"), "markers init refuses: nothing to suggest"
     print("memory.py selftest: ok")
